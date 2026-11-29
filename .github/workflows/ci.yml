@@ -123,7 +123,7 @@ jobs:
           # таблицы legacy-iptables на раннере не загружены, а из контейнера modprobe недоступен
           sudo modprobe -a iptable_nat iptable_mangle iptable_raw iptable_filter ip6table_filter ip6table_mangle ip6table_nat || true
           docker run -d --name smoke --cap-add NET_ADMIN --device /dev/net/tun \
-            --sysctl net.ipv4.ip_forward=1 awg31:smoke
+            --sysctl net.ipv4.ip_forward=1 --sysctl net.ipv4.conf.all.src_valid_mark=1 awg31:smoke
           ok=""
           for i in $(seq 1 30); do
             if docker exec smoke awgd healthcheck >/dev/null 2>&1; then ok=1; break; fi
@@ -166,6 +166,12 @@ jobs:
             awg-quick up /tmp/q/smk0.conf
             awg show smk0
             awg-quick down /tmp/q/smk0.conf
+            # полный туннель: awg-quick ставит fwmark-правила через iptables-restore
+            # (raw/mangle, addrtype, comment, mark, CONNMARK); до 0.9.5 ссылка на него была битой
+            printf "[Interface]\nPrivateKey = %s\nAddress = 10.99.1.2/32\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = 192.0.2.1:51820\n" "$(awg genkey)" "$(awg genkey | awg pubkey)" > /tmp/q/smk1.conf
+            awg-quick up /tmp/q/smk1.conf
+            iptables-save -t mangle | grep -q CONNMARK
+            awg-quick down /tmp/q/smk1.conf
           '
           docker exec smoke sh -c 'du -sh / 2>/dev/null; ls /usr/lib/xtables | wc -l'
           docker image inspect -f '{{.Size}}' awg31:smoke
