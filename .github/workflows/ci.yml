@@ -120,6 +120,8 @@ jobs:
       - name: Запуск образа (tini, веб-консоль, ip rule, остановка)
         run: |
           set -eu
+          # таблицы legacy-iptables на раннере не загружены, а из контейнера modprobe недоступен
+          sudo modprobe -a iptable_nat iptable_mangle iptable_raw iptable_filter ip6table_filter ip6table_mangle ip6table_nat || true
           docker run -d --name smoke --cap-add NET_ADMIN --device /dev/net/tun \
             --sysctl net.ipv4.ip_forward=1 awg31:smoke
           ok=""
