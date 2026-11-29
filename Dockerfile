@@ -60,33 +60,50 @@ RUN git clone --depth=1 --branch "${AWG_TOOLS_REF}" https://github.com/amnezia-v
 RUN make -C src && strip src/wg
 
 # ---------- итоговый образ ----------
-FROM alpine:${ALPINE_VERSION}
+# --- файловая система образа ---
+# Собирается через «apk add --root» в отдельном каталоге и ужимается
+# scripts/slim-rootfs.sh, а итоговый образ — FROM scratch с одним этим слоем. Так в образ
+# не попадают apk и OpenSSL (они нужны только менеджеру пакетов: awgd — Go со своим TLS),
+# лишние модули iptables, nft-вариант iptables, модули bash, демон conntrackd и т. п.
+# Причина — флеш-память роутеров: распакованный образ был ~38 МБ, архив 12 МБ.
+#
+# iptables-legacy: он работает и на ядрах без nf_tables (например, на RouterOS).
+# conntrack-tools: мониторинг соединений, если ядро не отдаёт /proc/net/nf_conntrack.
+# tini — PID 1: подбирает осиротевшие процессы (amneziawg-go уходит в фон и после
+# выключения туннеля оставался зомби у awgd) и передаёт сигналы остановки.
+# iproute2-minimal: только «ip», без tc/ss/bridge и без libelf/libzstd.
+FROM alpine:${ALPINE_VERSION} AS rootfs
+RUN apk add --no-cache pax-utils
+RUN set -eux; \
+    mkdir -p /rootfs/etc/apk; \
+    cp -a /etc/apk/keys /etc/apk/repositories /rootfs/etc/apk/; \
+    apk add --no-cache --root /rootfs --initdb \
+        alpine-baselayout busybox busybox-binsh musl ca-certificates-bundle \
+        bash iproute2-minimal iptables iptables-legacy openresolv conntrack-tools tini
+COPY --from=build-awg-go /out/amneziawg-go /rootfs/usr/bin/amneziawg-go
+COPY --from=build-awgd /out/awgd /rootfs/usr/bin/awgd
+COPY --from=build-tools /src/src/wg /rootfs/usr/bin/awg
+COPY --from=build-tools /src/src/wg-quick/linux.bash /rootfs/usr/bin/awg-quick
+COPY entrypoint.sh /rootfs/entrypoint.sh
+COPY scripts/slim-rootfs.sh /slim-rootfs.sh
+RUN set -eux; \
+    chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh; \
+    mkdir -p /rootfs/data /rootfs/run/awg31; \
+    chmod 700 /rootfs/data /rootfs/run/awg31; \
+    sh /slim-rootfs.sh /rootfs; \
+    chroot /rootfs /bin/sh -c 'ip -V && iptables -V && ip6tables -V && iptables-restore --version && conntrack -V && bash --version | head -n 1 && awg --version && tini --version'
+
+FROM scratch
 # Метка версии заполняется только при --build-arg VERSION (так делает CI);
 # версия самого приложения всегда берётся из файла VERSION.
 ARG VERSION=
 LABEL org.opencontainers.image.title="awg31" \
       org.opencontainers.image.description="AmneziaWG 3.1 в Docker с WebUI" \
       org.opencontainers.image.version="${VERSION}"
+COPY --from=rootfs /rootfs/ /
 
-# iptables-legacy: он работает и на ядрах без nf_tables (например, на RouterOS).
-# conntrack-tools: мониторинг соединений, если ядро не отдаёт /proc/net/nf_conntrack.
-# tini — PID 1: подбирает осиротевшие процессы (amneziawg-go уходит в фон и после
-# выключения туннеля оставался зомби у awgd) и передаёт сигналы остановки.
-RUN apk add --no-cache bash iproute2 iptables iptables-legacy openresolv ca-certificates conntrack-tools tini \
- && for t in iptables iptables-save iptables-restore ip6tables ip6tables-save ip6tables-restore; do \
-      ln -sf "/usr/sbin/${t}-legacy" "/usr/sbin/${t}"; \
-    done \
- && mkdir -p /data /run/awg31 \
- && chmod 700 /data /run/awg31
-
-COPY --from=build-awg-go /out/amneziawg-go /usr/bin/amneziawg-go
-COPY --from=build-awgd /out/awgd /usr/bin/awgd
-COPY --from=build-tools /src/src/wg /usr/bin/awg
-COPY --from=build-tools /src/src/wg-quick/linux.bash /usr/bin/awg-quick
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod 0755 /usr/bin/amneziawg-go /usr/bin/awgd /usr/bin/awg /usr/bin/awg-quick /entrypoint.sh
-
-ENV DATA_DIR=/data \
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    DATA_DIR=/data \
     RUN_DIR=/run/awg31 \
     UI_LISTEN=:8443 \
     UI_TLS=auto \

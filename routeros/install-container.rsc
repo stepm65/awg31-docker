@@ -180,6 +180,24 @@
 }
 :do { /container/start [find name="awg31"] } on-error={ :put "the container is already running or not ready yet: check /container/print, then /container/start awg31" }
 
+# --- 5a. Удалить .tar после распаковки ---
+# Образ уже распакован в root-dir, архив больше не нужен и занимает столько же флеш-памяти.
+# :global AWG31KEEPTAR true оставляет его (нужно, если root-dir на tmpfs и распаковывается заново).
+:global AWG31KEEPTAR
+:local keeptar false
+:if ([:typeof $AWG31KEEPTAR] = "bool") do={ :set keeptar $AWG31KEEPTAR }
+:if (([:len $tarfile] > 0) && !$keeptar) do={
+  :local unpacked (([:len [/container/find where name="awg31" status="running"]] > 0) || ([:len [/container/find where name="awg31" status="stopped"]] > 0) || ([:len [/container/find where name="awg31" status="starting"]] > 0))
+  :if ($unpacked && ([:len [/file/find name=$tarfile]] > 0)) do={
+    :local freed ""
+    :do { :local sz [:tonum [/file/get [find name=$tarfile] size]]; :if ([:typeof $sz] = "num") do={ :set freed (", " . ($sz / 1048576) . " MiB freed") } } on-error={}
+    /file/remove [find name=$tarfile]
+    :put ("- " . $tarfile . " removed after unpacking" . $freed . " (:global AWG31KEEPTAR true keeps it)")
+  } else={
+    :put ("the image is not unpacked yet, " . $tarfile . " is kept: remove it by hand after /container/print shows running")
+  }
+}
+
 # --- 6. Правила роутера (router-setup.rsc), если файл загружен рядом ---
 # После переустановки (uninstall.rsc убирает правила awg31_*) без них у контейнера нет интернета.
 # router-setup.rsc идемпотентен и берёт настройки из тех же :global (AWG31ALL, AWG31LIST и др.).

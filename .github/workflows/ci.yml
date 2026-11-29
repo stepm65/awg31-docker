@@ -124,7 +124,7 @@ jobs:
             --sysctl net.ipv4.ip_forward=1 awg31:smoke
           ok=""
           for i in $(seq 1 30); do
-            if docker exec smoke wget -qO- -T 2 --no-check-certificate https://127.0.0.1:8443/healthz 2>/dev/null | grep -q ok; then ok=1; break; fi
+            if docker exec smoke awgd healthcheck >/dev/null 2>&1; then ok=1; break; fi
             sleep 1
           done
           docker logs smoke
@@ -133,6 +133,40 @@ jobs:
           [ "$pid1" = "tini" ] || { echo "PID 1: $pid1, ожидался tini" >&2; exit 1; }
           docker exec smoke ip -4 rule show | grep -q 'lookup local' || { echo "нет ip rule lookup local" >&2; exit 1; }
           if docker exec smoke sh -c 'cat /proc/[0-9]*/stat' | awk '$3 == "Z"' | grep -q .; then echo "есть зомби-процессы" >&2; exit 1; fi
+          # всё, что образ делает с iptables и ip (после ужатия ничего не должно пропасть)
+          docker exec smoke sh -euxc '
+            iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+            iptables -t nat -A POSTROUTING -o eth0 -p udp -j SNAT --to-source 10.9.9.9
+            iptables -t nat -A PREROUTING -p tcp --dport 8080 -j DNAT --to-destination 10.9.9.9:80
+            iptables -t mangle -A FORWARD -o eth0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+            iptables -t mangle -A POSTROUTING -m mark --mark 51820 -p udp -j CONNMARK --save-mark -m comment --comment smoke
+            iptables -t mangle -A PREROUTING -p udp -j CONNMARK --restore-mark
+            iptables -t raw -A PREROUTING ! -i lo -d 10.9.9.9 -m addrtype ! --src-type LOCAL -j DROP
+            iptables -A INPUT -p udp -m multiport --dports 51820,51821 -m conntrack --ctstate NEW -m limit --limit 5/s -j ACCEPT
+            iptables -A INPUT -p icmp -m state --state ESTABLISHED -j ACCEPT
+            iptables -A FORWARD -j REJECT
+            ip6tables -t mangle -A FORWARD -o eth0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+            ip6tables -A INPUT -p ipv6-icmp -j ACCEPT
+            iptables-save >/dev/null; ip6tables-save >/dev/null
+            ip rule add priority 205 from 10.0.0.0/24 iif eth0 ipproto tcp dport 443 lookup 300
+            ip route add blackhole default table 300
+            ip -batch - <<EOF
+          route flush table 300
+          rule del priority 205
+          EOF
+            conntrack -L >/dev/null 2>&1 || true
+            bash -c "echo bash ok"
+          '
+          # awg-quick + amneziawg-go: интерфейс поднимается и снимается (без пира)
+          docker exec smoke sh -euxc '
+            umask 077; mkdir -p /tmp/q
+            printf "[Interface]\nPrivateKey = %s\nAddress = 10.99.0.2/32\nTable = off\n" "$(awg genkey)" > /tmp/q/smk0.conf
+            awg-quick up /tmp/q/smk0.conf
+            awg show smk0
+            awg-quick down /tmp/q/smk0.conf
+          '
+          docker exec smoke sh -c 'du -sh / 2>/dev/null; ls /usr/lib/xtables | wc -l'
+          docker image inspect -f '{{.Size}}' awg31:smoke
           start=$(date +%s)
           docker stop -t 20 smoke >/dev/null
           took=$(( $(date +%s) - start ))
