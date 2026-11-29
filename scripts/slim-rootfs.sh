@@ -17,14 +17,23 @@ before=$(du -sk . | cut -f1)
 # 1. Модули iptables: из ~110 нужны те, что использует awgd, awg-quick и типичные
 #    PostUp/PostDown профилей (NAT, MSS, марки, FORWARD/INPUT по портам).
 keep_xt='standard tcp udp icmp icmp6 MASQUERADE SNAT DNAT REDIRECT TCPMSS mark MARK
-connmark CONNMARK conntrack state comment addrtype multiport limit REJECT LOG'
+connmark CONNMARK conntrack state comment addrtype multiport limit REJECT LOG NAT'
 if [ -d usr/lib/xtables ]; then
     for f in usr/lib/xtables/*.so; do
         n=${f##*/}; n=${n%.so}; n=${n#libxt_}; n=${n#libipt_}; n=${n#libip6t_}
         keep=0
         for k in $keep_xt; do [ "$n" = "$k" ] && keep=1 && break; done
-        [ $keep = 1 ] || rm -f "$f"
+        if [ $keep = 1 ]; then
+            # MASQUERADE, SNAT, DNAT, REDIRECT — ссылки на libxt_NAT.so и т. п.: цель тоже нужна
+            [ -L "$f" ] && echo "usr/lib/xtables/$(readlink "$f")" >> /tmp/slim-xt-keep
+        else
+            echo "$f" >> /tmp/slim-xt-drop
+        fi
     done
+    touch /tmp/slim-xt-keep /tmp/slim-xt-drop
+    while read -r f; do grep -qxF "$f" /tmp/slim-xt-keep || rm -f "$f"; done < /tmp/slim-xt-drop
+    rm -f /tmp/slim-xt-keep /tmp/slim-xt-drop
+    for f in usr/lib/xtables/*.so; do [ -e "$f" ] || { say "dangling iptables module $f"; exit 1; }; done
     say "iptables modules kept: $(ls usr/lib/xtables | wc -l)"
 fi
 
