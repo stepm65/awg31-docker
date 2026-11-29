@@ -5,7 +5,8 @@
 #
 #   sh scripts/slim-rootfs.sh /rootfs
 #
-# Нужен scanelf (пакет pax-utils) в сборочном окружении, не в самом образе.
+# Нужен readelf (пакет binutils) в сборочном окружении, не в самом образе: он читает
+# ELF любой архитектуры, поэтому работает и при кросс-сборке.
 set -eu
 R="${1:?usage: slim-rootfs.sh <rootfs>}"
 cd "$R"
@@ -31,7 +32,7 @@ fi
 rm -f usr/sbin/xtables-nft-multi usr/sbin/*-nft usr/sbin/*-nft-save usr/sbin/*-nft-restore \
       usr/sbin/ebtables* usr/sbin/arptables* usr/sbin/iptables-translate usr/sbin/ip6tables-translate \
       usr/sbin/iptables-restore-translate usr/sbin/ip6tables-restore-translate usr/sbin/xtables-monitor
-for t in iptables iptables-save iptables-restore ip6tables ip6tables-save ip6tables-restore; do
+[ -d usr/sbin ] && for t in iptables iptables-save iptables-restore ip6tables ip6tables-save ip6tables-restore; do
     ln -sf "${t}-legacy" "usr/sbin/${t}"
 done
 
@@ -50,11 +51,13 @@ rm -rf usr/share/man usr/share/doc usr/share/info usr/include usr/share/pkgconfi
 
 # 7. Библиотеки, на которые никто не ссылается. Корни — все ELF вне каталогов
 #    библиотек плюс модули iptables (их подгружает dlopen).
-needed_of() { scanelf -qF '%n' "$1" 2>/dev/null | tr ', ' '\n\n' | sed '/^$/d'; }
+is_elf() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(head -c 4 "$1" 2>/dev/null | od -An -c | tr -d ' ')" = '177ELF' ]; }
+needed_of() { readelf -d "$1" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'; }
+all_elf() { find . -type f | sed 's#^\./##' | while read -r f; do is_elf "$f" && echo "$f"; done; }
 resolve() { for d in lib usr/lib; do if [ -e "$d/$1" ]; then echo "$d/$1"; return 0; fi; done; return 1; }
 work=$(mktemp -d)
 : > "$work/keep"
-scanelf -qRF '%F' . | sed 's#^\./##' | grep -vE '^(usr/)?lib/[^/]*\.so' > "$work/roots" || true
+all_elf | grep -vE '^(usr/)?lib/[^/]*\.so' > "$work/roots" || true
 ls usr/lib/xtables/*.so >> "$work/roots" 2>/dev/null || true
 say "ELF roots: $(wc -l < "$work/roots")"
 queue=$(cat "$work/roots")
@@ -88,7 +91,7 @@ rm -rf "$work"
 
 # 8. Проверка: у каждого ELF должны находиться все его библиотеки.
 fail=0
-scanelf -qRF '%F' . | while read -r f; do
+all_elf | while read -r f; do
     for n in $(needed_of "$f"); do
         [ -n "$(resolve "$n")" ] || { echo "[slim] MISSING $n for $f" >&2; echo x; }
     done

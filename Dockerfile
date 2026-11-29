@@ -73,7 +73,7 @@ RUN make -C src && strip src/wg
 # выключения туннеля оставался зомби у awgd) и передаёт сигналы остановки.
 # iproute2-minimal: только «ip», без tc/ss/bridge и без libelf/libzstd.
 FROM alpine:${ALPINE_VERSION} AS rootfs
-RUN apk add --no-cache pax-utils
+RUN apk add --no-cache binutils
 RUN set -eux; \
     mkdir -p /rootfs/etc/apk; \
     cp -a /etc/apk/keys /etc/apk/repositories /rootfs/etc/apk/; \
