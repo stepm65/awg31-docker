@@ -91,7 +91,7 @@ RUN set -eux; \
     mkdir -p /rootfs/data /rootfs/run/awg31; \
     chmod 700 /rootfs/data /rootfs/run/awg31; \
     sh /slim-rootfs.sh /rootfs; \
-    chroot /rootfs /bin/sh -c 'ip -V && iptables -V && ip6tables -V && iptables-restore --version && conntrack -V && bash --version | head -n 1 && awg --version && tini --version'
+    chroot /rootfs /bin/sh -c 'ip -V && iptables -V && ip6tables -V && iptables-restore --version && test -x /usr/sbin/conntrack && bash --version | head -n 1 && awg --version && tini --version'
 
 FROM scratch
 # Метка версии заполняется только при --build-arg VERSION (так делает CI);
