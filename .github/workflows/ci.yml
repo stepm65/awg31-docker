@@ -166,12 +166,12 @@ jobs:
             awg-quick up /tmp/q/smk0.conf
             awg show smk0
             awg-quick down /tmp/q/smk0.conf
-            # полный туннель: awg-quick ставит fwmark-правила через iptables-restore
-            # (raw/mangle, addrtype, comment, mark, CONNMARK); до 0.9.5 ссылка на него была битой
-            printf "[Interface]\nPrivateKey = %s\nAddress = 10.99.1.2/32\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = 192.0.2.1:51820\n" "$(awg genkey)" "$(awg genkey | awg pubkey)" > /tmp/q/smk1.conf
-            awg-quick up /tmp/q/smk1.conf
+            # то, что awg-quick передаёт iptables-restore для полного туннеля (сам туннель
+            # здесь не поднять: /proc/sys в Docker только на чтение); до 0.9.5 ссылка
+            # iptables-restore в образе была битой
+            printf "*raw\n-I PREROUTING ! -i smk1 -d 10.99.1.2 -m addrtype ! --src-type LOCAL -j DROP -m comment --comment smk\nCOMMIT\n*mangle\n-I POSTROUTING -m mark --mark 51820 -p udp -j CONNMARK --save-mark -m comment --comment smk\n-I PREROUTING -p udp -j CONNMARK --restore-mark -m comment --comment smk\nCOMMIT\n" | iptables-restore -n
             iptables-save -t mangle | grep -q CONNMARK
-            awg-quick down /tmp/q/smk1.conf
+            iptables-save -t raw | grep -q addrtype
           '
           docker exec smoke sh -c 'du -sh / 2>/dev/null; ls /usr/lib/xtables | wc -l'
           docker image inspect -f '{{.Size}}' awg31:smoke
