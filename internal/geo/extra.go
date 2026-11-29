@@ -131,7 +131,7 @@ func (s *Store) DownloadExtra(ctx context.Context, onlyMissing, allowHTTP bool) 
 	var errs []string
 	for _, e := range s.extraList() {
 		p := s.extraPath(e.Kind, e.Tag)
-		if _, err := os.Stat(p); onlyMissing && err == nil {
+		if onlyMissing && !s.stale(p) {
 			continue
 		}
 		if err := s.fetch(ctx, e.URL, p, allowHTTP); err != nil {
@@ -153,7 +153,8 @@ func (s *Store) pruneExtra() {
 	}
 	ents, _ := os.ReadDir(s.Dir)
 	for _, d := range ents {
-		if n := d.Name(); strings.HasPrefix(n, "ext-") && strings.HasSuffix(n, ".dat") && !keep[n] {
+		n := d.Name()
+		if strings.HasPrefix(n, "ext-") && (strings.HasSuffix(n, ".dat") || strings.HasSuffix(n, ".dat.cats")) && !keep[strings.TrimSuffix(n, ".cats")] {
 			_ = os.Remove(filepath.Join(s.Dir, n))
 		}
 	}
@@ -164,6 +165,7 @@ func (s *Store) ExtraStatus() []ExtraStatus {
 	out := []ExtraStatus{}
 	for _, e := range s.extraList() {
 		st := ExtraStatus{Extra: e, File: fileStatus(s.extraPath(e.Kind, e.Tag))}
+		compactInfo(&st.File, s.extraPath(e.Kind, e.Tag))
 		if st.File.Present {
 			st.Categories = len(s.extraCategories(e))
 		}

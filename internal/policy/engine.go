@@ -175,7 +175,9 @@ func (e *Engine) Reload() error {
 	var geoErr error
 	if e.Geo != nil {
 		e.Geo.SetExtra(GeoExtra(p))
+		e.Geo.SetKeepFull(p.GeoKeepFull)
 		sites, ips := Categories(rules)
+		e.Geo.SetNeed(sites, ips)
 		if len(sites)+len(ips) > 0 {
 			geoErr = e.Geo.Load(sites, ips)
 		}

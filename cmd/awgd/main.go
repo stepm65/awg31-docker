@@ -485,11 +485,15 @@ func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store, pol *policy.
 	check := func() {
 		p := st.Snapshot().PolicySettings()
 		// дополнительные наборы: недостающие — сразу, остальные — по периоду обновления
+		rules, _ := policy.Parse(p.Rules)
+		sites, ips := policy.Categories(rules)
+		g.SetExtra(policy.GeoExtra(p))
+		g.SetKeepFull(p.GeoKeepFull)
+		g.SetNeed(sites, ips)
 		if len(p.GeoExtra) > 0 && p.Enabled {
-			g.SetExtra(policy.GeoExtra(p))
 			stale := false
 			for _, e := range g.ExtraStatus() {
-				if !e.File.Present || (p.GeoUpdateHours > 0 && time.Since(e.File.Updated) > time.Duration(p.GeoUpdateHours)*time.Hour) {
+				if !e.File.Present || g.ExtraStale(e.Extra) || (p.GeoUpdateHours > 0 && time.Since(e.File.Updated) > time.Duration(p.GeoUpdateHours)*time.Hour) {
 					stale = true
 				}
 			}
@@ -503,26 +507,25 @@ func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store, pol *policy.
 				cancel()
 			}
 		}
-		rules, _ := policy.Parse(p.Rules)
-		sites, ips := policy.Categories(rules)
 		if !p.Enabled || len(sites)+len(ips) == 0 {
 			return
 		}
 		gs := g.Status()
-		stale := func(f geo.FileStatus, need bool) bool {
+		stale := func(f geo.FileStatus, need, structural bool) bool {
 			if !need {
 				return false
 			}
-			if !f.Present {
+			// нет файла, сменился режим хранения или в компактном нет нужной категории
+			if !f.Present || structural {
 				return true
 			}
 			return p.GeoUpdateHours > 0 && time.Since(f.Updated) > time.Duration(p.GeoUpdateHours)*time.Hour
 		}
 		siteURL, ipURL := "", ""
-		if stale(gs.Site, len(sites) > 0) {
+		if stale(gs.Site, len(sites) > 0, g.SiteStale()) {
 			siteURL = p.GeoSiteURL
 		}
-		if stale(gs.IP, len(ips) > 0) {
+		if stale(gs.IP, len(ips) > 0, g.IPStale()) {
 			ipURL = p.GeoIPURL
 		}
 		if siteURL == "" && ipURL == "" {

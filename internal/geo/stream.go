@@ -29,12 +29,16 @@ func scanFile(path string, need func(code string) bool, fn func(code string, ent
 	if err != nil {
 		return false, err
 	}
-	r := bufio.NewReaderSize(f, 64<<10)
+	return scanStream(bufio.NewReaderSize(f, 64<<10), uint64(st.Size()), need, fn)
+}
+
+// scanStream — то же для потока (например, ответа сервера): size — верхняя граница
+// длины записи. Для текстового списка возвращает text=true, ничего не прочитав из r.
+func scanStream(r *bufio.Reader, size uint64, need func(code string) bool, fn func(code string, entry []byte) error) (text bool, err error) {
 	head, _ := r.Peek(4096)
 	if isText(head) {
 		return true, nil
 	}
-	size := uint64(st.Size())
 	for {
 		key, err := readVarint(r)
 		if err == io.EOF {

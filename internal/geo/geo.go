@@ -371,6 +371,10 @@ type FileStatus struct {
 	Updated time.Time `json:"updated,omitempty"`
 	SHA256  string    `json:"sha256,omitempty"`
 	Source  string    `json:"source,omitempty"`
+	// Compact — хранятся только категории из правил: Kept из Total у источника.
+	Compact bool `json:"compact,omitempty"`
+	Kept    int  `json:"kept,omitempty"`
+	Total   int  `json:"total,omitempty"`
 }
 
 // Status — состояние баз для UI.
@@ -400,6 +404,10 @@ type Store struct {
 	lastErr string
 	sources map[string]string
 	extra   []Extra
+
+	keepFull  bool     // хранить базы целиком (см. compact.go)
+	needSites []string // категории из правил, по ним собирается компактный файл
+	needIPs   []string
 }
 
 func (s *Store) sitePath() string { return filepath.Join(s.Dir, "geosite.dat") }
@@ -411,6 +419,7 @@ func (s *Store) Load(needSites, needIPs []string) error {
 	var missing []string
 	var errs []string
 	allSites, allIPs := needSites, needIPs
+	s.SetNeed(allSites, allIPs)
 	needSites, siteTags := s.splitExtra("geosite", needSites)
 	needIPs, ipTags := s.splitExtra("geoip", needIPs)
 	if len(needSites) > 0 {
@@ -477,6 +486,8 @@ func (s *Store) IPs(cat string) *IP {
 // Status возвращает состояние баз.
 func (s *Store) Status() Status {
 	st := Status{Site: fileStatus(s.sitePath()), IP: fileStatus(s.ipPath()), SiteLoaded: map[string]int{}, IPLoaded: map[string]int{}}
+	compactInfo(&st.Site, s.sitePath())
+	compactInfo(&st.IP, s.ipPath())
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for k, v := range s.sites {
@@ -586,6 +597,12 @@ func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) e
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("ответ %d", resp.StatusCode)
 	}
+	if !s.keepFullOn() {
+		// компактно: в файл только категории из правил, база целиком на диск не пишется
+		_, err := writeCompact(resp.Body, limit, set(s.wanted(dst)), s.Dir, dst)
+		return err
+	}
+	_ = os.Remove(catsPath(dst))
 	tmp, err := os.CreateTemp(s.Dir, ".geo-*")
 	if err != nil {
 		return err
@@ -668,6 +685,10 @@ func (s *Store) cachedCategories(key, path string) []string {
 	st, err := os.Stat(path)
 	if err != nil {
 		return nil
+	}
+	if isCompact(path) {
+		// в компактном файле только категории правил; полный список источника — рядом
+		return readCats(path)
 	}
 	s.catMu.Lock()
 	defer s.catMu.Unlock()

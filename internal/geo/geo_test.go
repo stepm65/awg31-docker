@@ -133,6 +133,7 @@ func TestStoreDownloadValidatesAndReplacesAtomically(t *testing.T) {
 	if err := s.Download(ctx, srv.URL+"/geosite.dat", "", false); err == nil || !strings.Contains(err.Error(), "https") {
 		t.Fatalf("http без разрешения запрещён: %v", err)
 	}
+	s.SetNeed([]string{"youtube", "netflix"}, nil) // так делают правила перед скачиванием
 	if err := s.Download(ctx, srv.URL+"/geosite.dat", "", true); err != nil {
 		t.Fatal(err)
 	}

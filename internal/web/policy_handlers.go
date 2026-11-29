@@ -137,7 +137,7 @@ func (s *Server) fetchMissingGeo(r *http.Request, p store.Policy) error {
 	if s.cfg.Geo == nil {
 		return nil
 	}
-	s.cfg.Geo.SetExtra(policy.GeoExtra(p))
+	sites, ips := prepGeo(s.cfg.Geo, p)
 	if len(p.GeoExtra) > 0 {
 		ctx, cancel := timeout(r, 3*time.Minute)
 		err := s.cfg.Geo.DownloadExtra(ctx, true, s.cfg.AllowHTTPSubs)
@@ -146,14 +146,12 @@ func (s *Server) fetchMissingGeo(r *http.Request, p store.Policy) error {
 			return err
 		}
 	}
-	rules, _ := policy.Parse(p.Rules)
-	sites, ips := policy.Categories(rules)
-	gs := s.cfg.Geo.Status()
+	// нет файла, сменился режим хранения или в компактном файле нет новой категории
 	siteURL, ipURL := "", ""
-	if len(sites) > 0 && !gs.Site.Present {
+	if len(sites) > 0 && s.cfg.Geo.SiteStale() {
 		siteURL = p.GeoSiteURL
 	}
-	if len(ips) > 0 && !gs.IP.Present {
+	if len(ips) > 0 && s.cfg.Geo.IPStale() {
 		ipURL = p.GeoIPURL
 	}
 	if siteURL == "" && ipURL == "" {
@@ -266,7 +264,7 @@ func (s *Server) handleGeoUpdate(w http.ResponseWriter, r *http.Request, _ strin
 	ctx, cancel := timeout(r, 5*time.Minute)
 	defer cancel()
 	p := s.cfg.Store.Snapshot().PolicySettings()
-	s.cfg.Geo.SetExtra(policy.GeoExtra(p))
+	prepGeo(s.cfg.Geo, p)
 	err := s.cfg.Geo.Download(ctx, p.GeoSiteURL, p.GeoIPURL, s.cfg.AllowHTTPSubs)
 	if xerr := s.cfg.Geo.DownloadExtra(ctx, false, s.cfg.AllowHTTPSubs); xerr != nil {
 		err = errors.Join(err, xerr)
@@ -340,4 +338,15 @@ func (s *Server) handleGeoCategories(w http.ResponseWriter, r *http.Request, _ s
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"kind": kind, "items": items})
+}
+
+// prepGeo передаёт хранилищу баз наборы, режим хранения и категории правил p — по ним
+// собирается компактный файл при скачивании. Возвращает категории правил.
+func prepGeo(g *geo.Store, p store.Policy) (sites, ips []string) {
+	g.SetExtra(policy.GeoExtra(p))
+	g.SetKeepFull(p.GeoKeepFull)
+	rules, _ := policy.Parse(p.Rules)
+	sites, ips = policy.Categories(rules)
+	g.SetNeed(sites, ips)
+	return sites, ips
 }

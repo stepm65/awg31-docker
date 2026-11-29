@@ -31,6 +31,7 @@ func TestExtraSets(t *testing.T) {
 	if err := s.Load([]string{"slim:ru-available-only-inside"}, nil); err == nil || !strings.Contains(err.Error(), "не скачан") {
 		t.Fatalf("без файла: %v", err)
 	}
+	s.SetNeed([]string{"slim:ru-available-only-inside"}, []string{"slim:ru-blocked"})
 	if err := s.DownloadExtra(context.Background(), true, true); err != nil {
 		t.Fatal(err)
 	}

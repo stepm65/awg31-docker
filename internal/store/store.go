@@ -126,6 +126,9 @@ type Policy struct {
 	GeoSiteURL     string `json:"geosite_url"`
 	GeoIPURL       string `json:"geoip_url"`
 	GeoUpdateHours int    `json:"geo_update_hours"` // 0 — обновлять только вручную
+	// GeoKeepFull — хранить базы целиком; по умолчанию на диск попадают только
+	// категории из правил (флеш-память роутеров, см. geo/compact.go).
+	GeoKeepFull bool `json:"geo_keep_full,omitempty"`
 	// GeoExtra — дополнительные наборы geodata: в правилах geosite:тег:категория.
 	GeoExtra []GeoExtra `json:"geo_extra,omitempty"`
 }
