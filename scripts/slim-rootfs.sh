@@ -31,10 +31,18 @@ fi
 # 2. iptables работает в режиме legacy (ядро RouterOS без nf_tables): nft-вариант не нужен.
 rm -f usr/sbin/xtables-nft-multi usr/sbin/*-nft usr/sbin/*-nft-save usr/sbin/*-nft-restore \
       usr/sbin/ebtables* usr/sbin/arptables* usr/sbin/iptables-translate usr/sbin/ip6tables-translate \
-      usr/sbin/iptables-restore-translate usr/sbin/ip6tables-restore-translate usr/sbin/xtables-monitor
-[ -d usr/sbin ] && for t in iptables iptables-save iptables-restore ip6tables ip6tables-save ip6tables-restore; do
-    ln -sf "${t}-legacy" "usr/sbin/${t}"
-done
+      usr/sbin/iptables-restore-translate usr/sbin/ip6tables-restore-translate usr/sbin/xtables-monitor \
+      usr/sbin/iptables-apply usr/sbin/ip6tables-apply
+# Имена в Alpine: iptables-legacy, iptables-legacy-save, iptables-legacy-restore.
+# (До 0.9.5 ссылки вели на несуществующие iptables-restore-legacy: iptables-restore
+# не работал, а с ним и полнотуннельный режим awg-quick без Table = off.)
+if [ -d usr/sbin ]; then
+    for t in iptables iptables-save iptables-restore ip6tables ip6tables-save ip6tables-restore; do
+        l=$(echo "$t" | sed 's/^\(ip6*tables\)/\1-legacy/')
+        [ -e "usr/sbin/$l" ] || { say "usr/sbin/$l not found"; exit 1; }
+        ln -sf "$l" "usr/sbin/$t"
+    done
+fi
 
 # 3. Загружаемые встроенные команды bash и прочее для интерактивной работы.
 rm -rf usr/lib/bash usr/share/bash-completion etc/bash
