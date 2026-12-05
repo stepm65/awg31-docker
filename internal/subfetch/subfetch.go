@@ -162,6 +162,37 @@ func forbidden(ip netip.Addr, allowLoopback bool) bool {
 	return ip.IsLoopback() && !allowLoopback
 }
 
+// AddrForbidden сообщает, что исходящие запросы (подписки, уведомления) на этот
+// адрес запрещены: loopback, link-local (там же метаданные облака), unspecified и multicast.
+func AddrForbidden(ip netip.Addr, allowLoopback bool) bool { return forbidden(ip, allowLoopback) }
+
+// GuardedDialer возвращает dialer, который проверяет реальный адрес соединения
+// (после разрешения имени), поэтому подмена DNS (rebinding) запрет не обходит.
+// purpose подставляется в сообщение об ошибке («подписок», «уведомлений»).
+func GuardedDialer(allowLoopback bool, purpose string) *net.Dialer {
+	return &net.Dialer{
+		Timeout: 10 * time.Second,
+		Control: func(_, address string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil {
+				return err
+			}
+			ip, err := netip.ParseAddr(host)
+			if err != nil {
+				return err
+			}
+			if forbidden(ip, allowLoopback) {
+				return fmt.Errorf("адрес %s запрещён для %s", ip, purpose)
+			}
+			return nil
+		},
+	}
+}
+
+// ExplainNet оформляет сетевую ошибку запроса к host: убирает из неё полный URL
+// (в нём может быть токен) и добавляет подсказку, что проверить.
+func ExplainNet(host string, err error) error { return explain(host, stripURL(err)) }
+
 // Fetch скачивает конфиг. etag — предыдущий ETag для условного запроса.
 // Возвращает тело, новый ETag и признак «не изменилось».
 func Fetch(ctx context.Context, o Options, etag string) (body, newETag string, notModified bool, err error) {
@@ -195,25 +226,7 @@ func Fetch(ctx context.Context, o Options, etag string) (body, newETag string, n
 		tlsCfg.InsecureSkipVerify = true
 	}
 
-	dialer := &net.Dialer{
-		Timeout: 10 * time.Second,
-		// Control вызывается для реального адреса соединения, поэтому подмена DNS
-		// (rebinding) не позволяет обойти запрет.
-		Control: func(_, address string, _ syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
-			ip, err := netip.ParseAddr(host)
-			if err != nil {
-				return err
-			}
-			if forbidden(ip, o.AllowLoopback) {
-				return fmt.Errorf("адрес %s запрещён для подписок", ip)
-			}
-			return nil
-		},
-	}
+	dialer := GuardedDialer(o.AllowLoopback, "подписок")
 	client := &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{

@@ -11,6 +11,7 @@ import (
 
 	"awg31/internal/auth"
 	"awg31/internal/conf"
+	"awg31/internal/notify"
 	"awg31/internal/store"
 	"awg31/internal/tunnel"
 	"awg31/internal/version"
@@ -39,7 +40,7 @@ func (s *Server) handleExportRules(w http.ResponseWriter, _ *http.Request, _ str
 	_, _ = w.Write([]byte(s.cfg.Store.Snapshot().PolicySettings().Rules))
 }
 
-// handleBackup отдаёт резервную копию: в ней закрытые ключи профилей и пароль роутера.
+// handleBackup отдаёт резервную копию: в ней закрытые ключи профилей, пароль роутера и токен уведомлений.
 func (s *Server) handleBackup(w http.ResponseWriter, _ *http.Request, _ string) {
 	st := s.cfg.Store.Snapshot()
 	st.User, st.PassHash = "", ""
@@ -118,6 +119,11 @@ func checkBackup(b backupFile) error {
 	}
 	if _, err := store.NormalizeDevices(b.State.Devices); err != nil {
 		return err
+	}
+	if n := b.State.Notify; n != nil {
+		if err := notify.Validate(*n, false); err != nil {
+			return fmt.Errorf("уведомления: %w", err)
+		}
 	}
 	return nil
 }

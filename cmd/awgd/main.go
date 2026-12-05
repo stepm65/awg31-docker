@@ -28,6 +28,7 @@ import (
 	"awg31/internal/group"
 	"awg31/internal/journal"
 	"awg31/internal/monitor"
+	"awg31/internal/notify"
 	"awg31/internal/policy"
 	"awg31/internal/ros"
 	"awg31/internal/store"
@@ -184,7 +185,11 @@ func run() error {
 	if err := tm.EnsureRouting(context.Background()); err != nil {
 		logf("WARNING: %v", err)
 	}
-	subs := &subsync.Service{Store: st, Tunnels: tm, AllowHTTP: envBool("ALLOW_INSECURE_SUBSCRIPTIONS", false), Logf: logf}
+	nt := &notify.Notifier{Store: st, Logf: logf}
+	subs := &subsync.Service{Store: st, Tunnels: tm, AllowHTTP: envBool("ALLOW_INSECURE_SUBSCRIPTIONS", false), Logf: logf,
+		OnFail: func(name string, err error) {
+			nt.Notify(notify.Event{Type: notify.SubscriptionError, Subject: name, Detail: err.Error()})
+		}}
 	if subs.AllowHTTP {
 		logf("WARNING: ALLOW_INSECURE_SUBSCRIPTIONS=on: subscriptions over plain HTTP are allowed")
 	}
@@ -218,7 +223,14 @@ func run() error {
 	grp := &group.Manager{Store: st, Tunnels: tm, Runner: runner, Logf: logf}
 	tm.SetGroups(grp)
 	router := group.Router{Manager: tm, G: grp} // туннели и группы под одним именем для политики и DNS
-	fo.OnHealth = grp.SetHealth
+	watcher := &notify.Watcher{N: nt}
+	fo.OnHealth = func(ctx context.Context, usable map[string]bool) {
+		grp.SetHealth(ctx, usable)
+		watcher.Observe(fo.Status().Tunnels)
+	}
+	fo.OnSwitch = func(from, to, reason string) {
+		nt.Notify(notify.Event{Type: notify.FailoverSwitch, From: from, To: to, Detail: reason})
+	}
 	fo.Keep = func(name string) bool { return grp.Members()[name] }
 	fo.IsGroup = grp.Has
 	geoStore := &geo.Store{Dir: filepath.Join(dataDir, "geo")}
@@ -246,7 +258,7 @@ func run() error {
 		Ifaces: func() []string { n, _ := st.ListProfiles(); return n }}
 
 	srv := web.New(web.Config{
-		Store: st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, DNSEnabled: dnsSrv != nil,
+		Store: st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil,
 		Autostart:      func(ctx context.Context) { autostart(ctx, st, tm, logf) },
 		Sessions:       auth.NewSessions(24*time.Hour, 64),
 		Limiter:        auth.NewLimiter(5, 2*time.Minute, time.Minute, 4096),
@@ -327,7 +339,8 @@ func run() error {
 	go pol.Run(ctx)
 	go mon.Run(ctx)
 	go rosMgr.Run(ctx)
-	go geoUpdater(ctx, st, geoStore, pol, logf)
+	go nt.Run(ctx)
+	go geoUpdater(ctx, st, geoStore, pol, nt, logf)
 	if dnsSrv != nil {
 		go func() {
 			logf("DNS forwarder: %s (UDP/TCP)", dnsSrv.Listen)
@@ -481,7 +494,14 @@ func orDash(s string) string {
 // geoUpdater раз в час проверяет, не пора ли обновить базы geo (по
 // GeoUpdateHours) и нужны ли они вообще правилам; при отсутствии файлов
 // скачивает их сразу.
-func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store, pol *policy.Engine, logf func(string, ...any)) {
+func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store, pol *policy.Engine, nt *notify.Notifier, logf func(string, ...any)) {
+	// уведомление уходит один раз на серию сбоев: пока обновление не удалось, повторные не сообщаются
+	var streak notify.Streak
+	report := func(key string, err error) {
+		if streak.Observe(key, err) {
+			nt.Notify(notify.Event{Type: notify.GeoError, Detail: err.Error()})
+		}
+	}
 	check := func() {
 		p := st.Snapshot().PolicySettings()
 		// дополнительные наборы: недостающие — сразу, остальные — по периоду обновления
@@ -499,7 +519,9 @@ func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store, pol *policy.
 			}
 			if stale {
 				dctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-				if err := g.DownloadExtra(dctx, false, false); err != nil {
+				err := g.DownloadExtra(dctx, false, false)
+				report("extra", err)
+				if err != nil {
 					logf("geo extra sets: %v", err)
 				} else if err := pol.Reload(); err != nil {
 					logf("policy: geo databases: %v", err)
@@ -533,7 +555,9 @@ func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store, pol *policy.
 		}
 		dctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 		defer cancel()
-		if err := g.Download(dctx, siteURL, ipURL, false); err != nil {
+		err := g.Download(dctx, siteURL, ipURL, false)
+		report("download", err)
+		if err != nil {
 			logf("geo databases: %v", err)
 			return
 		}

@@ -532,3 +532,57 @@ func TestSyncCancelDuringBypassStillRaisesTunnel(t *testing.T) {
 		t.Fatal("туннель остался опущенным после отмены запроса")
 	}
 }
+
+// OnFail сообщает о первом сбое плановой синхронизации после успеха и молчит, пока
+// сбои идут подряд; после нового успеха следующий сбой снова сообщается.
+func TestSyncDueReportsOnlyTheFirstFailureInARow(t *testing.T) {
+	e := setup(t)
+	type fail struct {
+		name string
+		err  error
+	}
+	var fails []fail
+	e.svc.OnFail = func(name string, err error) { fails = append(fails, fail{name, err}) }
+	now := time.Now()
+	e.svc.now = func() time.Time { return now }
+	step := func(body string) {
+		e.cur.Store(body)
+		now = now.Add(20 * time.Minute) // больше интервала в 15 минут
+		e.svc.syncDue(context.Background())
+	}
+
+	step("this is not a config\n") // сбой после ни одной удачи
+	if len(fails) != 1 || fails[0].name != "wg0" || fails[0].err == nil {
+		t.Fatalf("первый сбой: %+v", fails)
+	}
+	step("still not a config\n")
+	step("and again\n")
+	if len(fails) != 1 {
+		t.Fatalf("повторные сбои подряд не должны сообщаться: %d сообщений", len(fails))
+	}
+	step(confWith("192.0.2.1:51820")) // успех
+	if len(fails) != 1 {
+		t.Fatalf("успех не должен давать сообщений: %d", len(fails))
+	}
+	if sub := e.st.Snapshot().Subs["wg0"]; sub.LastError != "" {
+		t.Fatalf("после успеха LastError=%q", sub.LastError)
+	}
+	step("broken again\n")
+	if len(fails) != 2 {
+		t.Fatalf("сбой после успеха должен сообщаться снова: %d сообщений", len(fails))
+	}
+}
+
+// Ручное обновление из интерфейса OnFail не вызывает: человек видит ошибку сам.
+func TestManualSyncDoesNotReportFailure(t *testing.T) {
+	e := setup(t)
+	called := false
+	e.svc.OnFail = func(string, error) { called = true }
+	e.cur.Store("this is not a config\n")
+	if _, err := e.svc.Sync(context.Background(), "wg0"); err == nil {
+		t.Fatal("ожидалась ошибка синхронизации")
+	}
+	if called {
+		t.Error("OnFail вызван при ручной синхронизации")
+	}
+}

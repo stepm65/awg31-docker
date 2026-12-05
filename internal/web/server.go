@@ -23,6 +23,7 @@ import (
 	"awg31/internal/group"
 	"awg31/internal/journal"
 	"awg31/internal/monitor"
+	"awg31/internal/notify"
 	"awg31/internal/policy"
 	"awg31/internal/ros"
 	"awg31/internal/store"
@@ -45,6 +46,7 @@ type Config struct {
 	Geo      *geo.Store
 	Monitor  *monitor.Monitor
 	Journal  *journal.Journal // последние сообщения awgd (страница «Журнал»)
+	Notify   *notify.Notifier // уведомления о событиях (может быть nil)
 	// Autostart поднимает туннели, отмеченные в настройках (после восстановления копии).
 	Autostart func(ctx context.Context)
 	Sessions  *auth.Sessions
@@ -158,6 +160,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/router", s.requireAuth(s.handlePutRouter))
 	mux.HandleFunc("POST /api/router/test", s.requireAuth(s.handleTestRouter))
 	mux.HandleFunc("POST /api/router/sync", s.requireAuth(s.handleSyncRouter))
+	mux.HandleFunc("GET /api/notify", s.requireAuth(s.handleGetNotify))
+	mux.HandleFunc("PUT /api/notify", s.requireAuth(s.handlePutNotify))
+	mux.HandleFunc("POST /api/notify/test", s.requireAuth(s.handleTestNotify))
 	mux.HandleFunc("PUT /api/failover", s.requireAuth(s.handlePutFailover))
 	mux.HandleFunc("POST /api/failover/check", s.requireAuth(s.handleCheckFailover))
 

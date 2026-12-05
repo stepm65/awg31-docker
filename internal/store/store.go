@@ -196,6 +196,32 @@ func (s State) RouterSettings() Router {
 	return *s.Router
 }
 
+// Notify — уведомления о событиях (исходящий HTTP POST; входящих команд нет).
+// Проверяется пакетом notify. Token и URL — секреты: наружу через API не отдаются.
+type Notify struct {
+	Enabled bool     `json:"enabled"`
+	Kind    string   `json:"kind"`              // telegram | json | text
+	Token   string   `json:"token,omitempty"`   // telegram: токен бота
+	ChatID  string   `json:"chat_id,omitempty"` // telegram: чат, группа или @канал
+	URL     string   `json:"url,omitempty"`     // json, text: адрес приёма (в нём бывает токен)
+	Name    string   `json:"name,omitempty"`    // подпись в начале сообщения (имя роутера)
+	Lang    string   `json:"lang,omitempty"`    // ru | en
+	Mute    []string `json:"mute,omitempty"`    // типы событий, о которых не сообщать
+}
+
+// DefaultNotify — значения по умолчанию: выключено.
+func DefaultNotify() Notify { return Notify{Kind: "telegram", Lang: "ru"} }
+
+// NotifySettings возвращает действующие настройки уведомлений.
+func (s State) NotifySettings() Notify {
+	if s.Notify == nil {
+		return DefaultNotify()
+	}
+	n := *s.Notify
+	n.Mute = append([]string(nil), n.Mute...)
+	return n
+}
+
 // State — содержимое state.json.
 type State struct {
 	User     string          `json:"user,omitempty"`
@@ -218,6 +244,8 @@ type State struct {
 	Groups []Group `json:"groups,omitempty"`
 	// Devices — справочник устройств LAN (правила по устройствам, мониторинг).
 	Devices []Device `json:"devices,omitempty"`
+	// Notify — уведомления о событиях; nil — выключены.
+	Notify *Notify `json:"notify,omitempty"`
 }
 
 // FailoverSettings возвращает действующие настройки резервирования.
@@ -247,6 +275,11 @@ func (s State) clone() State {
 	if s.Router != nil {
 		r := *s.Router
 		c.Router = &r
+	}
+	if s.Notify != nil {
+		n := *s.Notify
+		n.Mute = append([]string(nil), n.Mute...)
+		c.Notify = &n
 	}
 	for k, v := range s.Subs {
 		c.Subs[k] = v

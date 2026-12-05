@@ -34,6 +34,9 @@ type Service struct {
 	AllowLoopback bool // только для тестов
 	StaleAfter    time.Duration
 	Logf          func(format string, args ...any)
+	// OnFail вызывается, когда плановое обновление подписки не удалось, а предыдущее
+	// удалось (повторные сбои подряд не сообщаются). Для уведомлений.
+	OnFail func(name string, err error)
 
 	mu  sync.Mutex // одна синхронизация за раз
 	now func() time.Time
@@ -255,6 +258,9 @@ func (s *Service) syncDue(ctx context.Context) {
 		switch {
 		case err != nil:
 			s.logf("subscription %s: error: %v", name, err)
+			if s.OnFail != nil && sub.LastError == "" {
+				s.OnFail(name, err)
+			}
 		case changed:
 			s.logf("subscription %s: profile updated", name)
 		}

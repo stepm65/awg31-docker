@@ -57,6 +57,7 @@ const ICONS = {
   x: '<path d="M18 6L6 18M6 6l12 12"/>',
   layers: '<path d="m12 2 9 5-9 5-9-5 9-5Zm-9 10 9 5 9-5M3 17l9 5 9-5"/>',
   merge: '<circle cx="5" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 6H11a4 4 0 0 1 4 4v1m-7.5 7H11a4 4 0 0 0 4-4v-1"/>',
+  bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   grip: '<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>',
 };
 const svgParser = new DOMParser();
@@ -89,7 +90,7 @@ const I18N = {
     toolByRule: "по правилу «{name}» ({by})",
     toolRulesTitle: "Правила маршрутизации", toolRulesSub: "Текст правил файлом: для переноса на другой роутер. Импорт открывает правила в редакторе, сохраняете вы.",
     toolExport: "Экспорт правил", toolImport: "Импорт правил", toolImported: "Правила из файла загружены в редактор. Проверьте и сохраните.", toolTooBig: "Файл больше 64 КБ.",
-    toolBackupTitle: "Резервная копия", toolBackupWarn: "В копии закрытые ключи профилей, ссылки подписок и пароль роутера. Храните её как пароль.",
+    toolBackupTitle: "Резервная копия", toolBackupWarn: "В копии закрытые ключи профилей, ссылки подписок, пароль роутера и токен или адрес уведомлений. Храните её как пароль.",
     toolBackupGet: "Скачать копию", toolRestoreTitle: "Восстановление", toolRestoreSub: "Заменяет профили и все настройки копией. Логин и пароль администратора остаются текущими. Туннели перезапускаются.",
     toolRestoreFile: "Файл копии (.json)", toolRestore: "Восстановить", toolRestored: "Копия восстановлена.", toolPickFile: "Выберите файл копии.", toolNotBackup: "Это не файл резервной копии.", ovTunnels: "Туннели и группы", ovRules: "Правила маршрутизации", ovAllRules: "Все правила", ovAllDevices: "Все устройства",
     ovNoRules: "По правилам сейчас нет соединений.", ovConnsHint: "Соединений клиентов через туннель", ovBalance: "балансировка", ovOrdered: "по порядку", ssWorking: "работает", ssIdle: "нет туннелей", ssCpu: "Процессор", ssMem: "Память контейнера", ssConns: "Соединений клиентов", ssUptime: "Время работы",
@@ -117,6 +118,25 @@ const I18N = {
     devKind_console: "Приставка", devKind_speaker: "Колонка", devKind_nas: "NAS", devKind_printer: "Принтер", devKind_camera: "Камера",
     devKind_router: "Роутер", devKind_wifi: "Точка доступа", devKind_iot: "Умный дом", devKind_other: "Другое",
     navOverview: "Обзор", navAll: "Все профили", navMaint: "Обслуживание",
+    // уведомления
+    navNotify: "Уведомления", ntTitle: "Уведомления о событиях",
+    ntSub: "Контейнер сам пишет вам, когда что-то случилось: туннель упал или вернулся, переключился основной, не осталось исправных туннелей, не обновилась подписка или базы geo. Только исходящие сообщения: команд бот не принимает.",
+    ntEnabled: "Отправлять уведомления", ntKind: "Куда отправлять", ntKind_telegram: "Telegram", ntKind_json: "Webhook (JSON)", ntKind_text: "Webhook (простой текст)",
+    ntToken: "Токен бота", ntTokenHint: "Создайте бота у @BotFather и вставьте его токен. Хранится в контейнере и в резервной копии, обратно не показывается.",
+    ntTokenKept: "сохранён — оставьте пустым",
+    ntChat: "Чат", ntChatHint: "Числовой ID чата или группы (у групп он со знаком минус) либо @имя_канала. Сначала напишите боту любое сообщение, иначе он не сможет писать вам.",
+    ntURL: "Адрес приёма", ntURLKept: "сохранён: {url}",
+    ntURLHint_json: "https://… (в локальной сети можно и обычный http, но только с IP-адресом). Адрес часто содержит токен, поэтому он хранится как секрет и не показывается. Отправляются поля event, subject, detail, time и text (его же понимают Slack, Mattermost, а в поле content — Discord).",
+    ntURLHint_text: "https://… (в локальной сети можно и обычный http, но только с IP-адресом), например тема на ntfy. Адрес хранится как секрет и не показывается. Отправляется только строка сообщения.",
+    ntName: "Подпись", ntNameHint: "Необязательно: добавляется в начало сообщения, например имя роутера.", ntLang: "Язык сообщений", ntLang_ru: "Русский", ntLang_en: "English",
+    ntEvents: "О чём сообщать",
+    ntEv_tunnel_down: "Туннель перестал работать", ntEv_tunnel_up: "Туннель снова работает", ntEv_failover_switch: "Переключён основной туннель",
+    ntEv_no_tunnels: "Не осталось исправных туннелей", ntEv_subscription_error: "Подписка перестала обновляться", ntEv_geo_error: "Базы geo не обновились", ntEv_test: "Проверка",
+    ntDirect: "Запросы отправляет сам контейнер, а не туннели VPN. Если Telegram недоступен у вашего провайдера, укажите адрес приёма на своём сервере.",
+    ntLimit: "Не больше 10 сообщений подряд, потом по одному в 30 секунд: сбойный туннель не засыплет чат. Пропущенные события считаются и указываются в следующем сообщении.",
+    ntSaved: "Настройки уведомлений сохранены.", ntTest: "Отправить проверку", ntTestOk: "Проверочное сообщение отправлено.",
+    ntStatus: "Состояние отправки", ntLastOk: "Последняя удачная отправка", ntLastErr: "Последняя ошибка", ntLastEvent: "Последнее событие",
+    ntSent: "Отправлено", ntFailed: "Неудачных попыток", ntDropped: "Потеряно (очередь переполнена)", ntSuppressed: "Пропущено из-за частоты", ntNoneYet: "пока ничего не отправлялось",
     // вход и настройка
     loginTitle: "Вход администратора", loginLead: "Управляйте профилями AmneziaWG 3.1, подпиской панели и автозапуском туннелей в одной консоли.",
     f1: "Профили .conf и автозапуск после перезагрузки", f2: "Подписка с вашей панели по HTTPS", f3: "Строгая проверка конфигов и TLS",
@@ -313,7 +333,7 @@ const I18N = {
     toolByRule: "by rule \"{name}\" ({by})",
     toolRulesTitle: "Routing rules", toolRulesSub: "The rules text as a file: to move it to another router. Import opens the rules in the editor; you save them.",
     toolExport: "Export rules", toolImport: "Import rules", toolImported: "Rules from the file are loaded into the editor. Check and save them.", toolTooBig: "The file is larger than 64 KB.",
-    toolBackupTitle: "Backup", toolBackupWarn: "The backup holds profile private keys, subscription links and the router password. Keep it like a password.",
+    toolBackupTitle: "Backup", toolBackupWarn: "The backup holds profile private keys, subscription links, the router password and the notification token or address. Keep it like a password.",
     toolBackupGet: "Download backup", toolRestoreTitle: "Restore", toolRestoreSub: "Replaces profiles and all settings with the backup. The administrator login and password stay as they are. Tunnels restart.",
     toolRestoreFile: "Backup file (.json)", toolRestore: "Restore", toolRestored: "Backup restored.", toolPickFile: "Choose a backup file.", toolNotBackup: "This is not a backup file.", ovTunnels: "Tunnels and groups", ovRules: "Routing rules", ovAllRules: "All rules", ovAllDevices: "All devices",
     ovNoRules: "No connections by rules right now.", ovConnsHint: "Client connections through the tunnel", ovBalance: "balance", ovOrdered: "ordered", ssWorking: "running", ssIdle: "no tunnels", ssCpu: "CPU", ssMem: "Container memory", ssConns: "Client connections", ssUptime: "Uptime",
@@ -341,6 +361,25 @@ const I18N = {
     devKind_console: "Console", devKind_speaker: "Speaker", devKind_nas: "NAS", devKind_printer: "Printer", devKind_camera: "Camera",
     devKind_router: "Router", devKind_wifi: "Access point", devKind_iot: "Smart home", devKind_other: "Other",
     navOverview: "Overview", navAll: "All profiles", navMaint: "Maintenance",
+    // notifications
+    navNotify: "Notifications", ntTitle: "Event notifications",
+    ntSub: "The container messages you when something happens: a tunnel goes down or comes back, the primary is switched, no healthy tunnels are left, or a subscription or the geo databases fail to update. Outgoing messages only: it does not accept commands.",
+    ntEnabled: "Send notifications", ntKind: "Send to", ntKind_telegram: "Telegram", ntKind_json: "Webhook (JSON)", ntKind_text: "Webhook (plain text)",
+    ntToken: "Bot token", ntTokenHint: "Create a bot with @BotFather and paste its token. It is stored in the container and in the backup and is never shown again.",
+    ntTokenKept: "saved — leave empty",
+    ntChat: "Chat", ntChatHint: "Numeric chat or group ID (groups have a minus sign) or @channel_name. Send the bot any message first, otherwise it cannot write to you.",
+    ntURL: "Receiving address", ntURLKept: "saved: {url}",
+    ntURLHint_json: "https://… (on a local network plain http is allowed, but only with an IP address). The address often holds a token, so it is stored as a secret and never shown. Fields sent: event, subject, detail, time and text (Slack and Mattermost read it; Discord reads content).",
+    ntURLHint_text: "https://… (on a local network plain http is allowed, but only with an IP address), for example an ntfy topic. The address is stored as a secret and never shown. Only the message line is sent.",
+    ntName: "Label", ntNameHint: "Optional: added to the start of each message, for example the router name.", ntLang: "Message language", ntLang_ru: "Русский", ntLang_en: "English",
+    ntEvents: "Notify about",
+    ntEv_tunnel_down: "Tunnel stopped working", ntEv_tunnel_up: "Tunnel is working again", ntEv_failover_switch: "Primary tunnel switched",
+    ntEv_no_tunnels: "No healthy tunnels left", ntEv_subscription_error: "Subscription stopped updating", ntEv_geo_error: "Geo databases were not updated", ntEv_test: "Test",
+    ntDirect: "Requests are sent by the container itself, not through the VPN tunnels. If Telegram is blocked by your provider, give an address on your own server.",
+    ntLimit: "At most 10 messages in a row, then one per 30 seconds, so a failing tunnel cannot flood the chat. Skipped events are counted and reported in the next message.",
+    ntSaved: "Notification settings saved.", ntTest: "Send a test", ntTestOk: "Test message sent.",
+    ntStatus: "Delivery status", ntLastOk: "Last successful send", ntLastErr: "Last error", ntLastEvent: "Last event",
+    ntSent: "Sent", ntFailed: "Failed attempts", ntDropped: "Lost (queue full)", ntSuppressed: "Skipped (too frequent)", ntNoneYet: "nothing sent yet",
     loginTitle: "Administrator login", loginLead: "Manage AmneziaWG 3.1 profiles, the panel subscription and tunnel autostart from one console.",
     f1: "Profiles from .conf and autostart after a reboot", f2: "Subscription from your panel over HTTPS", f3: "Strict config and TLS validation",
     accessEyebrow: "AMNEZIAWG 3.1 / ACCESS", accessTitle: "Console access", accessLead: "Enter the administrator login and password.",
@@ -645,6 +684,7 @@ function parseRoute() {
   if (parts[0] === "policy") return { page: "policy" };
   if (parts[0] === "groups") return { page: "groups" };
   if (parts[0] === "router") return { page: "router" };
+  if (parts[0] === "notify") return { page: "notify" };
   if (parts[0] === "devices") return { page: "devices" };
   if (parts[0] === "monitor") return { page: "monitor" };
   if (parts[0] === "tools") return { page: "tools" };
@@ -662,6 +702,7 @@ window.addEventListener("hashchange", () => {
   if (S.route.page === "groups") { S.grpEdit = null; S.grpWarn = null; loadGroups(true); }
   if (S.route.page === "policy") { S.polEdit = null; S.polTest = null; loadPolicy(true); }
   if (S.route.page === "router") { S.rosEdit = null; loadRouter(true); }
+  if (S.route.page === "notify") { S.ntEdit = null; loadNotify(true); }
   if (S.route.page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
   if (S.route.page === "monitor") { loadMonitor(true); loadFlows(true); }
   if (S.route.page === "tools") { S.toolTest = null; S.extraEdit = null; loadPolicy(true); loadDevices(true); }
@@ -777,6 +818,7 @@ function renderSide() {
       h("span", { class: "names" }, h("span", { class: "n" }, p.name), h("span", { class: "a" }, addrOf(p))))),
     h("div", { class: "side-title" }, h("span", {}, t("navSystem"))),
     link("router", "link", t("navRouter"), "/router"),
+    link("notify", "bell", t("navNotify"), "/notify"),
     link("tools", "wrench", t("navTools"), "/tools"),
     link("log", "logs", t("navLog"), "/log"),
     link("maintenance", "settings", t("navMaint"), "/maintenance"),
@@ -813,7 +855,7 @@ function renderMain() {
   const r = S.route;
   const page = r.page === "profiles" ? pageProfiles() : r.page === "profile" ? pageProfile(r)
     : r.page === "new" ? pageNew() : r.page === "maintenance" ? pageMaintenance()
-    : r.page === "failover" ? pageFailover() : r.page === "groups" ? pageGroups() : r.page === "policy" ? pagePolicy() : r.page === "router" ? pageRouter() : r.page === "devices" ? pageDevices() : r.page === "monitor" ? pageMonitor() : r.page === "tools" ? pageTools() : r.page === "log" ? pageLog() : pageOverview();
+    : r.page === "failover" ? pageFailover() : r.page === "groups" ? pageGroups() : r.page === "policy" ? pagePolicy() : r.page === "router" ? pageRouter() : r.page === "notify" ? pageNotify() : r.page === "devices" ? pageDevices() : r.page === "monitor" ? pageMonitor() : r.page === "tools" ? pageTools() : r.page === "log" ? pageLog() : pageOverview();
   mainEl.replaceChildren(h("div", { id: "flash-slot" }, flashBox()), page);
 }
 
@@ -2834,6 +2876,72 @@ function pageRouter() {
       h("pre", { class: "code" }, rosScript(ed, st))));
 }
 
+/* ---------- уведомления о событиях ---------- */
+const NT_EVENTS = ["tunnel_down", "tunnel_up", "failover_switch", "no_tunnels", "subscription_error", "geo_error"];
+const ntEditOf = (s) => ({ enabled: !!s.enabled, kind: s.kind || "telegram", chat_id: s.chat_id || "", name: s.name || "", lang: s.lang || lang,
+  mute: [...(s.mute || [])], token: "", url: "" });
+
+async function loadNotify(quiet) {
+  try {
+    S.nt = await api("GET", "/api/notify");
+    if (!S.ntEdit || !S.dirty) S.ntEdit = ntEditOf(S.nt.settings);
+  } catch (e) {
+    if (!quiet) { say("error", e.message); renderFlash(); }
+  }
+  if (S.route.page === "notify" && !S.dirty && !S.busy) renderMain();
+}
+
+function pageNotify() {
+  if (!S.nt || !S.ntEdit) { loadNotify(); return h("div", {}, heading(t("navSystem"), t("ntTitle")), h("div", { class: "loading" }, t("loading"))); }
+  const v = S.nt, set = v.settings, ed = S.ntEdit, st = v.status || {};
+  const dirty = () => { S.dirty = true; };
+  const text = (id, key, label, opts = {}) => h("div", { class: "field" }, h("label", { for: id }, label),
+    h("input", { id, type: opts.type || "text", class: opts.mono === false ? "" : "mono", value: ed[key] || "", placeholder: opts.ph || "",
+      autocomplete: opts.type === "password" ? "new-password" : "off", spellcheck: "false", maxlength: opts.max || 2048,
+      oninput: (e) => { ed[key] = e.target.value; dirty(); } }),
+    opts.hint && h("div", { class: "hint" }, opts.hint));
+  const save = () => act(async () => { S.nt = await api("PUT", "/api/notify", ed); S.ntEdit = ntEditOf(S.nt.settings); }, t("ntSaved"));
+  const test = () => act(async () => { S.nt = await api("POST", "/api/notify/test", ed); S.dirty = true; }, t("ntTestOk"));
+  const toggle = (type, on) => { ed.mute = on ? ed.mute.filter((x) => x !== type) : [...ed.mute.filter((x) => x !== type), type]; dirty(); };
+  const when = (iso) => (iso && new Date(iso).getFullYear() > 2000 ? fmtDate(iso) : "—");
+  const tg = ed.kind === "telegram";
+  // Токен и адрес не возвращаются с сервера: пустое поле означает «оставить прежний».
+  const kept = tg ? set.kind === "telegram" && set.token_set : set.kind === ed.kind && set.url_set;
+
+  return h("div", {},
+    heading(t("navSystem"), t("ntTitle"), t("ntSub")),
+    h("div", { class: "card" }, h("h2", {}, t("navNotify")),
+      h("form", { onsubmit: (e) => { e.preventDefault(); save(); } },
+        h("label", { class: "check" }, h("input", { type: "checkbox", id: "nt-on", checked: ed.enabled, onchange: (e) => { ed.enabled = e.target.checked; dirty(); } }),
+          h("span", {}, t("ntEnabled"))),
+        h("div", { class: "fields-grid" },
+          h("div", { class: "field" }, h("label", { for: "nt-kind" }, t("ntKind")),
+            h("select", { id: "nt-kind", onchange: (e) => { ed.kind = e.target.value; dirty(); renderMain(); } },
+              ["telegram", "json", "text"].map((k) => h("option", { value: k, selected: ed.kind === k }, t("ntKind_" + k))))),
+          h("div", { class: "field" }, h("label", { for: "nt-lang" }, t("ntLang")),
+            h("select", { id: "nt-lang", onchange: (e) => { ed.lang = e.target.value; dirty(); } },
+              ["ru", "en"].map((k) => h("option", { value: k, selected: ed.lang === k }, t("ntLang_" + k))))),
+          tg && text("nt-token", "token", t("ntToken"), { type: "password", ph: kept ? t("ntTokenKept") : "123456789:AA…", hint: t("ntTokenHint"), max: 200 }),
+          tg && text("nt-chat", "chat_id", t("ntChat"), { ph: "-1001234567890", hint: t("ntChatHint"), max: 64 }),
+          !tg && text("nt-url", "url", t("ntURL"), { type: "password", ph: kept ? t("ntURLKept", { url: set.url_masked || "" }) : "https://…", hint: t("ntURLHint_" + ed.kind) }),
+          text("nt-name", "name", t("ntName"), { mono: false, hint: t("ntNameHint"), max: 40 })),
+        h("fieldset", { class: "plain" }, h("legend", {}, t("ntEvents")),
+          NT_EVENTS.map((ev) => h("label", { class: "check" },
+            h("input", { type: "checkbox", checked: !ed.mute.includes(ev), onchange: (e) => toggle(ev, e.target.checked) }), h("span", {}, t("ntEv_" + ev))))),
+        h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("ntDirect"))),
+        h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("ntLimit"))),
+        h("div", { class: "actions" },
+          h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave")),
+          h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: test }, icon("activity", 16), t("ntTest"))))),
+    h("div", { class: "card" }, h("h2", {}, t("ntStatus")),
+      st.last_attempt && new Date(st.last_attempt).getFullYear() > 2000
+        ? kv([[t("ntLastEvent"), (NT_EVENTS.concat("test").includes(st.last_event) ? t("ntEv_" + st.last_event) : st.last_event || "—")],
+          [t("ntLastOk"), when(st.last_ok)], [t("ntLastErr"), st.last_error ? foReason(st.last_error) : "—"],
+          [t("ntSent"), String(st.sent || 0)], [t("ntFailed"), String(st.failed || 0)],
+          [t("ntDropped"), String(st.dropped || 0)], [t("ntSuppressed"), String(st.suppressed || 0)]])
+        : h("p", { class: "heading-sub" }, t("ntNoneYet"))));
+}
+
 /* ---------- вход и первичная настройка ---------- */
 function authView(mode) {
   const setup = mode === "setup";
@@ -2881,6 +2989,7 @@ setInterval(() => {
     if (S.route && S.route.page === "groups") loadGroups(true);
     if (S.route && S.route.page === "policy") loadPolicy(true);
     if (S.route && S.route.page === "router") loadRouter(true);
+    if (S.route && S.route.page === "notify") loadNotify(true);
     if (S.route && S.route.page === "log") loadLog(true);
     loadMonitor(true);
     if (S.route && (S.route.page === "monitor" || S.route.page === "overview")) loadFlows(true);
