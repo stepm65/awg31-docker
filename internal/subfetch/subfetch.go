@@ -40,7 +40,30 @@ type Options struct {
 	AllowHTTP bool
 	// AllowLoopback разрешает loopback-адреса (нужно только в тестах).
 	AllowLoopback bool
-	Timeout       time.Duration
+	// DeviceID — постоянный идентификатор этого устройства (store.DeviceID). Если
+	// задан, в заголовке DeviceHeader уходит не он сам, а его хэш с токеном ссылки
+	// (DeviceDigest): панель запоминает хэш у первого забравшего конфиг и отдаёт
+	// другим устройствам 409. Пустой — заголовка нет, привязки нет.
+	DeviceID string
+	Timeout  time.Duration
+}
+
+// DeviceHeader — заголовок, в котором роутер сообщает панели свой идентификатор
+// (так делает и awg-sub.sh панели, начиная с 0.33).
+const DeviceHeader = "X-AWG31-Device"
+
+// DeviceDigest — значение заголовка DeviceHeader: SHA-256 от «<ID устройства> <токен>»
+// в hex (64 символа). Токен ссылки входит в хэш, чтобы одно устройство не узнавалось
+// по заголовку у разных ссылок; берётся последний сегмент пути (у панели это
+// /sub/<интерфейс>/<токен>), а не весь URL: смена адреса панели при том же токене
+// не должна рвать привязку.
+func DeviceDigest(deviceID string, u *url.URL) string {
+	salt := strings.Trim(u.Path, "/")
+	if i := strings.LastIndex(salt, "/"); i >= 0 {
+		salt = salt[i+1:]
+	}
+	sum := sha256.Sum256([]byte(deviceID + " " + salt))
+	return hex.EncodeToString(sum[:])
 }
 
 // spkiPrefix — префикс пина открытого ключа, как у curl --pinnedpubkey.
@@ -112,6 +135,22 @@ func MaskURL(raw string) string {
 	return out
 }
 
+// sameServer сообщает, что оба URL ведут на один и тот же сервер: имя (без учёта
+// регистра) и порт совпадают, при этом порт по умолчанию для схемы равен явному.
+func sameServer(a, b *url.URL) bool {
+	hostPort := func(u *url.URL) string {
+		port := u.Port()
+		if port == "" {
+			port = "443"
+			if u.Scheme == "http" {
+				port = "80"
+			}
+		}
+		return strings.ToLower(u.Hostname()) + ":" + port
+	}
+	return hostPort(a) == hostPort(b)
+}
+
 // StatusError — ответ сервера подписки с неожиданным кодом.
 type StatusError struct {
 	Code int
@@ -124,6 +163,8 @@ func (e *StatusError) Error() string {
 		return fmt.Sprintf("сервер %s: клиент отключён в панели (HTTP 403)", e.Host)
 	case http.StatusNotFound:
 		return fmt.Sprintf("сервер %s: ссылка подписки недействительна или перевыпущена (HTTP 404), запросите новую", e.Host)
+	case http.StatusConflict:
+		return fmt.Sprintf("сервер %s: ссылка привязана к другому устройству (HTTP 409); если это устройство заменено, отвяжите ссылку в панели (страница клиента, «Отвязать») или получите новую", e.Host)
 	case http.StatusTooManyRequests:
 		return fmt.Sprintf("сервер %s: слишком частые запросы (HTTP 429), повторите позже", e.Host)
 	}
@@ -243,6 +284,11 @@ func Fetch(ctx context.Context, o Options, etag string) (body, newETag string, n
 			if req.URL.Scheme != "https" && !o.AllowHTTP {
 				return errors.New("перенаправление на открытый HTTP запрещено")
 			}
+			// Go переносит собственные заголовки на любой хост; хэш устройства
+			// предназначен только серверу подписки.
+			if !sameServer(req.URL, via[0].URL) {
+				req.Header.Del(DeviceHeader)
+			}
 			return nil
 		},
 	}
@@ -255,6 +301,9 @@ func Fetch(ctx context.Context, o Options, etag string) (body, newETag string, n
 	req.Header.Set("Accept", "text/plain")
 	if o.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+o.Token)
+	}
+	if o.DeviceID != "" {
+		req.Header.Set(DeviceHeader, DeviceDigest(o.DeviceID, u))
 	}
 	if e := strings.Trim(strings.TrimSpace(etag), `"`); e != "" {
 		req.Header.Set("If-None-Match", `"`+e+`"`)

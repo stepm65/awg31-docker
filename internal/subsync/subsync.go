@@ -40,6 +40,23 @@ type Service struct {
 
 	mu  sync.Mutex // одна синхронизация за раз
 	now func() time.Time
+
+	idWarned bool // об ошибке идентификатора устройства сказано в журнале
+}
+
+// deviceID возвращает идентификатор устройства для привязки ссылки. Если его не
+// удалось получить (каталог данных только для чтения, файл повреждён), подписка
+// работает без привязки, как раньше; об этом один раз пишется в журнал.
+func (s *Service) deviceID() string {
+	id, err := s.Store.DeviceID()
+	if err != nil {
+		if !s.idWarned {
+			s.idWarned = true
+			s.logf("subscriptions: no device ID, the link will not be tied to this device: %v", err)
+		}
+		return ""
+	}
+	return id
 }
 
 func (s *Service) clock() time.Time {
@@ -132,7 +149,7 @@ func (s *Service) Sync(ctx context.Context, name string) (changed bool, err erro
 
 	fetchOpts := subfetch.Options{
 		URL: sub.URL, Token: sub.Token, PinSHA256: sub.PinSHA256, InsecureTLS: sub.InsecureTLS,
-		AllowHTTP: s.AllowHTTP, AllowLoopback: s.AllowLoopback,
+		AllowHTTP: s.AllowHTTP, AllowLoopback: s.AllowLoopback, DeviceID: s.deviceID(),
 	}
 	body, etag, notModified, err := subfetch.Fetch(ctx, fetchOpts, sub.ETag)
 

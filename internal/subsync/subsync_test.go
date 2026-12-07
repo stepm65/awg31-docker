@@ -6,9 +6,12 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +20,7 @@ import (
 	"time"
 
 	"awg31/internal/store"
+	"awg31/internal/subfetch"
 	"awg31/internal/tunnel"
 )
 
@@ -584,5 +588,162 @@ func TestManualSyncDoesNotReportFailure(t *testing.T) {
 	}
 	if called {
 		t.Error("OnFail вызван при ручной синхронизации")
+	}
+}
+
+// Панель привязывает ссылку к первому устройству, забравшему конфиг: заголовок
+// должен уходить при каждом запросе и не меняться между запросами и перезапусками.
+func TestSyncSendsStableDeviceHeader(t *testing.T) {
+	var mu sync.Mutex
+	var seen []string
+	svc, st, _, srv := scripted(t, func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seen = append(seen, r.Header.Get(subfetch.DeviceHeader))
+		mu.Unlock()
+		_, _ = w.Write([]byte(confWith("192.0.2.1:51820")))
+	})
+	ctx := context.Background()
+	for i := 0; i < 2; i++ {
+		if _, err := svc.Sync(ctx, "wg0"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// другая копия сервиса на том же каталоге данных (перезапуск контейнера)
+	again := &Service{Store: st, Tunnels: svc.Tunnels, AllowLoopback: true}
+	if _, err := again.Sync(ctx, "wg0"); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) != 3 {
+		t.Fatalf("запросов %d, ожидалось 3", len(seen))
+	}
+	u, _ := url.Parse(srv.URL + "/sub/wg0/tok")
+	id, _ := st.DeviceID()
+	want := subfetch.DeviceDigest(id, u)
+	for i, h := range seen {
+		if h != want {
+			t.Fatalf("запрос %d: заголовок %q, ожидалось %q", i, h, want)
+		}
+	}
+}
+
+// Два профиля с разными ссылками на одном устройстве видны панели по-разному.
+func TestSyncDeviceHeaderDiffersPerLink(t *testing.T) {
+	var mu sync.Mutex
+	byPath := map[string]string{}
+	svc, st, _, srv := scripted(t, func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		byPath[r.URL.Path] = r.Header.Get(subfetch.DeviceHeader)
+		mu.Unlock()
+		_, _ = w.Write([]byte(confWith("192.0.2.1:51820")))
+	})
+	_ = st.Update(func(s *store.State) error {
+		x := s.Subs["wg0"]
+		x.URL = srv.URL + "/sub/wg1/other-token"
+		s.Subs["wg1"] = x
+		return nil
+	})
+	for _, n := range []string{"wg0", "wg1"} {
+		if _, err := svc.Sync(context.Background(), n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	a, b := byPath["/sub/wg0/tok"], byPath["/sub/wg1/other-token"]
+	if a == "" || b == "" || a == b {
+		t.Fatalf("у разных ссылок заголовки должны быть и различаться: %q %q", a, b)
+	}
+}
+
+// 409: ссылка привязана к другому устройству. Это ответ сервера, а не обрыв сети:
+// туннель не опускается, профиль не меняется, причина названа, уведомление одно.
+func TestSyncConflictKeepsTunnelAndProfileAndExplains(t *testing.T) {
+	var calls atomic.Int32
+	svc, st, run, _ := scripted(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		http.Error(w, "This link is tied to another device", http.StatusConflict)
+	})
+	ctx := context.Background()
+	_ = st.WriteProfile("wg0", confWith("192.0.2.1:51820"))
+	_ = svc.Tunnels.Up(ctx, "wg0", confWith("192.0.2.1:51820"))
+	run.mu.Lock()
+	run.handshake = 0 // туннель выглядит мёртвым: при обрыве сети его бы опустили
+	run.mu.Unlock()
+
+	_, err := svc.Sync(ctx, "wg0")
+	if err == nil || !strings.Contains(err.Error(), "409") || !strings.Contains(err.Error(), "Отвязать") {
+		t.Fatalf("ожидалась ошибка с подсказкой про отвязку, получено %v", err)
+	}
+	if run.downs != 0 {
+		t.Fatal("409 пришёл от сервера, сеть работает: туннель опускать нельзя")
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("запросов %d: после 409 повторять запрос в обход туннеля незачем", calls.Load())
+	}
+	if got, _ := st.ReadProfile("wg0"); got != confWith("192.0.2.1:51820") {
+		t.Fatal("профиль не должен меняться")
+	}
+	if sub := st.Snapshot().Subs["wg0"]; !strings.Contains(sub.LastError, "409") || sub.ETag != "" {
+		t.Fatalf("LastError=%q ETag=%q", sub.LastError, sub.ETag)
+	}
+}
+
+// Плановая проверка после замены роутера: 409 сообщается один раз (событие
+// subscription_error), а не при каждой проверке, пока администратор не отвяжет ссылку.
+func TestSyncDueReportsConflictOnce(t *testing.T) {
+	svc, _, _, _ := scripted(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "This link is tied to another device", http.StatusConflict)
+	})
+	var got []error
+	svc.OnFail = func(_ string, err error) { got = append(got, err) }
+	now := time.Now()
+	svc.now = func() time.Time { return now }
+	for i := 0; i < 3; i++ {
+		now = now.Add(20 * time.Minute)
+		svc.syncDue(context.Background())
+	}
+	if len(got) != 1 {
+		t.Fatalf("уведомлений %d, ожидалось 1", len(got))
+	}
+	if !strings.Contains(got[0].Error(), "409") || !strings.Contains(got[0].Error(), "Отвязать") {
+		t.Fatalf("в уведомлении должна быть причина и что делать: %v", got[0])
+	}
+}
+
+// Если файл идентификатора повреждён, подписка работает без привязки, как раньше,
+// а в журнале один раз появляется объяснение (без кириллицы).
+func TestSyncWorksWithoutDeviceIDAndLogsOnce(t *testing.T) {
+	var header atomic.Value
+	header.Store("unset")
+	svc, st, _, _ := scripted(t, func(w http.ResponseWriter, r *http.Request) {
+		header.Store(r.Header.Get(subfetch.DeviceHeader))
+		_, _ = w.Write([]byte(confWith("192.0.2.1:51820")))
+	})
+	if err := os.WriteFile(filepath.Join(st.Dir(), "device-id"), []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logs []string
+	svc.Logf = func(format string, args ...any) { logs = append(logs, fmt.Sprintf(format, args...)) }
+	for i := 0; i < 3; i++ {
+		if _, err := svc.Sync(context.Background(), "wg0"); err != nil {
+			t.Fatalf("синхронизация без идентификатора должна работать: %v", err)
+		}
+	}
+	if header.Load().(string) != "" {
+		t.Fatalf("без идентификатора заголовок отправляться не должен: %q", header.Load())
+	}
+	var about []string
+	for _, l := range logs {
+		if strings.Contains(l, "device ID") {
+			about = append(about, l)
+		}
+	}
+	if len(about) != 1 {
+		t.Fatalf("в журнале %d сообщений про идентификатор, ожидалось 1: %q", len(about), logs)
+	}
+	if strings.ContainsAny(about[0], "абвгдежзийклмнопрстуфхцчшщъыьэюя") {
+		t.Fatalf("сообщение журнала содержит кириллицу: %q", about[0])
 	}
 }

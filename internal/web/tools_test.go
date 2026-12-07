@@ -90,3 +90,31 @@ func TestRouteTestWithDevice(t *testing.T) {
 		t.Fatalf("%d", code)
 	}
 }
+
+// ID устройства привязывает ссылку подписки к этому контейнеру. В резервную копию
+// он не входит (копию можно положить на другой роутер, и она не должна выдать его
+// за прежний), а восстановление не меняет ID на месте.
+func TestBackupDoesNotCarryDeviceID(t *testing.T) {
+	e := policyEnv(t, true)
+	e.setup()
+	id, err := e.st.DeviceID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := e.client.Get(e.ts.URL + "/api/backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || strings.Contains(string(raw), id) || strings.Contains(string(raw), "device") {
+		t.Fatalf("в резервной копии не должно быть идентификатора устройства: %d %s", resp.StatusCode, raw)
+	}
+	code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(raw)}, nil)
+	if code != 200 {
+		t.Fatalf("восстановление: %d %s", code, body)
+	}
+	if after, err := e.st.DeviceID(); err != nil || after != id {
+		t.Fatalf("после восстановления ID изменился: %q -> %q (%v)", id, after, err)
+	}
+}

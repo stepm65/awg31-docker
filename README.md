@@ -4,14 +4,14 @@
 
 An **AmneziaWG 3.1** client in a container with a bilingual (RU/EN) web console that looks and behaves like the [amneziawg31-installer](https://github.com/stepm65/amneziawg31-installer) panel: `.conf` profiles, turning tunnels on and off, autostart after a reboot and **a subscription taken straight from your panel**. Runs in Docker and **on MikroTik routers (arm64 and arm32)**. No CDN, no third-party Go modules, no web terminal.
 
-Version **0.9.6** · GPL-3.0 licence · not affiliated with the AmneziaVPN developers.
+Version **0.9.7** · GPL-3.0 licence · not affiliated with the AmneziaVPN developers.
 
 ![Overview](docs/screenshots/en-overview.png)
 
 ## Features
 
 - **AmneziaWG 3.1 only.** The image builds `amneziawg-go` and `amneziawg-tools` from upstream; both the tag and the commit hash are pinned, so a moved tag cannot swap the code.
-- **Panel subscription.** The container fetches the current `.conf` from `https://host/sub/<interface>/<token>`, the link of the panel's "Router subscription" section: conditional requests with `ETag` (`304` answers), `sha256//…` key pinning for a self-signed certificate, clear handling of `403`, `404` and `429`. Details below.
+- **Panel subscription.** The container fetches the current `.conf` from `https://host/sub/<interface>/<token>`, the link of the panel's "Router subscription" section: conditional requests with `ETag` (`304` answers), `sha256//…` key pinning for a self-signed certificate, tied to one device (the container sends a device ID, as the panel's new `awg-sub.sh` does), clear handling of `403`, `404`, `409` and `429`. Details below.
 - **Rollback on failure.** If the new configuration does not come up, the previous file and the previous tunnel are restored; the `ETag` is not advanced, so the next check tries again.
 - **Stale tunnel bypass.** If there has been no handshake for more than 3 minutes and the link is unreachable, the tunnel is taken down for a moment and the configuration is requested directly, as the panel's `awg-sub.sh` does.
 - **Strict `.conf` validation** against the upstream 3.1 key list: `Jc`, `Jmin`, `Jmax`, `S1`–`S4`, `H1`–`H4`, `I1`–`I5`, `HeaderProtectionKey`, `ContentPaddingAddition`, `RandomTrailers`, `DisableCookies`, `RekeyAfterTime`, `RekeyTimeout`, `RejectAfterTime`, `KeepaliveTimeout`, `MaxHandshakeAttempts` and the peer's `AdvancedSecurity`. Ranges `a-b`, 32-byte base64 keys, ports and CIDRs are checked by type.
@@ -77,7 +77,8 @@ This is how the container gets the configuration of a client you created in [AWG
 Good to know:
 
 - **The link is a secret.** The panel token sits in the address, and the link returns the client's private key. The container API therefore **never returns the whole link**: the UI shows `https://…/sub/awg0/••••••` (the last path segment is always hidden and credentials in the address are not shown). Leaving the field empty on save keeps the stored link. Error messages hide it too.
-- **Panel answers.** `304` — nothing changed; `403` — the client is switched off in the panel; `404` — the link is invalid (a new one was issued); `429` — too many requests, wait. Anything else is a network error. Messages appear on the profile page.
+- **Panel answers.** `304` — nothing changed; `403` — the client is switched off in the panel; `404` — the link is invalid (a new one was issued); `409` — the link is tied to another device (see below); `429` — too many requests, wait. Anything else is a network error. Messages appear on the profile page.
+- **One link, one device (panel 0.33+).** Every request carries the header `X-AWG31-Device`: a SHA-256 of this container's device ID and the link's token (the ID itself never leaves the container). The panel remembers it from the first device that fetches the configuration, and the same link from any other device gets `409` and no configuration. The device ID is 32 random bytes in `/data/device-id`, created on the first request and kept across restarts and image updates. It is a separate file, **not part of the backup**, and a restore does not change it. So after moving to a new router, or after wiping `/data`, the container is a new device: press **Unbind** on the client page in the panel (or issue a **New link**, which starts untied), then press "Refresh now". Two containers on one link cannot work at the same time any more. A panel older than 0.33 ignores the header, and the subscription works as before. If `/data` cannot be written, the container logs that once and works without the tie.
 - **Hooks from a subscription are dropped.** The panel may add `PreUp`/`PostUp`/`PreDown`/`PostDown` and `Table` lines to `[Interface]` (gateway templates for routers). `awg-quick` runs them through `eval`, so the container **does not run them**: it removes them from the downloaded configuration and keeps `Table` only as `auto` or `off`. A notice above the profile says what was removed. The container sets up NAT and MSS itself. A `.conf` pasted by hand with hooks is still rejected as a whole.
 - **An update never breaks a working setup.** The configuration is cleaned and validated first, then written; the tunnel restarts only if it was up and the content changed. If the new configuration does not come up, the previous one is restored (see "Rollback on failure").
 

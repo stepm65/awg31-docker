@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"syscall"
@@ -354,5 +355,157 @@ func TestFetchCancelledAndTimeoutGiveReadableErrors(t *testing.T) {
 	_, _, _, err = Fetch(context.Background(), Options{URL: s.URL, AllowLoopback: true, PinSHA256: pinOf(s), Timeout: 200 * time.Millisecond}, "")
 	if err == nil || !strings.Contains(err.Error(), "не ответил вовремя") {
 		t.Fatalf("таймаут: %v", err)
+	}
+}
+
+func TestDeviceDigest(t *testing.T) {
+	parse := func(raw string) *url.URL {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	const id = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	a := DeviceDigest(id, parse("https://panel.example/sub/awg0/tokenAAAA"))
+	if len(a) != 64 {
+		t.Fatalf("длина %d, ожидалось 64 hex-символа", len(a))
+	}
+	// значение считается как sha256("<id> <токен>")
+	sum := sha256.Sum256([]byte(id + " tokenAAAA"))
+	if a != hex.EncodeToString(sum[:]) {
+		t.Fatalf("неожиданное значение %s", a)
+	}
+	// смена адреса панели и интерфейса при том же токене привязку не рвёт
+	if b := DeviceDigest(id, parse("https://other.example:8443/sub/awg1/tokenAAAA/")); b != a {
+		t.Fatal("хэш зависит от адреса панели, а должен зависеть только от токена")
+	}
+	// другая ссылка — другое значение: по заголовку нельзя связать две ссылки
+	if c := DeviceDigest(id, parse("https://panel.example/sub/awg0/tokenBBBB")); c == a {
+		t.Fatal("у разных ссылок значения должны различаться")
+	}
+	// другое устройство — другое значение
+	if d := DeviceDigest(strings.Repeat("f", 64), parse("https://panel.example/sub/awg0/tokenAAAA")); d == a {
+		t.Fatal("у разных устройств значения должны различаться")
+	}
+	// путь без сегментов не должен приводить к панике
+	_ = DeviceDigest(id, parse("https://panel.example"))
+}
+
+func TestDeviceHeaderSentOnlyWhenIDGiven(t *testing.T) {
+	var got []string
+	s := newSrv(t, func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get(DeviceHeader))
+		_, _ = w.Write([]byte("cfg"))
+	})
+	o := opts(s.URL + "/sub/awg0/tok")
+	o.PinSHA256 = pinOf(s)
+	if _, _, _, err := Fetch(context.Background(), o, ""); err != nil {
+		t.Fatal(err)
+	}
+	o.DeviceID = strings.Repeat("ab", 32)
+	if _, _, _, err := Fetch(context.Background(), o, ""); err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(o.URL)
+	if got[0] != "" {
+		t.Fatalf("без DeviceID заголовка быть не должно: %q", got[0])
+	}
+	if got[1] != DeviceDigest(o.DeviceID, u) {
+		t.Fatalf("заголовок %q, ожидалось %q", got[1], DeviceDigest(o.DeviceID, u))
+	}
+	if strings.Contains(got[1], o.DeviceID) {
+		t.Fatal("сам идентификатор уходить не должен, только хэш")
+	}
+}
+
+func TestConflictExplainsUnbinding(t *testing.T) {
+	s := newSrv(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "This link is tied to another device", http.StatusConflict)
+	})
+	o := opts(s.URL + "/sub/awg0/secret-token-value")
+	o.PinSHA256 = pinOf(s)
+	o.DeviceID = strings.Repeat("cd", 32)
+	_, _, _, err := Fetch(context.Background(), o, "")
+	var se *StatusError
+	if !errors.As(err, &se) || se.Code != http.StatusConflict {
+		t.Fatalf("ожидался StatusError 409, получено %v", err)
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "409") || !strings.Contains(msg, "Отвязать") {
+		t.Fatalf("сообщение должно объяснять, что делать: %q", msg)
+	}
+	if strings.Contains(msg, "secret-token-value") {
+		t.Fatalf("токен попал в сообщение: %q", msg)
+	}
+}
+
+// Go переносит собственные заголовки на любой хост при перенаправлении;
+// хэш устройства должен остаться только у сервера подписки.
+func TestDeviceHeaderNotForwardedToAnotherHost(t *testing.T) {
+	var elsewhere string
+	other := newSrv(t, func(w http.ResponseWriter, r *http.Request) {
+		elsewhere = r.Header.Get(DeviceHeader)
+		_, _ = w.Write([]byte("cfg"))
+	})
+	// второй сервер слушает тот же loopback, но на другом порту, то есть Host отличается
+	first := newSrv(t, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, other.URL+"/x", http.StatusFound) })
+	o := opts(first.URL + "/sub/awg0/tok")
+	o.PinSHA256 = "" // оба сервера самоподписанные; доверяем явно
+	o.InsecureTLS = true
+	o.DeviceID = strings.Repeat("ef", 32)
+	if _, _, _, err := Fetch(context.Background(), o, ""); err != nil {
+		t.Fatal(err)
+	}
+	if elsewhere != "" {
+		t.Fatalf("хэш устройства ушёл на другой хост: %q", elsewhere)
+	}
+}
+
+// На тот же хост заголовок сохраняется (панель может перенаправить, например, с / на /sub/).
+func TestDeviceHeaderKeptOnSameHostRedirect(t *testing.T) {
+	var final string
+	s := newSrv(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/old" {
+			http.Redirect(w, r, "/new", http.StatusFound)
+			return
+		}
+		final = r.Header.Get(DeviceHeader)
+		_, _ = w.Write([]byte("cfg"))
+	})
+	o := opts(s.URL + "/old")
+	o.PinSHA256 = pinOf(s)
+	o.DeviceID = strings.Repeat("12", 32)
+	if _, _, _, err := Fetch(context.Background(), o, ""); err != nil {
+		t.Fatal(err)
+	}
+	if final == "" {
+		t.Fatal("при перенаправлении в пределах хоста заголовок должен сохраниться")
+	}
+}
+
+func TestSameServer(t *testing.T) {
+	u := func(raw string) *url.URL {
+		x, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{"https://panel.example/a", "https://panel.example/b", true},
+		{"https://panel.example/a", "https://PANEL.example:443/b", true}, // регистр и порт по умолчанию
+		{"https://panel.example/a", "https://panel.example:8443/b", false},
+		{"https://panel.example/a", "https://panel.example.evil/b", false},
+		{"https://panel.example/a", "https://other.example/a", false},
+		{"http://panel.example/a", "http://panel.example:80/a", true},
+		{"http://panel.example/a", "https://panel.example/a", false}, // порты 80 и 443
+	} {
+		if got := sameServer(u(c.a), u(c.b)); got != c.want {
+			t.Errorf("sameServer(%q, %q) = %v, ожидалось %v", c.a, c.b, got, c.want)
+		}
 	}
 }

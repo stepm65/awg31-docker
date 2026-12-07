@@ -179,6 +179,7 @@ const I18N = {
     cfgSavedRestart: "Конфигурация сохранена. Перезапустите туннель, чтобы применить её.", cfgEmpty: "Вставьте текст конфигурации.",
     // подписка
     subTitle: "Подписка панели", subHint: "Контейнер сам забирает актуальный .conf по ссылке из вашей панели AWG Console (Подписка для роутера).",
+    subBind: "Ссылка привязывается к этому контейнеру при первом запросе: он отправляет панели постоянный ID устройства (заголовок X-AWG31-Device, в нём только хэш). С другого устройства та же ссылка получит отказ 409. Если роутер заменён, отвяжите ссылку в панели (страница клиента, «Отвязать») или получите новую; ID устройства в резервную копию не входит.",
     subUrl: "Ссылка подписки", subUrlKeep: "Оставьте пустым, чтобы сохранить текущую ссылку: она скрыта, потому что токен панели лежит прямо в ней.",
     subUrlNew: "https://ваш-сервер/sub/awg0/…", subToken: "Токен (если сервер требует отдельный)", subTokenSet: "•••••• сохранён", subClearToken: "Удалить сохранённый токен",
     subPin: "Отпечаток сервера (пин)", subPinHint: "Для самоподписанного сертификата: sha256//… из панели или SHA-256 сертификата (64 hex).",
@@ -417,6 +418,7 @@ const I18N = {
     cfgPlaceholder: "[Interface]\nPrivateKey = …\nAddress = …\n\n[Peer]\nPublicKey = …\nEndpoint = …\nAllowedIPs = …", cfgSaved: "Configuration saved.",
     cfgSavedRestart: "Configuration saved. Restart the tunnel to apply it.", cfgEmpty: "Paste the configuration text.",
     subTitle: "Panel subscription", subHint: "The container fetches the current .conf from your AWG Console panel link (Router subscription).",
+    subBind: "The link is tied to this container on its first request: it sends the panel a permanent device ID (the X-AWG31-Device header, a hash only). The same link from another device is refused with 409. If the router was replaced, unbind the link in the panel (client page, \"Unbind\") or get a new one; the device ID is not part of the backup.",
     subUrl: "Subscription link", subUrlKeep: "Leave empty to keep the current link: it is hidden because the panel token is part of the link itself.",
     subUrlNew: "https://your-server/sub/awg0/…", subToken: "Token (only if the server needs a separate one)", subTokenSet: "•••••• saved", subClearToken: "Remove the saved token",
     subPin: "Server fingerprint (pin)", subPinHint: "For a self-signed certificate: sha256//… from the panel, or the certificate SHA-256 (64 hex).",
@@ -1217,6 +1219,7 @@ function tabSub(p) {
     sub && sub.notice && h("div", { class: "flash warn" }, icon("info", 18), h("div", { class: "msg" }, sub.notice)),
     sub && sub.last_error && h("div", { class: "flash error", role: "alert" }, icon("alert", 18), h("div", { class: "msg" }, sub.last_error)),
     h("div", { class: "card" }, h("h2", {}, t("subTitle")), h("p", { class: "card-hint" }, t("subHint")),
+      h("p", { class: "info-line" }, icon("lock", 16), h("span", {}, t("subBind"))),
       sub && kv([[t("subLast"), fmtDate(sub.last_sync)], [t("subPinState"), sub.pin_sha256 ? shortKey(sub.pin_sha256) : (sub.insecure_tls ? t("subTlsInsecure") : t("subTlsOk"))]]),
       h("form", { onsubmit: save },
         h("div", { class: "field" }, h("label", { for: "sub-url" }, t("subUrl")), url, sub && h("span", { class: "hint" }, t("subUrlKeep"))),
