@@ -236,7 +236,7 @@ func run() error {
 		cfg, err := conf.Parse(raw)
 		return err == nil && cfg.IsServer() // сервер не бывает основным туннелем
 	}}
-	grp := &group.Manager{Store: st, Tunnels: tm, Runner: runner, Logf: logf}
+	grp := &group.Manager{Store: st, Tunnels: tm, Runner: runner, Logf: logf, IPv6Balance: envBool("AWG_GROUP_IPV6_BALANCE", false)}
 	tm.SetGroups(grp)
 	router := group.Router{Manager: tm, G: grp} // туннели и группы под одним именем для политики и DNS
 	watcher := &notify.Watcher{N: nt}

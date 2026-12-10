@@ -204,3 +204,17 @@ func TestGroupAffinityIsSavedValidatedAndReported(t *testing.T) {
 		t.Fatalf("привязка видна в настройках: %v", g)
 	}
 }
+
+func TestGroupsViewReportsIPv6Mode(t *testing.T) {
+	e := groupsEnv(t, true)
+	e.setup()
+	_, m, _ := e.do("GET", "/api/groups", nil, nil)
+	if m["ipv6_mode"] != "single" {
+		t.Fatalf("по умолчанию IPv6 идёт через одного участника: %v", m["ipv6_mode"])
+	}
+	e.srv.cfg.Groups.IPv6Balance = true
+	_, m, _ = e.do("GET", "/api/groups", nil, nil)
+	if m["ipv6_mode"] != "balance" {
+		t.Fatalf("включённое деление IPv6 видно в представлении: %v", m["ipv6_mode"])
+	}
+}

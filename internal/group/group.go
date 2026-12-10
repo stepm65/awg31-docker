@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"awg31/internal/store"
 	"awg31/internal/tunnel"
@@ -92,8 +93,14 @@ type Manager struct {
 	Tunnels TunnelAPI
 	Runner  tunnel.Runner
 	Logf    func(format string, args ...any)
+	// IPv6Balance включает деление IPv6-трафика между участниками группы
+	// (ECMP-маршрут -6). По умолчанию IPv6 идёт через одного участника: так
+	// работает на любом ядре. Если ядро не примет многопутевой IPv6-маршрут,
+	// менеджер сам вернётся к одному участнику (см. IPv6Mode).
+	IPv6Balance bool
 
-	updMu         sync.Mutex // одно обновление за раз
+	v6broken      atomic.Bool // ядро отвергло IPv6-ECMP: дальше только один участник
+	updMu         sync.Mutex  // одно обновление за раз
 	mu            sync.RWMutex
 	tables        map[string]int
 	healthy       map[string]bool
@@ -104,6 +111,7 @@ type Manager struct {
 	hashErr       bool
 	lastSysctlErr error
 	hash          string       // действующий способ деления потоков (Hash*), "" — ещё не задан
+	v6fell        bool         // IPv6-ветки балансировки откатились на одного участника (для пересчёта подписчиков)
 	ruled         map[int]bool // правила fwmark → таблица уже созданы (только под updMu)
 }
 
@@ -150,14 +158,31 @@ func (m *Manager) Members() map[string]bool {
 func (m *Manager) Nexthop(name string, v6 bool) (string, bool) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return spec(m.cur[name], v6)
+	return spec(m.cur[name], v6 && !m.v6multi())
 }
 
-func spec(act []nexthop, v6 bool) (string, bool) {
+// v6multi — делится ли IPv6 между участниками: включено и ядро не отказало.
+func (m *Manager) v6multi() bool { return m.IPv6Balance && !m.v6broken.Load() }
+
+// IPv6Mode — как идёт IPv6 у групп: "single" (один участник, по умолчанию),
+// "balance" (ECMP) или "fallback" (ECMP включён, но ядро его не приняло).
+func (m *Manager) IPv6Mode() string {
+	switch {
+	case !m.IPv6Balance:
+		return "single"
+	case m.v6broken.Load():
+		return "fallback"
+	}
+	return "balance"
+}
+
+// spec — следующие переходы для «ip route replace default …». single=true —
+// один (первый) участник даже при нескольких исправных.
+func spec(act []nexthop, single bool) (string, bool) {
 	switch {
 	case len(act) == 0:
 		return "", false
-	case len(act) == 1 || v6:
+	case len(act) == 1 || single:
 		return "dev " + act[0].Dev, true
 	}
 	var b strings.Builder
@@ -281,7 +306,8 @@ func (m *Manager) Update(ctx context.Context) {
 	}
 
 	m.mu.Lock()
-	changed := !reflect.DeepEqual(m.cur, newCur) || len(oldTables) != len(groupTables) || force
+	changed := !reflect.DeepEqual(m.cur, newCur) || len(oldTables) != len(groupTables) || force || m.v6fell
+	m.v6fell = false
 	m.tables, m.cur, m.applied = groupTables, newCur, applied
 	subs := append([]func(){}, m.subs...)
 	m.mu.Unlock()
@@ -304,7 +330,8 @@ func (m *Manager) applyTable(ctx context.Context, fams []string, table int, act 
 	}
 	for _, fam := range fams {
 		key := fmt.Sprintf("%s %d", fam, table)
-		want, ok := spec(act, fam == "-6")
+		v6 := fam == "-6"
+		want, ok := spec(act, v6 && !m.v6multi())
 		if !ok {
 			want = "-"
 		}
@@ -321,7 +348,20 @@ func (m *Manager) applyTable(ctx context.Context, fams []string, table int, act 
 		if ok {
 			args = append([]string{fam, "route", "replace", "default"}, strings.Fields(want)...)
 		}
-		if _, err := m.Runner.Run(ctx, "ip", append(args, "table", tbl)...); err != nil {
+		_, err := m.Runner.Run(ctx, "ip", append(args, "table", tbl)...)
+		if err != nil && v6 && ok && len(act) > 1 && m.v6multi() {
+			// Многопутевой IPv6-маршрут не принят. Если один участник ложится
+			// без ошибок, виновата именно балансировка: отключаем её совсем.
+			single, _ := spec(act, true)
+			if _, err2 := m.Runner.Run(ctx, "ip", append([]string{fam, "route", "replace", "default"}, append(strings.Fields(single), "table", tbl)...)...); err2 == nil {
+				m.v6broken.Store(true)
+				m.v6fell = true
+				m.logf("group (table %d): the kernel rejected an IPv6 multipath route (%v); IPv6 goes through one tunnel of a group", table, err)
+				applied[key] = single
+				continue
+			}
+		}
+		if err != nil {
 			if fam == "-4" {
 				m.logf("group (table %d): %v", table, err)
 			}

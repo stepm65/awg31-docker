@@ -18,6 +18,7 @@ type rec struct {
 	mu    sync.Mutex
 	calls []string
 	fail  string // команда, содержащая эту подстроку, завершается ошибкой
+	once  string // то же, но только первый раз
 }
 
 func (r *rec) Run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -27,6 +28,10 @@ func (r *rec) Run(_ context.Context, name string, args ...string) ([]byte, error
 	r.calls = append(r.calls, line)
 	if r.fail != "" && strings.Contains(line, r.fail) {
 		return nil, errors.New("RTNETLINK answers: Invalid argument")
+	}
+	if r.once != "" && strings.Contains(line, r.once) {
+		r.once = ""
+		return nil, errors.New("RTNETLINK answers: Device or resource busy")
 	}
 	return nil, nil
 }
@@ -403,5 +408,176 @@ func TestNoHashChangesWithoutBalancedGroups(t *testing.T) {
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true, "c": true})
 	if readSysctl(t, HashPolicyV4) != "0" || m.HashMode() != "" {
 		t.Fatalf("ordered и группа из одного участника хеш не меняют: %s %q", readSysctl(t, HashPolicyV4), m.HashMode())
+	}
+}
+
+// ---- IPv6 в группах ----
+
+func v6setup(t *testing.T, balance bool, members ...store.GroupMember) (*Manager, *rec, *fakeTM, *[]string) {
+	t.Helper()
+	m, r, tm := setup(t, pool(store.GroupBalance, members...))
+	tm.opts.IPv6 = true
+	m.IPv6Balance = balance
+	var logs []string
+	m.Logf = func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }
+	return m, r, tm, &logs
+}
+
+func TestIPv6GoesThroughOneMemberByDefault(t *testing.T) {
+	m, r, _, _ := v6setup(t, false, mem("a", 2), mem("b", 1))
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	calls := r.take()
+	if !has(calls, "ip -6 route replace default dev a table 150") {
+		t.Fatalf("IPv6 должен идти через первого участника:\n%s", strings.Join(calls, "\n"))
+	}
+	if has(calls, "ip -6 route replace default nexthop") {
+		t.Fatalf("без включения балансировки IPv6 не делится:\n%s", strings.Join(calls, "\n"))
+	}
+	if !has(calls, "ip -4 route replace default nexthop dev a weight 2 nexthop dev b weight 1 table 150") {
+		t.Fatalf("IPv4 делится как раньше:\n%s", strings.Join(calls, "\n"))
+	}
+	if s, _ := m.Nexthop("pool", true); s != "dev a" {
+		t.Fatalf("Nexthop v6: %q", s)
+	}
+	if got := m.IPv6Mode(); got != "single" {
+		t.Fatalf("режим IPv6: %q", got)
+	}
+}
+
+func TestIPv6BalanceBuildsECMPRoute(t *testing.T) {
+	m, r, _, _ := v6setup(t, true, mem("a", 2), mem("b", 0))
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	calls := r.take()
+	want := "ip -6 route replace default nexthop dev a weight 2 nexthop dev b weight 1 table 150"
+	if !has(calls, want) {
+		t.Fatalf("нет IPv6 ECMP-маршрута %q:\n%s", want, strings.Join(calls, "\n"))
+	}
+	if s, ok := m.Nexthop("pool", true); !ok || s != "nexthop dev a weight 2 nexthop dev b weight 1" {
+		t.Fatalf("Nexthop v6: %q %v", s, ok)
+	}
+	if got := m.IPv6Mode(); got != "balance" {
+		t.Fatalf("режим IPv6: %q", got)
+	}
+}
+
+func TestIPv6BalanceOfOneHealthyMemberIsPlainRoute(t *testing.T) {
+	m, r, _, _ := v6setup(t, true, mem("a", 1), mem("b", 1))
+	m.SetHealth(context.Background(), map[string]bool{"a": false, "b": true})
+	if calls := r.take(); !has(calls, "ip -6 route replace default dev b table 150") || has(calls, "-6 route replace default nexthop") {
+		t.Fatalf("один исправный участник — обычный маршрут:\n%s", strings.Join(calls, "\n"))
+	}
+}
+
+func TestIPv6BalanceFallsBackWhenKernelRejectsMultipath(t *testing.T) {
+	m, r, _, logs := v6setup(t, true, mem("a", 1), mem("b", 1))
+	changes := 0
+	m.OnChange(func() { changes++ })
+	r.fail = "-6 route replace default nexthop"
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	calls := r.take()
+	if !has(calls, "ip -6 route replace default dev a table 150") {
+		t.Fatalf("после отказа ядра IPv6 должен лечь через одного участника:\n%s", strings.Join(calls, "\n"))
+	}
+	if !has(calls, "ip -4 route replace default nexthop dev a weight 1 nexthop dev b weight 1 table 150") {
+		t.Fatalf("IPv4 не должен пострадать:\n%s", strings.Join(calls, "\n"))
+	}
+	if got := m.IPv6Mode(); got != "fallback" {
+		t.Fatalf("режим IPv6: %q", got)
+	}
+	if s, _ := m.Nexthop("pool", true); s != "dev a" {
+		t.Fatalf("после отката Nexthop v6 обязан быть одиночным: %q", s)
+	}
+	if changes == 0 {
+		t.Fatal("подписчики (политика, основной туннель) должны узнать об откате")
+	}
+	if len(*logs) != 1 || !strings.Contains((*logs)[0], "IPv6 multipath") {
+		t.Fatalf("откат должен попасть в журнал один раз: %q", *logs)
+	}
+	// обычный пересчёт ничего не меняет и маршрутов не трогает
+	changes = 0
+	m.Update(context.Background())
+	if calls = r.take(); has(calls, "route replace") || changes != 0 {
+		t.Fatalf("без изменений пересчёт должен молчать (изменений %d):\n%s", changes, strings.Join(calls, "\n"))
+	}
+	// дальше ECMP для IPv6 не пробуется
+	m.TunnelsChanged()
+	calls = r.take()
+	if has(calls, "-6 route replace default nexthop") || !has(calls, "ip -6 route replace default dev a table 150") {
+		t.Fatalf("повторная попытка ECMP после отката:\n%s", strings.Join(calls, "\n"))
+	}
+	if len(*logs) != 1 {
+		t.Fatalf("повторное сообщение в журнале: %q", *logs)
+	}
+}
+
+func TestIPv6RouteErrorIsNotAFallbackWhenSingleRouteFailsToo(t *testing.T) {
+	m, r, _, logs := v6setup(t, true, mem("a", 1), mem("b", 1))
+	r.fail = "ip -6 route replace default" // не в ECMP дело: любой IPv6-маршрут не ложится
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	if got := m.IPv6Mode(); got != "balance" {
+		t.Fatalf("причина не в многопутевости, режим должен остаться balance: %q", got)
+	}
+	if len(*logs) != 0 {
+		t.Fatalf("не должно быть сообщения об откате: %q", *logs)
+	}
+	// ошибка устранилась — ECMP кладётся при следующем пересчёте
+	r.fail = ""
+	r.take()
+	m.TunnelsChanged()
+	if calls := r.take(); !has(calls, "ip -6 route replace default nexthop dev a weight 1 nexthop dev b weight 1 table 150") {
+		t.Fatalf("после устранения ошибки IPv6 ECMP должен лечь:\n%s", strings.Join(calls, "\n"))
+	}
+}
+
+func TestIPv6FallbackNeedsAMultipathRoute(t *testing.T) {
+	// у группы из одного исправного участника многопутевого маршрута нет:
+	// разовый отказ обычного маршрута откатом считаться не должен
+	m, r, _, logs := v6setup(t, true, mem("a", 1), mem("b", 1))
+	r.once = "ip -6 route replace default dev b"
+	m.SetHealth(context.Background(), map[string]bool{"a": false, "b": true})
+	if got := m.IPv6Mode(); got != "balance" || len(*logs) != 0 {
+		t.Fatalf("режим IPv6: %q, журнал %q", got, *logs)
+	}
+	if calls := r.take(); strings.Count(strings.Join(calls, "\n"), "ip -6 route replace default dev b") != 1 {
+		t.Fatalf("обычный маршрут не должен повторяться в тот же проход:\n%s", strings.Join(calls, "\n"))
+	}
+}
+
+func TestIPv4MultipathFailureDoesNotTurnIPv6BalancingOff(t *testing.T) {
+	m, r, _, logs := v6setup(t, true, mem("a", 1), mem("b", 1))
+	r.fail = "ip -4 route replace default nexthop"
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	if got := m.IPv6Mode(); got != "balance" {
+		t.Fatalf("сбой IPv4 не должен отключать IPv6-балансировку: %q", got)
+	}
+	if len(*logs) != 1 || !strings.Contains((*logs)[0], "group (table 150)") {
+		t.Fatalf("сбой IPv4 обязан попасть в журнал: %q", *logs)
+	}
+	if calls := r.take(); !has(calls, "ip -6 route replace default nexthop dev a weight 1 nexthop dev b weight 1 table 150") {
+		t.Fatalf("IPv6 ECMP должен лечь:\n%s", strings.Join(calls, "\n"))
+	}
+}
+
+func TestIPv6FallbackAfterEarlierFailureStillNotifiesSubscribers(t *testing.T) {
+	// состав участников не меняется, но маршрут IPv6 теперь одиночный —
+	// политика и основной туннель должны пересчитаться
+	m, r, _, _ := v6setup(t, true, mem("a", 1), mem("b", 1))
+	changes := 0
+	m.OnChange(func() { changes++ })
+	r.fail = "ip -6 route replace default" // первый проход: IPv6 не лёг вовсе
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	if m.IPv6Mode() != "balance" {
+		t.Fatalf("режим IPv6: %q", m.IPv6Mode())
+	}
+	changes = 0
+	r.fail = "-6 route replace default nexthop" // теперь одиночный маршрут принимается
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	if m.IPv6Mode() != "fallback" || changes != 1 {
+		t.Fatalf("режим %q, уведомлений %d (ожидалось 1)", m.IPv6Mode(), changes)
+	}
+	changes = 0
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	if changes != 0 {
+		t.Fatalf("откат уже учтён, повторных уведомлений быть не должно: %d", changes)
 	}
 }

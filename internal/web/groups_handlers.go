@@ -27,6 +27,7 @@ type groupsView struct {
 	HashPolicy string `json:"hash_policy"` // fib_multipath_hash_policy IPv4 ("1" — по портам, "3" — по полям)
 	HashFields string `json:"hash_fields"` // fib_multipath_hash_fields IPv4 ("" — ядро не знает; "1" — адрес источника)
 	HashMode   string `json:"hash_mode"`   // что включил контейнер: connection, client, client-pair или ""
+	IPv6Mode   string `json:"ipv6_mode"`   // IPv6 в группах: single (один участник), balance (ECMP), fallback (ядро не приняло ECMP)
 }
 
 func (s *Server) groupsView() groupsView {
@@ -38,6 +39,7 @@ func (s *Server) groupsView() groupsView {
 	if s.cfg.Groups != nil {
 		v.Status = s.cfg.Groups.Status()
 		v.HashMode = s.cfg.Groups.HashMode()
+		v.IPv6Mode = s.cfg.Groups.IPv6Mode()
 	}
 	v.Status = append([]group.Status{}, v.Status...)
 	profiles, _ := s.cfg.Store.ListProfiles()
