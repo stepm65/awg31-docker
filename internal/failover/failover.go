@@ -64,6 +64,7 @@ type Health struct {
 	HandshakeAge int64  `json:"handshake_age"` // секунды, -1 — рукопожатия не было
 	ProbeOK      *bool  `json:"probe_ok,omitempty"`
 	ProbeMs      int64  `json:"probe_ms,omitempty"`
+	ProbeVia     string `json:"probe_via,omitempty"` // какой адрес из списка ответил
 	CooldownLeft int64  `json:"cooldown_left,omitempty"`
 }
 
@@ -342,13 +343,11 @@ func (m *Monitor) evaluate(ctx context.Context, cfg store.Failover, now time.Tim
 		}
 	}
 	if cfg.Trigger != "handshake" && !failed {
-		pctx, cancel := context.WithTimeout(ctx, 6*time.Second)
-		rtt, err := m.Tunnels.Probe(pctx, h.Name, cfg.ProbeTarget)
-		cancel()
+		rtt, via, err := m.probe(ctx, h.Name, cfg.ProbeTarget)
 		ok := err == nil
 		h.ProbeOK = &ok
 		if ok {
-			h.ProbeMs = max(1, rtt.Milliseconds())
+			h.ProbeMs, h.ProbeVia = max(1, rtt.Milliseconds()), via
 		} else if !grace {
 			failed, reason = true, "проба "+cfg.ProbeTarget+": "+shortErr(err)
 		}
@@ -387,6 +386,43 @@ func (m *Monitor) evaluate(ctx context.Context, cfg store.Failover, now time.Tim
 			h.State = StateCooldown
 		}
 	}
+}
+
+// probe пробует достучаться через туннель до целей из списка одновременно и
+// считает пробу удачной, как только ответит любая: недоступность одного адреса
+// (его блокировка, сбой у владельца) не должна объявлять туннель неисправным.
+// Возвращает время ответа и адрес, который ответил первым.
+func (m *Monitor) probe(ctx context.Context, name, targets string) (time.Duration, string, error) {
+	list, err := store.ProbeTargets(targets)
+	if err != nil {
+		return 0, "", err
+	}
+	pctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	type res struct {
+		rtt    time.Duration
+		target string
+		err    error
+	}
+	ch := make(chan res, len(list))
+	for _, t := range list {
+		go func() {
+			rtt, err := m.Tunnels.Probe(pctx, name, t)
+			ch <- res{rtt, t, err}
+		}()
+	}
+	var last error
+	for range list {
+		r := <-ch
+		if r.err == nil {
+			return r.rtt, r.target, nil
+		}
+		// из нескольких ошибок показываем самую содержательную: таймаут уже есть «нет ответа»
+		if last == nil || !errors.Is(r.err, context.DeadlineExceeded) {
+			last = r.err
+		}
+	}
+	return 0, "", last
 }
 
 func shortErr(err error) string {

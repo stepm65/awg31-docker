@@ -27,14 +27,19 @@ type fakeTunnels struct {
 	up        map[string]bool
 	handshake map[string]int64 // unix; 0 — нет
 	probeFail map[string]bool
-	upFail    map[string]bool
-	primary   string
-	ups       []string
-	downs     []string
+	// badTarget — цели, до которых проба не доходит у любого туннеля; hangTarget — цели, на
+	// которых проба висит до конца своего времени.
+	badTarget  map[string]bool
+	hangTarget map[string]bool
+	probed     []string
+	upFail     map[string]bool
+	primary    string
+	ups        []string
+	downs      []string
 }
 
 func newFake(now func() time.Time) *fakeTunnels {
-	return &fakeTunnels{now: now, up: map[string]bool{}, handshake: map[string]int64{}, probeFail: map[string]bool{}, upFail: map[string]bool{}}
+	return &fakeTunnels{now: now, up: map[string]bool{}, handshake: map[string]int64{}, probeFail: map[string]bool{}, badTarget: map[string]bool{}, hangTarget: map[string]bool{}, upFail: map[string]bool{}}
 }
 
 func (f *fakeTunnels) Status(context.Context) ([]tunnel.Iface, error) {
@@ -92,10 +97,16 @@ func (f *fakeTunnels) SetPrimary(_ context.Context, name string) error {
 	return nil
 }
 
-func (f *fakeTunnels) Probe(_ context.Context, name, _ string) (time.Duration, error) {
+func (f *fakeTunnels) Probe(ctx context.Context, name, target string) (time.Duration, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.probeFail[name] {
+	f.probed = append(f.probed, target)
+	fail, bad, hang := f.probeFail[name], f.badTarget[target], f.hangTarget[target]
+	f.mu.Unlock()
+	if hang {
+		<-ctx.Done()
+		return 0, ctx.Err()
+	}
+	if fail || bad {
 		return 0, errors.New("connection timed out")
 	}
 	return 20 * time.Millisecond, nil
@@ -495,5 +506,77 @@ func TestSwitchModeNeverDownsGroupMembers(t *testing.T) {
 	}
 	if !f.up["b"] {
 		t.Fatalf("участник группы b не должен опускаться монитором: %v", f.up)
+	}
+}
+
+func TestProbeSucceedsWhenAnyTargetAnswers(t *testing.T) {
+	m, f, c, st := setup(t, store.FailoverStandby, false, "a")
+	_ = st.Update(func(s *store.State) error { s.Failover.ProbeTarget = "1.1.1.1:443, 8.8.8.8:443"; return nil })
+	ctx := context.Background()
+	m.Check(ctx)
+	f.set(func() { f.badTarget["1.1.1.1:443"] = true })
+	for i := 0; i < 4; i++ {
+		c.step(15 * time.Second)
+		refresh(f, c, "a")
+		s := m.Check(ctx)
+		h := s.Tunnels[0]
+		if h.State != StateHealthy || h.ProbeOK == nil || !*h.ProbeOK || h.ProbeVia != "8.8.8.8:443" || h.ProbeMs < 1 {
+			t.Fatalf("недоступность одного адреса — не сбой туннеля: %+v", h)
+		}
+	}
+	if len(f.downs) != 0 {
+		t.Fatalf("туннель не должен отключаться: %v", f.downs)
+	}
+	f.set(func() { f.badTarget["8.8.8.8:443"] = true })
+	var h Health
+	for i := 0; i < 3; i++ {
+		c.step(15 * time.Second)
+		refresh(f, c, "a")
+		h = m.Check(ctx).Tunnels[0]
+	}
+	if h.State != StateUnhealthy || !strings.Contains(h.Reason, "1.1.1.1:443, 8.8.8.8:443") {
+		t.Fatalf("не отвечает ни один адрес — сбой, причина называет список: %+v", h)
+	}
+}
+
+func TestProbeDoesNotWaitForHangingTarget(t *testing.T) {
+	m, f, _, st := setup(t, store.FailoverStandby, false, "a")
+	_ = st.Update(func(s *store.State) error { s.Failover.ProbeTarget = "1.1.1.1:443,8.8.8.8:443,9.9.9.9:443"; return nil })
+	f.set(func() { f.hangTarget["1.1.1.1:443"] = true; f.hangTarget["8.8.8.8:443"] = true })
+	m.Check(context.Background())
+	start := time.Now()
+	m.Check(context.Background())
+	if d := time.Since(start); d > 3*time.Second {
+		t.Fatalf("ответ третьего адреса должен завершить пробу сразу, а не через таймаут: %v", d)
+	}
+	// остальные пробы запускаются сразу, но их горутины могут стартовать чуть позже возврата
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		f.mu.Lock()
+		seen := map[string]bool{}
+		for _, p := range f.probed {
+			seen[p] = true
+		}
+		f.mu.Unlock()
+		if len(seen) == 3 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("цели опрашиваются все сразу: %v", seen)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestProbeTargetsListIsValidated(t *testing.T) {
+	for _, bad := range []string{"", "  ", "1.1.1.1", "example.com:443", "1.1.1.1:443, x", "0.0.0.0:443",
+		"1.1.1.1:443,2.2.2.2:443,3.3.3.3:443,4.4.4.4:443,5.5.5.5:443"} {
+		if err := store.ValidProbeTarget(bad); err == nil {
+			t.Errorf("%q должно отвергаться", bad)
+		}
+	}
+	got, err := store.ProbeTargets("1.1.1.1:443; 8.8.8.8:443 1.1.1.1:443,[2606:4700:4700::1111]:443")
+	if err != nil || !reflect.DeepEqual(got, []string{"1.1.1.1:443", "8.8.8.8:443", "[2606:4700:4700::1111]:443"}) {
+		t.Fatalf("разделители и повторы: %v %v", got, err)
 	}
 }

@@ -63,14 +63,14 @@ type Failover struct {
 	CooldownSec     int    `json:"cooldown_sec"`      // пауза для неисправного туннеля
 	HandshakeMaxAge int    `json:"handshake_max_age"` // рукопожатие старше — неудача
 	GraceSec        int    `json:"grace_sec"`         // столько секунд после подъёма ждём первого рукопожатия
-	ProbeTarget     string `json:"probe_target"`      // host:port для TCP-пробы через туннель
+	ProbeTarget     string `json:"probe_target"`      // IP:порт (до 4 через запятую) для TCP-пробы через туннель; хватает ответа любого
 	Failback        bool   `json:"failback"`          // возвращаться к более приоритетному туннелю
 }
 
 // DefaultFailover — значения по умолчанию (как в a-amneziawg-mikrotik).
 func DefaultFailover() Failover {
 	return Failover{Mode: FailoverOff, Trigger: "hybrid", IntervalSec: 15, Threshold: 3, CooldownSec: 180,
-		HandshakeMaxAge: 190, GraceSec: 35, ProbeTarget: "1.1.1.1:443"}
+		HandshakeMaxAge: 190, GraceSec: 35, ProbeTarget: "1.1.1.1:443, 8.8.8.8:443"}
 }
 
 // Validate проверяет настройки резервирования.
@@ -106,14 +106,40 @@ func (f Failover) Validate() error {
 	return nil
 }
 
-// ValidProbeTarget проверяет адрес пробы: IP:порт (имя хоста не допускается —
+// MaxProbeTargets — сколько адресов можно указать для пробы.
+const MaxProbeTargets = 4
+
+// ProbeTargets разбирает список целей пробы («1.1.1.1:443, 8.8.8.8:443»; разделитель — запятая
+// или пробел) без повторов. Ошибка — в списке нет адресов или он некорректен.
+func ProbeTargets(t string) ([]string, error) {
+	fields := strings.FieldsFunc(t, func(r rune) bool { return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' })
+	var out []string
+	seen := map[netip.AddrPort]bool{}
+	for _, f := range fields {
+		ap, err := netip.ParseAddrPort(f)
+		if err != nil || ap.Port() == 0 || ap.Addr().IsUnspecified() {
+			return nil, fmt.Errorf("цель пробы %q: IP-адрес и порт, например 1.1.1.1:443", f)
+		}
+		if seen[ap] {
+			continue
+		}
+		seen[ap] = true
+		out = append(out, ap.String())
+	}
+	switch {
+	case len(out) == 0:
+		return nil, fmt.Errorf("цель пробы: IP-адрес и порт, например 1.1.1.1:443")
+	case len(out) > MaxProbeTargets:
+		return nil, fmt.Errorf("целей пробы не больше %d", MaxProbeTargets)
+	}
+	return out, nil
+}
+
+// ValidProbeTarget проверяет список целей пробы: только IP:порт (имя хоста не допускается —
 // его пришлось бы разрешать через неисправный туннель).
 func ValidProbeTarget(t string) error {
-	ap, err := netip.ParseAddrPort(strings.TrimSpace(t))
-	if err != nil || ap.Port() == 0 || ap.Addr().IsUnspecified() {
-		return fmt.Errorf("цель пробы: IP-адрес и порт, например 1.1.1.1:443")
-	}
-	return nil
+	_, err := ProbeTargets(t)
+	return err
 }
 
 // Policy — маршрутизация по правилам и DNS (этап 3). Проверяется пакетом policy.
