@@ -109,10 +109,15 @@ type Server struct {
 	Exchange Exchanger
 	// TLSConfig для DoH (nil — системные корневые сертификаты; задаётся в тестах).
 	TLSConfig *tls.Config
+	// CacheSize — сколько ответов хранить в кэше (0 — кэша нет).
+	CacheSize int
+	// Now — часы кэша (в тестах подменяются).
+	Now func() time.Time
 
-	sem  chan struct{}
-	once sync.Once
-	doh  *dohClients
+	sem   chan struct{}
+	once  sync.Once
+	doh   *dohClients
+	cache *cache
 }
 
 func (s *Server) init() {
@@ -125,7 +130,37 @@ func (s *Server) init() {
 		if s.Exchange == nil {
 			s.Exchange = s.exchange
 		}
+		if s.CacheSize > 0 {
+			s.cache = newCache(s.CacheSize, s.Now)
+		}
 	})
+}
+
+// CacheStats — состояние кэша ответов (ok=false, если кэш выключен).
+func (s *Server) CacheStats() (CacheStats, bool) {
+	s.init()
+	if s.cache == nil {
+		return CacheStats{}, false
+	}
+	return s.cache.stats(), true
+}
+
+// FlushCache сбрасывает кэш ответов.
+func (s *Server) FlushCache() {
+	s.init()
+	if s.cache != nil {
+		s.cache.flush()
+	}
+}
+
+// routeKey — путь запроса в виде строки для ключа кэша. Метка основного туннеля
+// одна на все его варианты, поэтому к ней добавляется имя того, кто сейчас основной.
+func (s *Server) routeKey(r Route) string {
+	via := r.Target
+	if via == "" && r.Mark == tunnel.PrimaryMark {
+		via = s.Tunnels.Primary()
+	}
+	return routeKey(r.Mark, via, r.Ups)
 }
 
 func (s *Server) logf(f string, a ...any) {
@@ -207,6 +242,20 @@ func (s *Server) Handle(ctx context.Context, query []byte) []byte {
 	if r.Refuse != 0 {
 		return dnswire.ErrorReply(query, r.Refuse)
 	}
+	var (
+		ck        cacheKey
+		qi        dnswire.Simple
+		cacheable bool
+	)
+	if s.cache != nil {
+		if qi, cacheable = dnswire.ParseQuery(query); cacheable {
+			ck = makeKey(qi, s.routeKey(r))
+			if resp, ok := s.cache.get(ck, query, qi.End); ok {
+				s.observe(name, r, resp) // адреса для правил продлеваются и по кэшу
+				return resp
+			}
+		}
+	}
 	var lastErr error
 	for _, up := range r.Ups {
 		qctx, cancel := context.WithTimeout(ctx, 4*time.Second)
@@ -220,31 +269,42 @@ func (s *Server) Handle(ctx context.Context, query []byte) []byte {
 			lastErr = errors.New("ответ не на этот запрос")
 			continue
 		}
-		if s.Policy != nil {
-			ans := dnswire.Answers(resp)
-			addrs := make([]netip.Addr, 0, len(ans))
-			ttl := uint32(0)
-			for i, a := range ans {
-				addrs = append(addrs, a.Addr)
-				if i == 0 || a.TTL < ttl {
-					ttl = a.TTL
-				}
-			}
-			if s.Policy.Enabled() {
-				if r.By != "default" {
-					s.Policy.Learn(r.Action, r.Target, r.By, addrs, time.Duration(ttl)*time.Second)
-				}
-				// правила с устройствами и портами учатся отдельно: у них свои таблицы
-				s.Policy.LearnScoped(name, addrs, time.Duration(ttl)*time.Second)
-			}
-			s.Policy.NoteNames(name, addrs, time.Duration(ttl)*time.Second) // для мониторинга
+		if cacheable {
+			s.cache.put(ck, qi, query, resp)
 		}
+		s.observe(name, r, resp)
 		return resp
 	}
 	if lastErr != nil {
 		s.logf("DNS %s (%s): %v", name, r.Action, lastErr)
 	}
 	return dnswire.ErrorReply(query, dnswire.RcodeServFail)
+}
+
+// observe передаёт политике адреса из ответа: они нужны доменным правилам и
+// мониторингу. Вызывается и для ответов из кэша (с оставшимся TTL).
+func (s *Server) observe(name string, r Route, resp []byte) {
+	if s.Policy == nil {
+		return
+	}
+	ans := dnswire.Answers(resp)
+	addrs := make([]netip.Addr, 0, len(ans))
+	ttl := uint32(0)
+	for i, a := range ans {
+		addrs = append(addrs, a.Addr)
+		if i == 0 || a.TTL < ttl {
+			ttl = a.TTL
+		}
+	}
+	d := time.Duration(ttl) * time.Second
+	if s.Policy.Enabled() {
+		if r.By != "default" {
+			s.Policy.Learn(r.Action, r.Target, r.By, addrs, d)
+		}
+		// правила с устройствами и портами учатся отдельно: у них свои таблицы
+		s.Policy.LearnScoped(name, addrs, d)
+	}
+	s.Policy.NoteNames(name, addrs, d) // для мониторинга
 }
 
 // ListenAndServe слушает UDP и TCP до отмены ctx.

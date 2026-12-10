@@ -105,6 +105,19 @@ func envBool(key string, def bool) bool {
 	return def
 }
 
+// parseCacheSize разбирает DNS_CACHE_SIZE: число записей кэша ответов DNS
+// (пусто — значение по умолчанию, 0 — кэш выключен).
+func parseCacheSize(v string) (int, error) {
+	if v == "" {
+		return dns.DefaultCacheSize, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 || n > 65536 {
+		return 0, fmt.Errorf("DNS_CACHE_SIZE: expected a number from 0 to 65536, got %q", v)
+	}
+	return n, nil
+}
+
 // parsePrefixes разбирает список «10.0.0.0/8, 192.168.1.1»; одиночный адрес — это /32 (/128).
 func parsePrefixes(s string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
@@ -248,7 +261,11 @@ func run() error {
 		if err != nil {
 			return fmt.Errorf("DNS_ALLOW: %w", err)
 		}
-		dnsSrv = &dns.Server{Listen: env("DNS_LISTEN", ":53"), Store: st, Policy: pol, Tunnels: router, Allow: allow, Logf: logf}
+		cacheSize, err := parseCacheSize(env("DNS_CACHE_SIZE", ""))
+		if err != nil {
+			return err
+		}
+		dnsSrv = &dns.Server{Listen: env("DNS_LISTEN", ":53"), Store: st, Policy: pol, Tunnels: router, Allow: allow, Logf: logf, CacheSize: cacheSize}
 	}
 	if err := applyFailoverEnv(st); err != nil {
 		return err
@@ -258,7 +275,7 @@ func run() error {
 		Ifaces: func() []string { n, _ := st.ListProfiles(); return n }}
 
 	srv := web.New(web.Config{
-		Store: st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil,
+		Store: st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv),
 		Autostart:      func(ctx context.Context) { autostart(ctx, st, tm, logf) },
 		Sessions:       auth.NewSessions(24*time.Hour, 64),
 		Limiter:        auth.NewLimiter(5, 2*time.Minute, time.Minute, 4096),
@@ -611,4 +628,12 @@ func importEntrypointLog(j *journal.Journal, runDir string) {
 		}
 		j.AddAt(time.Unix(sec, 0), "[entrypoint] "+text)
 	}
+}
+
+// dnsCacheStats — состояние кэша DNS для интерфейса (nil, если форвардера нет).
+func dnsCacheStats(srv *dns.Server) func() (dns.CacheStats, bool) {
+	if srv == nil {
+		return nil
+	}
+	return srv.CacheStats
 }

@@ -100,3 +100,94 @@ func TestGarbageNeverPanics(t *testing.T) {
 		ErrorReply(b, RcodeServFail)
 	}
 }
+
+func optRecord(size uint16, flags uint16, rdata []byte) []byte {
+	o := []byte{0, 0, 41, byte(size >> 8), byte(size), 0, 0, byte(flags >> 8), byte(flags), byte(len(rdata) >> 8), byte(len(rdata))}
+	return append(o, rdata...)
+}
+
+func TestParseQuerySimpleShapes(t *testing.T) {
+	base, _ := Query(5, "WWW.Example.COM", TypeA)
+	q, ok := ParseQuery(base)
+	if !ok || q.Name != "www.example.com" || q.Type != TypeA || q.Class != 1 || !q.RD || q.CD || q.EDNS || q.End != len(base) {
+		t.Fatalf("простой запрос: %+v ok=%v", q, ok)
+	}
+	withOpt := func(opt []byte) []byte {
+		m := append([]byte(nil), base...)
+		m[11] = 1
+		return append(m, opt...)
+	}
+	q, ok = ParseQuery(withOpt(optRecord(1232, 0x8000, nil)))
+	if !ok || !q.EDNS || !q.DO || q.UDPSize != 1232 {
+		t.Fatalf("EDNS с DO: %+v ok=%v", q, ok)
+	}
+	bad := map[string][]byte{
+		"пусто":               nil,
+		"ответ, а не запрос":  func() []byte { m := append([]byte(nil), base...); m[2] |= 0x80; return m }(),
+		"не QUERY":            func() []byte { m := append([]byte(nil), base...); m[2] |= 0x28; return m }(),
+		"TC":                  func() []byte { m := append([]byte(nil), base...); m[2] |= 0x02; return m }(),
+		"два вопроса":         func() []byte { m := append([]byte(nil), base...); m[5] = 2; return m }(),
+		"записи ответа":       func() []byte { m := append([]byte(nil), base...); m[7] = 1; return m }(),
+		"опции в OPT":         withOpt(optRecord(1232, 0, []byte{0, 10, 0, 1, 7})),
+		"версия EDNS не 0":    withOpt([]byte{0, 0, 41, 4, 0xD0, 0, 1, 0, 0, 0, 0}),
+		"OPT не с корня":      withOpt([]byte{1, 'a', 0, 41, 4, 0xD0, 0, 0, 0, 0, 0, 0}),
+		"хвост после запроса": append(append([]byte(nil), base...), 0),
+		"OPT заявлен, но нет": func() []byte { m := append([]byte(nil), base...); m[11] = 1; return m }(),
+		"обрезанный вопрос":   base[:len(base)-3],
+		"второй OPT заявлен":  func() []byte { m := withOpt(optRecord(512, 0, nil)); m[11] = 2; return m }(),
+	}
+	for name, m := range bad {
+		if _, ok := ParseQuery(m); ok {
+			t.Errorf("%s: кэшировать нельзя", name)
+		}
+	}
+}
+
+func TestTTLFieldsAndHelpers(t *testing.T) {
+	q, _ := Query(9, "a.example", TypeA)
+	_, _, end, _ := Question(q)
+	resp := append([]byte(nil), q[:end]...)
+	resp[2] |= 0x80
+	resp[7], resp[11] = 2, 1 // два ответа и OPT
+	resp = append(resp, 0xC0, 12, 0, 1, 0, 1, 0, 0, 1, 0, 0, 4, 1, 2, 3, 4)
+	resp = append(resp, 0xC0, 12, 0, 1, 0, 1, 0, 0, 0, 30, 0, 4, 5, 6, 7, 8)
+	resp = append(resp, optRecord(1232, 0x8000, nil)...)
+	offs, ok := TTLFields(resp)
+	if !ok || len(offs) != 2 || TTL(resp, offs[0]) != 256 || TTL(resp, offs[1]) != 30 {
+		t.Fatalf("TTL записей без OPT: %v %v", offs, ok)
+	}
+	SetTTL(resp, offs[1], 7)
+	if TTL(resp, offs[1]) != 7 {
+		t.Fatal("SetTTL")
+	}
+	SetID(resp, 0xABCD)
+	if ID(resp) != 0xABCD {
+		t.Fatal("SetID")
+	}
+	if !SameQuestion(q, resp, end) {
+		t.Fatal("вопрос тот же")
+	}
+	other, _ := Query(9, "b.example", TypeA)
+	if SameQuestion(other, resp, end) || SameQuestion(q, resp[:end-1], end) {
+		t.Fatal("другой вопрос или короткий ответ")
+	}
+	upper := append([]byte(nil), q...)
+	copy(upper[13:], "A")
+	if !SameQuestion(upper, resp, end) {
+		t.Fatal("регистр не важен")
+	}
+	if _, ok := TTLFields(resp[:len(resp)-1]); ok {
+		t.Fatal("обрезанное сообщение не разбирается")
+	}
+	if _, ok := TTLFields(append(append([]byte(nil), resp...), 0)); ok {
+		t.Fatal("лишний хвост — не наше сообщение")
+	}
+	if Rcode(resp) != 0 || Rcode(nil) != RcodeServFail || Truncated(resp) {
+		t.Fatal("Rcode/Truncated")
+	}
+	resp[2] |= 0x02
+	resp[3] |= 3
+	if !Truncated(resp) || Rcode(resp) != 3 {
+		t.Fatal("флаг TC и rcode")
+	}
+}

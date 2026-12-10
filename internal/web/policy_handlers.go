@@ -23,6 +23,7 @@ type policyView struct {
 	GeoExtra []geo.ExtraStatus `json:"geo_extra"`
 	Gateway  bool              `json:"gateway"`
 	DNS      bool              `json:"dns"`
+	DNSCache *dns.CacheStats   `json:"dns_cache,omitempty"`
 	Errors   []string          `json:"errors,omitempty"`
 }
 
@@ -31,6 +32,11 @@ func (s *Server) policyView() policyView {
 	v := policyView{Settings: s.cfg.Store.Snapshot().PolicySettings(), Gateway: o.AutoRoute && o.LanIface != "", DNS: s.cfg.DNSEnabled}
 	if s.cfg.Policy != nil {
 		v.Stats = s.cfg.Policy.Stats()
+	}
+	if s.cfg.DNSCache != nil {
+		if cs, ok := s.cfg.DNSCache(); ok {
+			v.DNSCache = &cs
+		}
 	}
 	v.GeoExtra = []geo.ExtraStatus{}
 	if s.cfg.Geo != nil {

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"awg31/internal/auth"
+	"awg31/internal/dns"
 	"awg31/internal/failover"
 	"awg31/internal/geo"
 	"awg31/internal/group"
@@ -62,7 +63,9 @@ type Config struct {
 	AllowHTTPSubs bool
 	// DNSEnabled — DNS-форвардер запущен (для UI).
 	DNSEnabled bool
-	Logf       func(format string, args ...any)
+	// DNSCache — состояние кэша ответов форвардера (nil — форвардера нет).
+	DNSCache func() (dns.CacheStats, bool)
+	Logf     func(format string, args ...any)
 }
 
 // Server — HTTP-сервер приложения.

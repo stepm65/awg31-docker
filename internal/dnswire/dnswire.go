@@ -192,3 +192,116 @@ func ID(msg []byte) uint16 {
 func IsResponseTo(msg []byte, id uint16) bool {
 	return len(msg) >= headerLen && ID(msg) == id && msg[2]&0x80 != 0
 }
+
+// Simple описывает «простой» запрос: один вопрос, без записей в ответной и
+// служебной секциях и не больше одной пустой OPT-записи (без опций: ни cookie,
+// ни ECS). Только на такие запросы можно отвечать из кэша.
+type Simple struct {
+	Name     string // нижний регистр, без точки в конце
+	Type     uint16
+	Class    uint16
+	RD, CD   bool
+	EDNS, DO bool
+	UDPSize  uint16 // размер из OPT (0 — OPT нет)
+	End      int    // конец секции вопроса
+}
+
+// ParseQuery разбирает простой запрос; на всё остальное отвечает ok=false.
+func ParseQuery(q []byte) (Simple, bool) {
+	var z Simple
+	if len(q) < headerLen {
+		return z, false
+	}
+	flags := binary.BigEndian.Uint16(q[2:4])
+	if flags&0x8000 != 0 || flags>>11&0x0F != 0 || flags&0x0200 != 0 { // QR, не QUERY, TC
+		return z, false
+	}
+	an, ns, ar := binary.BigEndian.Uint16(q[6:8]), binary.BigEndian.Uint16(q[8:10]), binary.BigEndian.Uint16(q[10:12])
+	if binary.BigEndian.Uint16(q[4:6]) != 1 || an != 0 || ns != 0 || ar > 1 {
+		return z, false
+	}
+	name, typ, end, ok := Question(q)
+	if !ok {
+		return z, false
+	}
+	z = Simple{Name: name, Type: typ, Class: binary.BigEndian.Uint16(q[end-2 : end]), RD: flags&0x0100 != 0, CD: flags&0x0010 != 0, End: end}
+	if ar == 0 {
+		return z, end == len(q)
+	}
+	// OPT: корневое имя, тип 41, класс = размер UDP, TTL = расширенный код, версия, флаги, длина данных 0
+	if len(q) != end+11 || q[end] != 0 || binary.BigEndian.Uint16(q[end+1:end+3]) != 41 ||
+		q[end+5] != 0 || q[end+6] != 0 || binary.BigEndian.Uint16(q[end+9:end+11]) != 0 {
+		return z, false
+	}
+	z.EDNS, z.UDPSize = true, binary.BigEndian.Uint16(q[end+3:end+5])
+	z.DO = binary.BigEndian.Uint16(q[end+7:end+9])&0x8000 != 0
+	return z, true
+}
+
+// Rcode — код ответа.
+func Rcode(msg []byte) byte {
+	if len(msg) < headerLen {
+		return RcodeServFail
+	}
+	return msg[3] & 0x0F
+}
+
+// Truncated — у ответа стоит флаг TC.
+func Truncated(msg []byte) bool { return len(msg) >= headerLen && msg[2]&0x02 != 0 }
+
+// SameQuestion — вопрос ответа совпадает с вопросом запроса с точностью до регистра
+// и записан без сжатия (так его можно подменить побайтово).
+func SameQuestion(query, resp []byte, end int) bool {
+	if len(query) < end || len(resp) < end || end <= headerLen || binary.BigEndian.Uint16(resp[4:6]) != 1 {
+		return false
+	}
+	return strings.EqualFold(string(query[headerLen:end]), string(resp[headerLen:end]))
+}
+
+// TTLFields возвращает смещения полей TTL всех записей ответа, кроме OPT
+// (его «TTL» несёт флаги). ok=false — сообщение разобрать не удалось.
+func TTLFields(msg []byte) (offs []int, ok bool) {
+	if len(msg) < headerLen {
+		return nil, false
+	}
+	qd := int(binary.BigEndian.Uint16(msg[4:6]))
+	n := int(binary.BigEndian.Uint16(msg[6:8])) + int(binary.BigEndian.Uint16(msg[8:10])) + int(binary.BigEndian.Uint16(msg[10:12]))
+	if n > 512 {
+		return nil, false
+	}
+	off := headerLen
+	for i := 0; i < qd; i++ {
+		if off, ok = skipName(msg, off); !ok || off+4 > len(msg) {
+			return nil, false
+		}
+		off += 4
+	}
+	for i := 0; i < n; i++ {
+		if off, ok = skipName(msg, off); !ok || off+10 > len(msg) {
+			return nil, false
+		}
+		typ := binary.BigEndian.Uint16(msg[off : off+2])
+		rdlen := int(binary.BigEndian.Uint16(msg[off+8 : off+10]))
+		if off+10+rdlen > len(msg) {
+			return nil, false
+		}
+		if typ != 41 {
+			offs = append(offs, off+4)
+		}
+		off += 10 + rdlen
+	}
+	return offs, off == len(msg)
+}
+
+// TTL читает TTL по смещению из TTLFields.
+func TTL(msg []byte, off int) uint32 { return binary.BigEndian.Uint32(msg[off : off+4]) }
+
+// SetTTL записывает TTL по смещению из TTLFields.
+func SetTTL(msg []byte, off int, ttl uint32) { binary.BigEndian.PutUint32(msg[off:off+4], ttl) }
+
+// SetID записывает идентификатор сообщения.
+func SetID(msg []byte, id uint16) {
+	if len(msg) >= 2 {
+		binary.BigEndian.PutUint16(msg[0:2], id)
+	}
+}
