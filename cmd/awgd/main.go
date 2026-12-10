@@ -166,6 +166,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if lost := st.LostSecrets(); len(lost) > 0 {
+		logf("WARNING: could not decrypt saved secrets (%s): secret.key is missing or belongs to another installation; enter the router password, notification settings and subscription tokens again", strings.Join(lost, ", "))
+	}
 
 	// Пароль администратора из окружения: один раз при первом запуске.
 	if !st.Snapshot().Configured() {

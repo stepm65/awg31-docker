@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -116,5 +118,49 @@ func TestBackupDoesNotCarryDeviceID(t *testing.T) {
 	}
 	if after, err := e.st.DeviceID(); err != nil || after != id {
 		t.Fatalf("после восстановления ID изменился: %q -> %q (%v)", id, after, err)
+	}
+}
+
+// Секреты на диске зашифрованы, ключ лежит отдельным файлом. Резервная копия
+// переносима: в ней секреты открытые (как и закрытые ключи туннелей), ключа в ней нет,
+// а после восстановления на диск они снова ложатся зашифрованными.
+func TestBackupCarriesSecretsButNotTheirKey(t *testing.T) {
+	e := policyEnv(t, true)
+	e.setup()
+	if err := e.st.Update(func(s *store.State) error {
+		r := store.DefaultRouter()
+		r.Mode, r.Pass = store.RouterAddressList, "router-secret-pass"
+		s.Router = &r
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	key, err := os.ReadFile(filepath.Join(e.st.Dir(), "secret.key"))
+	if err != nil {
+		t.Fatalf("ключ секретов создан: %v", err)
+	}
+	resp, err := e.client.Get(e.ts.URL + "/api/backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(raw), "router-secret-pass") || strings.Contains(string(raw), "enc:v1:") || strings.Contains(string(raw), strings.TrimSpace(string(key))) {
+		t.Fatalf("в копии секреты открытые и без ключа: %s", raw)
+	}
+	// на другом контейнере будет другой ключ: после восстановления секрет читается и лежит зашифрованным
+	if err := os.Remove(filepath.Join(e.st.Dir(), "secret.key")); err != nil {
+		t.Fatal(err)
+	}
+	code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(raw)}, nil)
+	if code != 200 {
+		t.Fatalf("восстановление: %d %s", code, body)
+	}
+	if got := e.st.Snapshot().RouterSettings().Pass; got != "router-secret-pass" {
+		t.Fatalf("после восстановления пароль: %q", got)
+	}
+	disk, _ := os.ReadFile(filepath.Join(e.st.Dir(), "state.json"))
+	if strings.Contains(string(disk), "router-secret-pass") || !strings.Contains(string(disk), "enc:v1:") {
+		t.Fatalf("на диске после восстановления секрет зашифрован: %s", disk)
 	}
 }

@@ -13,8 +13,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: false # зависимостей нет (только stdlib), go.sum отсутствует
@@ -31,6 +31,8 @@ jobs:
         run: sh scripts/test-entrypoint.sh
       - name: Проверка бюджета размера (на подставных файлах)
         run: bash scripts/test-size-budget.sh
+      - name: Закрепление базовых образов (скрипт)
+        run: bash scripts/test-pin-base-images.sh
       - name: RouterOS app.yaml по схеме
         run: |
           pip install --quiet jsonschema pyyaml
@@ -46,8 +48,8 @@ jobs:
           - { goarch: arm64, goarm: "", qemu: qemu-aarch64 }
           - { goarch: arm, goarm: "7", qemu: qemu-arm }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: false # зависимостей нет (только stdlib), go.sum отсутствует
@@ -66,9 +68,9 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v6
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
       - name: Версия (единственный источник — файл VERSION)
         id: ver
         run: |
@@ -84,13 +86,13 @@ jobs:
           fi
       - name: Вход в GHCR (только для тегов)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
@@ -98,7 +100,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
       - name: Сборка multi-arch (публикация только для тегов)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7
@@ -110,7 +112,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Сборка amd64 для проверки запуска
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
@@ -193,9 +195,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v6
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
       - name: Сборка .tar (arm64, arm/v7, amd64 для CHR)
         run: scripts/build-routeros.sh linux/arm64 linux/arm/v7 linux/amd64
       - name: Размеры архивов и бюджет

@@ -5,8 +5,11 @@
 # Версия берётся из файла VERSION; --build-arg VERSION=… её переопределяет (CI).
 # Платформы: linux/amd64, linux/arm64, linux/arm/v7 (MikroTik arm64 и arm32, см. docs/MIKROTIK.md).
 
-ARG GO_VERSION=1.25-alpine3.21
-ARG ALPINE_VERSION=3.21
+# Базовые образы. Для воспроизводимой сборки закрепите их по дайджесту: scripts/pin-base-images.sh
+# дописывает «@sha256:…» к этим двум строкам (нужен docker с доступом к реестру) и по ключу --check
+# проверяет, что закреплённое совпадает с тем, что сейчас под тегом.
+ARG GO_IMAGE=golang:1.25-alpine3.21
+ARG ALPINE_IMAGE=alpine:3.21
 
 # Версии upstream фиксируются и по тегу, и по коммиту: если тег в upstream
 # переставят, сборка упадёт, а не соберёт другой код.
@@ -16,7 +19,7 @@ ARG AWG_TOOLS_REF=v3.1.20260812
 ARG AWG_TOOLS_COMMIT=ee0f0a9aa34ff0a0da4b3433b9512781cfe02843
 
 # ---------- amneziawg-go ----------
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS build-awg-go
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build-awg-go
 ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
@@ -33,7 +36,7 @@ RUN set -eux; \
     go build -trimpath -ldflags="-s -w" -o /out/amneziawg-go .
 
 # ---------- awgd (этот репозиторий) ----------
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS build-awgd
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build-awgd
 ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
@@ -50,7 +53,7 @@ RUN set -eux; \
     go build -trimpath -ldflags="-s -w -X awg31/internal/version.Version=${V}" -o /out/awgd ./cmd/awgd
 
 # ---------- awg + awg-quick (C, собирается под целевую архитектуру) ----------
-FROM alpine:${ALPINE_VERSION} AS build-tools
+FROM ${ALPINE_IMAGE} AS build-tools
 ARG AWG_TOOLS_REF
 ARG AWG_TOOLS_COMMIT
 RUN apk add --no-cache git make build-base linux-headers bash
@@ -72,7 +75,7 @@ RUN make -C src && strip src/wg
 # tini — PID 1: подбирает осиротевшие процессы (amneziawg-go уходит в фон и после
 # выключения туннеля оставался зомби у awgd) и передаёт сигналы остановки.
 # iproute2-minimal: только «ip», без tc/ss/bridge и без libelf/libzstd.
-FROM alpine:${ALPINE_VERSION} AS rootfs
+FROM ${ALPINE_IMAGE} AS rootfs
 RUN apk add --no-cache binutils
 RUN set -eux; \
     mkdir -p /rootfs/etc/apk; \

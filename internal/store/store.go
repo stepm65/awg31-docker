@@ -6,6 +6,7 @@
 package store
 
 import (
+	"crypto/cipher"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -318,9 +319,11 @@ func (s State) clone() State {
 
 // Store — хранилище в каталоге dir.
 type Store struct {
-	dir string
-	mu  sync.RWMutex
-	st  State
+	dir  string
+	mu   sync.RWMutex
+	st   State
+	aead cipher.AEAD // ключ секретов (secrets.go), читается лениво
+	lost []string    // секреты, которые не удалось расшифровать при открытии
 }
 
 // Open открывает (и при необходимости создаёт) хранилище.
@@ -340,6 +343,12 @@ func Open(dir string) (*Store, error) {
 		}
 		if s.st.Up == nil {
 			s.st.Up = map[string]bool{}
+		}
+		var migrate bool
+		s.lost, migrate = s.unsealState(&s.st)
+		if migrate && len(s.lost) == 0 {
+			// открытые секреты от прежней версии: переписываем файл с шифрованием
+			_ = s.Update(func(*State) error { return nil })
 		}
 	case errors.Is(err, os.ErrNotExist):
 	default:
@@ -369,7 +378,11 @@ func (s *Store) Update(fn func(*State) error) error {
 	if err := fn(&next); err != nil {
 		return err
 	}
-	raw, err := json.MarshalIndent(next, "", "  ")
+	disk := next.clone()
+	if err := s.sealState(&disk); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(disk, "", "  ")
 	if err != nil {
 		return err
 	}
