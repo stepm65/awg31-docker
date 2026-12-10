@@ -205,3 +205,26 @@ func TestGroupsAreIsolatedFromProfilesAndCleanedOnDelete(t *testing.T) {
 		t.Fatal("HasGroup")
 	}
 }
+
+func TestGroupAffinityValidationAndClone(t *testing.T) {
+	g := Group{Name: "pool", Mode: GroupBalance, Affinity: GroupAffinityClient, Members: []GroupMember{{Name: "a"}, {Name: "b"}}}
+	if err := ValidateGroups([]Group{g}, []string{"a", "b"}); err != nil {
+		t.Fatalf("привязка клиента допустима: %v", err)
+	}
+	g.Affinity = ""
+	if err := ValidateGroups([]Group{g}, []string{"a", "b"}); err != nil {
+		t.Fatalf("пустая привязка — по соединениям: %v", err)
+	}
+	for _, bad := range []string{"connection", "device", "CLIENT", " client"} {
+		g.Affinity = bad
+		if err := ValidateGroups([]Group{g}, []string{"a", "b"}); err == nil {
+			t.Errorf("привязка %q должна отвергаться", bad)
+		}
+	}
+	g.Affinity = GroupAffinityClient
+	st := State{Groups: []Group{g}}
+	c := st.clone()
+	if c.Groups[0].Affinity != GroupAffinityClient {
+		t.Fatalf("копия состояния теряет привязку: %+v", c.Groups[0])
+	}
+}

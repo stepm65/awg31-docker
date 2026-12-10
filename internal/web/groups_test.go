@@ -20,6 +20,7 @@ func groupsEnv(t *testing.T, gateway bool) *env {
 	group.HashPolicyV4, group.HashPolicyV6 = filepath.Join(dir, "v4"), filepath.Join(dir, "v6")
 	_ = os.WriteFile(group.HashPolicyV4, []byte("0\n"), 0o644)
 	_ = os.WriteFile(group.HashPolicyV6, []byte("0\n"), 0o644)
+	group.HashFieldsV4, group.HashFieldsV6 = filepath.Join(dir, "f4"), filepath.Join(dir, "f6")
 	o := tunnel.Options{RunDir: t.TempDir()}
 	if gateway {
 		o = tunnel.Options{RunDir: t.TempDir(), AutoRoute: true, LanIface: "eth0", KillSwitch: true}
@@ -168,5 +169,38 @@ func TestGroupsLifecycleHealthAndPrimary(t *testing.T) {
 	}
 	if e.st.Snapshot().Primary != "" && strings.HasPrefix(e.st.Snapshot().Primary, "pool") {
 		t.Fatalf("сохранённый основной не должен указывать на удалённую группу: %q", e.st.Snapshot().Primary)
+	}
+}
+
+func TestGroupAffinityIsSavedValidatedAndReported(t *testing.T) {
+	e := groupsEnv(t, true)
+	e.setup()
+	for _, n := range []string{"a", "b"} {
+		e.do("PUT", "/api/profiles/"+n, map[string]string{"content": goodConf()}, nil)
+	}
+	members := []store.GroupMember{{Name: "a"}, {Name: "b"}}
+	bad := []store.Group{{Name: "pool", Mode: store.GroupBalance, Affinity: "device", Members: members}}
+	if code, _, raw := e.do("PUT", "/api/groups", map[string]any{"groups": bad}, nil); code != http.StatusBadRequest || !strings.Contains(string(raw), "привязка клиента") {
+		t.Fatalf("неизвестная привязка отвергается: %d %s", code, raw)
+	}
+	good := []store.Group{{Name: "pool", Mode: store.GroupBalance, Affinity: store.GroupAffinityClient, Members: members}}
+	code, m, raw := e.do("PUT", "/api/groups", map[string]any{"groups": good}, nil)
+	if code != 200 {
+		t.Fatalf("сохранение: %d %s", code, raw)
+	}
+	if got := e.st.Snapshot().Groups[0].Affinity; got != store.GroupAffinityClient {
+		t.Fatalf("привязка сохранена: %q", got)
+	}
+	e.run.handshake = time.Now().Unix()
+	f := store.DefaultFailover()
+	f.Trigger = "handshake"
+	_ = e.st.Update(func(s *store.State) error { s.Failover = &f; return nil })
+	e.do("POST", "/api/failover/check", nil, nil)
+	_, m, _ = e.do("GET", "/api/groups", nil, nil)
+	if m["hash_mode"] != "client" || m["hash_policy"] != "3" || m["hash_fields"] != "1" {
+		t.Fatalf("представление сообщает действующий хеш: mode=%v policy=%v fields=%v", m["hash_mode"], m["hash_policy"], m["hash_fields"])
+	}
+	if g := m["groups"].([]any)[0].(map[string]any); g["affinity"] != "client" {
+		t.Fatalf("привязка видна в настройках: %v", g)
 	}
 }

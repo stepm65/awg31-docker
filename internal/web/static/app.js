@@ -306,6 +306,11 @@ const I18N = {
     grpEmpty: "Нет исправных участников: через группу сейчас ничего не передаётся (при включённом kill switch трафик блокируется).",
     grpSaved: "Группы сохранены.", grpSavedWarn: "Сохранено, но не всё поднялось",
     grpNoGateway: "Группы работают только в режиме шлюза: включите AWG_AUTO_ROUTE и проверьте LAN-интерфейс на странице «Обслуживание».",
+    grpAffinity: "Привязка клиента", grpAffinity_: "Нет: каждое соединение отдельно", grpAffinity_client: "Все соединения клиента через один туннель",
+    grpAffinityNote_: "Соединения одного клиента могут идти через разные туннели (и с разных адресов выхода).",
+    grpAffinityNote_client: "Хеш по адресу клиента: у сайта один адрес выхода на клиента, пока туннель исправен. Настройка ядра одна на контейнер: если она включена хотя бы у одной группы, действует для всех.",
+    grpHashClient: "по клиенту", grpHashClientPair: "по паре клиент–сервер",
+    grpHashPairNote: "Ядро без fib_multipath_hash_fields (нужен Linux 6.0+): соединения клиента к одному серверу идут через один туннель, к разным серверам — через разные.",
     grpHashWarn: "fib_multipath_hash_policy сейчас «{v}»: ядро делит потоки по адресам, а не по портам, и весь трафик одного клиента пойдёт через один туннель. Нужно net.ipv4.fib_multipath_hash_policy=1 (sysctls контейнера).",
     grpStatCount: "Групп", grpStatCountNote: "настроено", grpStatHash: "Хэш потоков", grpHashPorts: "по портам", grpHashAddr: "по адресам", grpHashUnknown: "неизвестно",
     grpUsage: "Как использовать", grpMakePrimary: "Сделать основной", grpDeleteGroup: "Удалить группу",
@@ -542,6 +547,11 @@ const I18N = {
     grpEmpty: "No healthy members: nothing goes through the group right now (with the kill switch on, traffic is blocked).",
     grpSaved: "Groups saved.", grpSavedWarn: "Saved, but not everything came up",
     grpNoGateway: "Groups work only in gateway mode: turn on AWG_AUTO_ROUTE and check the LAN interface on the Maintenance page.",
+    grpAffinity: "Client affinity", grpAffinity_: "Off: each connection on its own", grpAffinity_client: "All connections of a client through one tunnel",
+    grpAffinityNote_: "Connections of one client may use different tunnels (and different exit addresses).",
+    grpAffinityNote_client: "Hash by the client address: a site sees one exit address per client while the tunnel is healthy. The kernel setting is one per container: if any group turns it on, it applies to all.",
+    grpHashClient: "by client", grpHashClientPair: "by client–server pair",
+    grpHashPairNote: "The kernel has no fib_multipath_hash_fields (Linux 6.0+ needed): connections of a client to one server use one tunnel, to different servers different tunnels.",
     grpHashWarn: "fib_multipath_hash_policy is \"{v}\" now: the kernel spreads flows by address, not by port, so all traffic of one client will use one tunnel. Set net.ipv4.fib_multipath_hash_policy=1 (container sysctls).",
     grpStatCount: "Groups", grpStatCountNote: "configured", grpStatHash: "Flow hash", grpHashPorts: "by ports", grpHashAddr: "by addresses", grpHashUnknown: "unknown",
     grpUsage: "How to use", grpMakePrimary: "Make primary", grpDeleteGroup: "Delete group",
@@ -1393,7 +1403,7 @@ function pageFailover() {
 }
 
 /* ---------- группы туннелей ---------- */
-const cloneGroups = (gs) => (gs || []).map((g) => ({ name: g.name, mode: g.mode, members: (g.members || []).map((m) => ({ name: m.name, weight: m.weight || 1 })) }));
+const cloneGroups = (gs) => (gs || []).map((g) => ({ name: g.name, mode: g.mode, affinity: g.affinity || "", members: (g.members || []).map((m) => ({ name: m.name, weight: m.weight || 1 })) }));
 
 async function loadGroups(quiet) {
   try {
@@ -1424,13 +1434,18 @@ function pageGroups() {
     dirty(); renderMain();
   };
   const save = () => act(async () => {
-    const body = groups.map((g) => ({ name: g.name.trim(), mode: g.mode, members: g.members.map((m) => ({ name: m.name, weight: m.weight || 1 })) }));
+    const body = groups.map((g) => ({ name: g.name.trim(), mode: g.mode, affinity: g.mode === "balance" ? (g.affinity || "") : "", members: g.members.map((m) => ({ name: m.name, weight: m.weight || 1 })) }));
     const r = await api("PUT", "/api/groups", { groups: body });
     S.grp = r.view;
     S.grpEdit = { groups: cloneGroups(S.grp.groups) };
     S.grpWarn = r.warnings || [];
   }, t("grpSaved"));
-  const needHash = groups.some((g) => g.mode === "balance" && g.members.length > 1) && v.hash_policy !== "1";
+  const balanced = (v.groups || []).filter((g) => g.mode === "balance" && (g.members || []).length > 1);
+  const wantClient = balanced.some((g) => g.affinity === "client");
+  // нужный хеш: по портам (политика 1) или по клиенту (политика 3, на старом ядре — 0)
+  const needHash = balanced.length > 0 && (wantClient ? !["0", "3"].includes(v.hash_policy) : v.hash_policy !== "1");
+  const hashLabel = v.hash_mode === "client" ? t("grpHashClient") : v.hash_mode === "client-pair" ? t("grpHashClientPair")
+    : v.hash_policy === "1" ? t("grpHashPorts") : v.hash_policy === "3" && v.hash_fields === "1" ? t("grpHashClient") : v.hash_policy ? t("grpHashAddr") : t("grpHashUnknown");
 
   const memberState = (ms, hh) => {
     if (!ms) return h("span", { class: "pill pill-idle" }, t("grpNotSaved"));
@@ -1482,7 +1497,11 @@ function pageGroups() {
         h("div", { class: "field" }, h("label", { for: "grp-mode-" + gi }, t("grpMode")),
           h("select", { id: "grp-mode-" + gi, onchange: (e) => { g.mode = e.target.value; dirty(); renderMain(); } },
             ["balance", "ordered"].map((o) => h("option", { value: o, selected: g.mode === o }, t("grp_mode_" + o)))),
-          h("div", { class: "hint" }, t("grpModeNote_" + g.mode)))),
+          h("div", { class: "hint" }, t("grpModeNote_" + g.mode))),
+        bal && h("div", { class: "field" }, h("label", { for: "grp-aff-" + gi }, t("grpAffinity")),
+          h("select", { id: "grp-aff-" + gi, onchange: (e) => { g.affinity = e.target.value; dirty(); renderMain(); } },
+            ["", "client"].map((o) => h("option", { value: o, selected: (g.affinity || "") === o }, t("grpAffinity_" + o)))),
+          h("div", { class: "hint" }, t("grpAffinityNote_" + (g.affinity || ""))))),
       h("h3", {}, t("grpMembers")),
       g.members.length ? h("div", { class: "table-scroll" }, h("table", {},
         h("thead", {}, h("tr", {}, cols.map((k) => h("th", { scope: "col" }, t(k))))),
@@ -1505,7 +1524,8 @@ function pageGroups() {
     h("div", { class: "grid-stats" },
       statCard(t("grpStatCount"), String((v.groups || []).length), t("grpStatCountNote")),
       statCard(t("primary"), primary || "—", t("primaryHint")),
-      statCard(t("grpStatHash"), v.hash_policy === "1" ? t("grpHashPorts") : v.hash_policy ? t("grpHashAddr") : t("grpHashUnknown"), "fib_multipath_hash_policy = " + (v.hash_policy || "?"))),
+      statCard(t("grpStatHash"), hashLabel, "fib_multipath_hash_policy = " + (v.hash_policy || "?") + (v.hash_fields ? ", fields = " + v.hash_fields : ""))),
+    v.hash_mode === "client-pair" && h("div", { class: "flash", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("grpHashPairNote"))),
     groups.length === 0 ? h("div", {},
       h("div", { class: "card empty" }, icon("merge", 32), h("strong", {}, t("grpNone")), h("p", {}, t("grpNoneHint")),
         h("button", { class: "btn btn-primary", type: "button", onclick: addGroup }, icon("plus", 16), t("grpAdd"))),

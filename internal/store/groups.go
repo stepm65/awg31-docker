@@ -11,6 +11,9 @@ const (
 	GroupOrdered = "ordered" // трафик идёт через первого исправного участника по порядку списка
 )
 
+// GroupAffinityClient — привязка клиента: все соединения клиента идут через один туннель.
+const GroupAffinityClient = "client"
+
 // Пределы: группа живёт в таблице маршрутов (150–169), а ECMP-маршрут с
 // десятками веток ядро обрабатывает плохо.
 const (
@@ -36,9 +39,14 @@ func (m GroupMember) W() int {
 // Group — группа туннелей: на неё можно указывать в правилах (PROXY@имя) и
 // назначать её основной. Порядок участников важен для режима ordered.
 type Group struct {
-	Name    string        `json:"name"`
-	Mode    string        `json:"mode"` // balance | ordered
-	Members []GroupMember `json:"members"`
+	Name string `json:"name"`
+	Mode string `json:"mode"` // balance | ordered
+	// Affinity — как балансировка делит трафик: пусто — по соединениям (каждое соединение
+	// может пойти через свой туннель); client — все соединения клиента через один туннель
+	// (хеш по адресу источника, а на ядре без fib_multipath_hash_fields — по паре «клиент —
+	// сервер»). Только для режима balance.
+	Affinity string        `json:"affinity,omitempty"`
+	Members  []GroupMember `json:"members"`
 }
 
 // Group возвращает группу по имени.
@@ -75,6 +83,8 @@ func ValidateGroups(groups []Group, profiles []string) error {
 			return fmt.Errorf("группа «%s» повторяется", g.Name)
 		case g.Mode != GroupBalance && g.Mode != GroupOrdered:
 			return fmt.Errorf("группа «%s»: режим balance или ordered", g.Name)
+		case g.Affinity != "" && g.Affinity != GroupAffinityClient:
+			return fmt.Errorf("группа «%s»: привязка клиента — пусто или client", g.Name)
 		case len(g.Members) > MaxGroupMembers:
 			return fmt.Errorf("группа «%s»: не больше %d участников", g.Name, MaxGroupMembers)
 		}
@@ -103,7 +113,7 @@ func cloneGroups(in []Group) []Group {
 	}
 	out := make([]Group, len(in))
 	for i, g := range in {
-		out[i] = Group{Name: g.Name, Mode: g.Mode, Members: append([]GroupMember(nil), g.Members...)}
+		out[i] = Group{Name: g.Name, Mode: g.Mode, Affinity: g.Affinity, Members: append([]GroupMember(nil), g.Members...)}
 	}
 	return out
 }

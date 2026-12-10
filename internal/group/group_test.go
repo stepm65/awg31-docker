@@ -3,6 +3,7 @@ package group
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,6 +83,8 @@ func setup(t *testing.T, groups ...store.Group) (*Manager, *rec, *fakeTM) {
 	HashPolicyV4, HashPolicyV6 = filepath.Join(dir, "v4"), filepath.Join(dir, "v6")
 	_ = os.WriteFile(HashPolicyV4, []byte("0\n"), 0o644)
 	_ = os.WriteFile(HashPolicyV6, []byte("0\n"), 0o644)
+	// по умолчанию ядро «старое»: каталога для hash_fields нет, запись в него не удастся
+	HashFieldsV4, HashFieldsV6 = filepath.Join(dir, "no-such-dir", "f4"), filepath.Join(dir, "no-such-dir", "f6")
 	return &Manager{Store: st, Tunnels: tm, Runner: r}, r, tm
 }
 
@@ -323,5 +326,82 @@ func TestMemberWeightDefaultsToOneInTheRoute(t *testing.T) {
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
 	if want := "ip -4 route replace default nexthop dev a weight 1 nexthop dev b weight 100 table 150"; !has(r.take(), want) {
 		t.Fatalf("нет маршрута %q", want)
+	}
+}
+
+func readSysctl(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "<нет>"
+	}
+	return strings.TrimSpace(string(raw))
+}
+
+func balanced(affinity string) store.Group {
+	g := pool(store.GroupBalance, mem("a", 1), mem("b", 1))
+	g.Affinity = affinity
+	return g
+}
+
+func TestHashByConnectionIsTheDefault(t *testing.T) {
+	m, _, _ := setup(t, balanced(""))
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	if got := readSysctl(t, HashPolicyV4); got != "1" || m.HashMode() != HashConnection {
+		t.Fatalf("по умолчанию хеш по портам: policy=%s mode=%q", got, m.HashMode())
+	}
+	if _, err := os.Stat(HashFieldsV4); err == nil {
+		t.Fatal("поля хеша без привязки клиента не трогаем")
+	}
+}
+
+func TestAffinityClientHashesBySourceAddressOnNewKernel(t *testing.T) {
+	m, _, _ := setup(t, balanced(store.GroupAffinityClient))
+	dir := t.TempDir()
+	HashFieldsV4, HashFieldsV6 = filepath.Join(dir, "f4"), filepath.Join(dir, "f6")
+	_ = os.WriteFile(HashFieldsV4, []byte("7\n"), 0o644) // файлы есть: ядро 6.0+
+	_ = os.WriteFile(HashFieldsV6, []byte("7\n"), 0o644)
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
+	if readSysctl(t, HashPolicyV4) != "3" || readSysctl(t, HashFieldsV4) != "1" || readSysctl(t, HashPolicyV6) != "3" || readSysctl(t, HashFieldsV6) != "1" {
+		t.Fatalf("политика 3 и только адрес источника: v4 %s/%s v6 %s/%s", readSysctl(t, HashPolicyV4), readSysctl(t, HashFieldsV4), readSysctl(t, HashPolicyV6), readSysctl(t, HashFieldsV6))
+	}
+	if m.HashMode() != HashClient || HashFields() != "1" {
+		t.Fatalf("режим %q, поля %q", m.HashMode(), HashFields())
+	}
+}
+
+func TestAffinityClientFallsBackToAddressPairOnOldKernel(t *testing.T) {
+	m, _, _ := setup(t, balanced(store.GroupAffinityClient))
+	var logs []string
+	m.Logf = func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }
+	ctx := context.Background()
+	m.SetHealth(ctx, map[string]bool{"a": true, "b": true})
+	m.SetHealth(ctx, map[string]bool{"a": true, "b": false})
+	m.SetHealth(ctx, map[string]bool{"a": true, "b": true})
+	if readSysctl(t, HashPolicyV4) != "0" || m.HashMode() != HashClientPair {
+		t.Fatalf("без hash_fields — хеш по паре адресов: policy=%s mode=%q", readSysctl(t, HashPolicyV4), m.HashMode())
+	}
+	if n := strings.Count(strings.Join(logs, "\n"), "no fib_multipath_hash_fields"); n != 1 {
+		t.Fatalf("пояснение пишется один раз, а не %d:\n%s", n, strings.Join(logs, "\n"))
+	}
+}
+
+func TestAffinityOfOneGroupAppliesToAll(t *testing.T) {
+	other := store.Group{Name: "other", Mode: store.GroupBalance, Members: []store.GroupMember{mem("b", 1), mem("c", 1)}}
+	m, _, _ := setup(t, balanced(store.GroupAffinityClient), other) // группа с привязкой не последняя
+	dir := t.TempDir()
+	HashFieldsV4, HashFieldsV6 = filepath.Join(dir, "f4"), filepath.Join(dir, "f6")
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true, "c": true})
+	if m.HashMode() != HashClient || readSysctl(t, HashPolicyV4) != "3" {
+		t.Fatalf("sysctl один на контейнер: привязка у одной группы действует для всех: %q", m.HashMode())
+	}
+}
+
+func TestNoHashChangesWithoutBalancedGroups(t *testing.T) {
+	g := store.Group{Name: "pool", Mode: store.GroupOrdered, Affinity: store.GroupAffinityClient, Members: []store.GroupMember{mem("a", 1), mem("b", 1)}}
+	m, _, _ := setup(t, g, store.Group{Name: "solo", Mode: store.GroupBalance, Affinity: store.GroupAffinityClient, Members: []store.GroupMember{mem("c", 1)}})
+	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true, "c": true})
+	if readSysctl(t, HashPolicyV4) != "0" || m.HashMode() != "" {
+		t.Fatalf("ordered и группа из одного участника хеш не меняют: %s %q", readSysctl(t, HashPolicyV4), m.HashMode())
 	}
 }

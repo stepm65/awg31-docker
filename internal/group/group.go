@@ -38,7 +38,20 @@ import (
 var (
 	HashPolicyV4 = "/proc/sys/net/ipv4/fib_multipath_hash_policy"
 	HashPolicyV6 = "/proc/sys/net/ipv6/fib_multipath_hash_policy"
+	// fib_multipath_hash_fields (ядро 6.0+) выбирает поля хеша при политике 3.
+	HashFieldsV4 = "/proc/sys/net/ipv4/fib_multipath_hash_fields"
+	HashFieldsV6 = "/proc/sys/net/ipv6/fib_multipath_hash_fields"
 )
+
+// Действующий способ деления потоков между участниками (Manager.HashMode).
+const (
+	HashConnection = "connection"  // хеш по портам: каждое соединение — свой туннель
+	HashClient     = "client"      // хеш по адресу источника: все соединения клиента — один туннель
+	HashClientPair = "client-pair" // ядро без hash_fields: хеш по паре «клиент — сервер»
+)
+
+// hashFieldSrcIP — бит «адрес источника» в fib_multipath_hash_fields.
+const hashFieldSrcIP = "1"
 
 // TunnelAPI — то, что группам нужно от tunnel.Manager.
 type TunnelAPI interface {
@@ -80,16 +93,18 @@ type Manager struct {
 	Runner  tunnel.Runner
 	Logf    func(format string, args ...any)
 
-	updMu   sync.Mutex // одно обновление за раз
-	mu      sync.RWMutex
-	tables  map[string]int
-	healthy map[string]bool
-	cur     map[string][]nexthop
-	applied map[string]string // "4 150" -> маршрут
-	force   bool              // ядро могло потерять ветки: переложить маршруты заново
-	subs    []func()
-	hashErr bool
-	ruled   map[int]bool // правила fwmark → таблица уже созданы (только под updMu)
+	updMu         sync.Mutex // одно обновление за раз
+	mu            sync.RWMutex
+	tables        map[string]int
+	healthy       map[string]bool
+	cur           map[string][]nexthop
+	applied       map[string]string // "4 150" -> маршрут
+	force         bool              // ядро могло потерять ветки: переложить маршруты заново
+	subs          []func()
+	hashErr       bool
+	lastSysctlErr error
+	hash          string       // действующий способ деления потоков (Hash*), "" — ещё не задан
+	ruled         map[int]bool // правила fwmark → таблица уже созданы (только под updMu)
 }
 
 func (m *Manager) logf(f string, a ...any) {
@@ -318,26 +333,102 @@ func (m *Manager) applyTable(ctx context.Context, fams []string, table int, act 
 	m.ruled[table] = true
 }
 
-// ensureHash включает хеширование ECMP по портам, если есть группа balance.
+// ensureHash настраивает хеширование ECMP, если есть группа balance: по портам
+// (каждое соединение — свой туннель) или, если у какой-нибудь группы включена
+// привязка клиента, по адресу источника. sysctl один на всё пространство имён
+// контейнера, поэтому привязка клиента у одной группы действует для всех.
 func (m *Manager) ensureHash(groups []store.Group) {
-	need := false
+	need, client := false, false
 	for _, g := range groups {
 		if g.Mode == store.GroupBalance && len(g.Members) > 1 {
 			need = true
+			client = client || g.Affinity == store.GroupAffinityClient
 		}
 	}
 	if !need {
+		m.setHashMode("")
 		return
 	}
-	for _, p := range []string{HashPolicyV4, HashPolicyV6} {
-		if cur, err := os.ReadFile(p); err == nil && strings.TrimSpace(string(cur)) == "1" {
-			continue
-		}
-		if err := os.WriteFile(p, []byte("1"), 0o644); err != nil && !m.hashErr {
-			m.hashErr = true
-			m.logf("balancing: could not enable per-port hashing (%s): %v; connections of one client-to-address pair will use a single tunnel; set net.ipv4.fib_multipath_hash_policy=1", p, err)
+	mode := HashConnection
+	if client {
+		mode = HashClient
+	}
+	for _, p := range [][2]string{{HashPolicyV4, HashFieldsV4}, {HashPolicyV6, HashFieldsV6}} {
+		got := m.setHash(p[0], p[1], client)
+		if p[0] == HashPolicyV4 {
+			mode = got
 		}
 	}
+	m.setHashMode(mode)
+}
+
+func (m *Manager) setHashMode(mode string) {
+	m.mu.Lock()
+	m.hash = mode
+	m.mu.Unlock()
+}
+
+// setHash пишет sysctl политики хеширования для одного семейства адресов и возвращает
+// способ, который получился.
+func (m *Manager) setHash(policy, fields string, client bool) string {
+	if !client {
+		if !m.writeSysctl(policy, "1") {
+			m.warnHash(policy, "could not enable per-port hashing (%s): %v; connections of one client-to-address pair will use a single tunnel; set net.ipv4.fib_multipath_hash_policy=1")
+		}
+		return HashConnection
+	}
+	// хеш только по адресу источника: политика 3 и поле «адрес источника» (ядро 6.0+)
+	if m.writeSysctl(fields, hashFieldSrcIP) && m.writeSysctl(policy, "3") {
+		return HashClient
+	}
+	// ядро старше: хеш по адресам источника и назначения (политика 0). Один клиент к одному
+	// серверу идёт через один туннель, к разным серверам — через разные.
+	if m.writeSysctl(policy, "0") {
+		if !m.hashErr {
+			m.hashErr = true
+			m.logf("balancing: this kernel has no fib_multipath_hash_fields (Linux 6.0+): connections of one client to one server address stay in one tunnel, but one client may use different tunnels for different servers")
+		}
+		return HashClientPair
+	}
+	m.warnHash(policy, "could not set address hashing (%s): %v")
+	return ""
+}
+
+func (m *Manager) warnHash(path, format string) {
+	if m.hashErr {
+		return
+	}
+	m.hashErr = true
+	m.logf("balancing: "+format, path, m.lastSysctlErr)
+}
+
+// writeSysctl записывает значение, если оно ещё не такое; ok=false — записать не удалось.
+func (m *Manager) writeSysctl(path, val string) bool {
+	if cur, err := os.ReadFile(path); err == nil && strings.TrimSpace(string(cur)) == val {
+		return true
+	}
+	if err := os.WriteFile(path, []byte(val), 0o644); err != nil {
+		m.lastSysctlErr = err
+		return false
+	}
+	return true
+}
+
+// HashMode возвращает способ деления потоков, который включил контейнер ("" — группы balance
+// нет или включить не удалось).
+func (m *Manager) HashMode() string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hash
+}
+
+// HashFields возвращает fib_multipath_hash_fields для IPv4 ("" — ядро этого файла не знает).
+func HashFields() string {
+	raw, err := os.ReadFile(HashFieldsV4)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(raw))
 }
 
 // HashPolicy возвращает действующее значение fib_multipath_hash_policy для IPv4

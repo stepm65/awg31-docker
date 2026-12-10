@@ -24,7 +24,9 @@ type groupsView struct {
 	} `json:"health"`
 	Primary    string `json:"primary"`
 	Gateway    bool   `json:"gateway"`
-	HashPolicy string `json:"hash_policy"` // fib_multipath_hash_policy IPv4 ("1" — по портам)
+	HashPolicy string `json:"hash_policy"` // fib_multipath_hash_policy IPv4 ("1" — по портам, "3" — по полям)
+	HashFields string `json:"hash_fields"` // fib_multipath_hash_fields IPv4 ("" — ядро не знает; "1" — адрес источника)
+	HashMode   string `json:"hash_mode"`   // что включил контейнер: connection, client, client-pair или ""
 }
 
 func (s *Server) groupsView() groupsView {
@@ -32,8 +34,10 @@ func (s *Server) groupsView() groupsView {
 	v := groupsView{Groups: append([]store.Group{}, st.Groups...), Primary: s.cfg.Tunnels.Primary(), HashPolicy: group.HashPolicy()}
 	o := s.cfg.Tunnels.Options()
 	v.Gateway = o.AutoRoute && o.LanIface != ""
+	v.HashFields = group.HashFields()
 	if s.cfg.Groups != nil {
 		v.Status = s.cfg.Groups.Status()
+		v.HashMode = s.cfg.Groups.HashMode()
 	}
 	v.Status = append([]group.Status{}, v.Status...)
 	profiles, _ := s.cfg.Store.ListProfiles()
@@ -97,7 +101,7 @@ func (s *Server) handlePutGroups(w http.ResponseWriter, r *http.Request, _ strin
 	}
 	groups := make([]store.Group, len(body.Groups))
 	for i, g := range body.Groups {
-		groups[i] = store.Group{Name: g.Name, Mode: g.Mode, Members: append([]store.GroupMember{}, g.Members...)}
+		groups[i] = store.Group{Name: g.Name, Mode: g.Mode, Affinity: g.Affinity, Members: append([]store.GroupMember{}, g.Members...)}
 	}
 	prev := s.cfg.Store.Snapshot().Groups
 	if err := s.cfg.Store.Update(func(st *store.State) error {
