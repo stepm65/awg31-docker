@@ -19,6 +19,7 @@ import (
 
 	"awg31/internal/auth"
 	"awg31/internal/dns"
+	"awg31/internal/english"
 	"awg31/internal/failover"
 	"awg31/internal/geo"
 	"awg31/internal/group"
@@ -104,7 +105,7 @@ func (s *Server) Handler() http.Handler {
 	// /index.html в "./", и переписанный «/» зацикливался бы.
 	index, err := fs.ReadFile(sub, "index.html")
 	if err != nil {
-		panic("web: во встроенной статике нет index.html: " + err.Error())
+		panic("web: no index.html in the embedded static files: " + err.Error())
 	}
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -169,7 +170,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/failover", s.requireAuth(s.handlePutFailover))
 	mux.HandleFunc("POST /api/failover/check", s.requireAuth(s.handleCheckFailover))
 
-	return s.securityHeaders(s.csrf(mux))
+	return replyLanguage(s.securityHeaders(s.csrf(mux)))
 }
 
 // ---------- middleware ----------
@@ -299,9 +300,71 @@ func (s *Server) trusted(a netip.Addr) bool {
 // ---------- JSON ----------
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
+	if isEnglish(w) {
+		v = englishMessages(v)
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// enWriter помечает ответ на запрос английского интерфейса: страница шлёт
+// заголовок X-Lang: en. Тексты ошибок и предупреждений в таких ответах
+// переводятся по таблице english; остальным клиентам (curl, скрипты) остаётся
+// русский, как раньше.
+type enWriter struct{ http.ResponseWriter }
+
+func (e enWriter) Unwrap() http.ResponseWriter { return e.ResponseWriter }
+
+func isEnglish(w http.ResponseWriter) bool {
+	_, ok := w.(enWriter)
+	return ok
+}
+
+func replyLanguage(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Lang") == "en" {
+			w = enWriter{w}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// englishMessages переводит поля error, errors и warnings верхнего уровня
+// ответа. Остальные поля (профили, правила, имена) — данные пользователя и не
+// трогаются.
+func englishMessages(v any) any {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return v
+	}
+	var m map[string]json.RawMessage
+	if json.Unmarshal(b, &m) != nil {
+		return v
+	}
+	changed := false
+	for _, k := range []string{"error", "errors", "warnings"} {
+		raw, ok := m[k]
+		if !ok {
+			continue
+		}
+		var one string
+		var many []string
+		var out []byte
+		switch {
+		case len(raw) > 0 && raw[0] == '"' && json.Unmarshal(raw, &one) == nil:
+			out, _ = json.Marshal(english.Text(one))
+		case json.Unmarshal(raw, &many) == nil && many != nil:
+			out, _ = json.Marshal(english.Lines(many))
+		default:
+			continue
+		}
+		m[k], changed = out, true
+	}
+	if !changed {
+		return v
+	}
+	return m
 }
 
 func writeErr(w http.ResponseWriter, code int, msg string) {

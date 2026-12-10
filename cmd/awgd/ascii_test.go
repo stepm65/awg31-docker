@@ -45,3 +45,28 @@ func TestAsciiWriterOnlyRewritesNonASCII(t *testing.T) {
 		t.Fatalf("ASCII-строка изменена: %q", buf.String())
 	}
 }
+
+func TestAsciiWriterTranslatesKnownMessagesBeforeTransliterating(t *testing.T) {
+	var buf bytes.Buffer
+	w := asciiWriter{&buf}
+	in := "2026/12/10 12:00:00 subscription wg0: сервер 10.0.0.1 ответил HTTP 500\n"
+	n, err := w.Write([]byte(in))
+	if err != nil || n != len(in) {
+		t.Fatalf("Write вернул n=%d err=%v, ожидалась длина исходных данных %d", n, err, len(in))
+	}
+	if want := "2026/12/10 12:00:00 subscription wg0: server 10.0.0.1 answered HTTP 500\n"; buf.String() != want {
+		t.Fatalf("получено %q, ожидалось %q", buf.String(), want)
+	}
+	// чего в таблице нет, пишется транслитом, перевод строки сохраняется
+	buf.Reset()
+	_, _ = w.Write([]byte("совсем неизвестная фраза\n"))
+	if want := "sovsem neizvestnaya fraza\n"; buf.String() != want {
+		t.Fatalf("получено %q, ожидалось %q", buf.String(), want)
+	}
+	// смесь: известное переводится, остальное транслитом, без перевода строки в конце
+	buf.Reset()
+	_, _ = w.Write([]byte("нет рукопожатия, привет"))
+	if want := "no handshake, privet"; buf.String() != want {
+		t.Fatalf("получено %q, ожидалось %q", buf.String(), want)
+	}
+}

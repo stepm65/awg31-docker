@@ -617,7 +617,8 @@ function h(tag, attrs, ...kids) {
 }
 
 async function api(method, path, body) {
-  const opts = { method, headers: {}, credentials: "same-origin" };
+  // английскому интерфейсу сервер отвечает английскими текстами ошибок
+  const opts = { method, headers: lang === "en" ? { "X-Lang": "en" } : {}, credentials: "same-origin" };
   if (body !== undefined) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(body);

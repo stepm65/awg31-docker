@@ -27,6 +27,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"awg31/internal/english"
 	"awg31/internal/store"
 	"awg31/internal/subfetch"
 )
@@ -216,6 +217,16 @@ func suffix(prefix, detail string) string {
 	return prefix + detail
 }
 
+// detailText — причина события, очищенная и (для английских уведомлений)
+// переведённая: причины приходят из пакетов по-русски (english.Text).
+func detailText(c store.Notify, ev Event) string {
+	d := ev.Detail
+	if c.Lang == "en" {
+		d = english.Text(d)
+	}
+	return clean(d, maxDetail)
+}
+
 // Format строит текст сообщения.
 func Format(c store.Notify, ev Event) string {
 	lang := c.Lang
@@ -223,7 +234,7 @@ func Format(c store.Notify, ev Event) string {
 		lang = "ru"
 	}
 	tpl := texts[lang]
-	subj, detail := clean(ev.Subject, 64), clean(ev.Detail, maxDetail)
+	subj, detail := clean(ev.Subject, 64), detailText(c, ev)
 	dash := func(s string) string {
 		if s = clean(s, 64); s == "" {
 			return "—"
@@ -496,7 +507,7 @@ func (n *Notifier) build(ctx context.Context, cfg store.Notify, ev Event) (req *
 		if ts.IsZero() {
 			ts = n.Now()
 		}
-		body, err = json.Marshal(jsonPayload{Event: ev.Type, Subject: clean(ev.Subject, 64), Detail: clean(ev.Detail, maxDetail),
+		body, err = json.Marshal(jsonPayload{Event: ev.Type, Subject: clean(ev.Subject, 64), Detail: detailText(cfg, ev),
 			From: clean(ev.From, 64), To: clean(ev.To, 64), Host: clean(cfg.Name, maxName), Time: ts.UTC().Format(time.RFC3339),
 			Suppressed: ev.Suppressed, Text: text, Content: text})
 	case KindText:

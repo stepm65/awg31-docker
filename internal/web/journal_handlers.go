@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"awg31/internal/english"
 	"awg31/internal/journal"
 )
 
@@ -25,6 +26,11 @@ func (s *Server) handleLog(w http.ResponseWriter, r *http.Request, _ string) {
 	entries, last := s.cfg.Journal.Since(after, limit)
 	if entries == nil {
 		entries = []journal.Entry{}
+	}
+	if isEnglish(w) {
+		for i := range entries {
+			entries[i].Text = english.Text(entries[i].Text)
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"entries": entries, "last": last})
 }

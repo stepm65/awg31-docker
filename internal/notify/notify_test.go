@@ -134,6 +134,11 @@ func TestFormat(t *testing.T) {
 		{en, Event{Type: NoTunnels}, "[NSK-RT-01] 🛑 No healthy tunnels"},
 		{en, Event{Type: TunnelUp, Subject: "LV", Suppressed: 3}, "[NSK-RT-01] ✅ Tunnel LV is working again (3 more events were not sent: too frequent)"},
 		{store.Notify{}, Event{Type: TunnelUp, Subject: "LV"}, "✅ Туннель LV снова работает"}, // язык по умолчанию — русский
+		// причина приходит по-русски из пакетов: английскому уведомлению её переводят
+		{en, Event{Type: TunnelDown, Subject: "LV", Detail: "нет рукопожатия"}, "[NSK-RT-01] ⚠ Tunnel LV is down: no handshake"},
+		{en, Event{Type: FailoverSwitch, From: "LV", To: "DE", Detail: "проба 1.1.1.1:443: timeout"}, "[NSK-RT-01] 🔀 Primary tunnel: LV → DE (probe 1.1.1.1:443: timeout)"},
+		{en, Event{Type: SubscriptionError, Subject: "LV", Detail: "сервер h ответил HTTP 500"}, "[NSK-RT-01] ⚠ Subscription LV: server h answered HTTP 500"},
+		{en, Event{Type: GeoError, Detail: "уже по-английски"}, "[NSK-RT-01] ⚠ Geo databases were not updated: уже по-английски"}, // чего нет в таблице, остаётся как есть
 	}
 	for _, c := range cases {
 		if got := Format(c.c, c.ev); got != c.want {
@@ -451,4 +456,27 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("условие не выполнилось за 5 секунд")
+}
+
+func TestJSONPayloadDetailFollowsTheNotificationLanguage(t *testing.T) {
+	for lang, want := range map[string]string{"en": "no handshake", "ru": "нет рукопожатия"} {
+		rc := &receiver{}
+		srv := httptest.NewServer(rc)
+		cfg := store.Notify{Enabled: true, Kind: KindJSON, URL: srv.URL + "/x", Lang: lang}
+		n := newNotifier(t, cfg, srv.URL)
+		if err := n.Send(context.Background(), cfg, Event{Type: TunnelDown, Subject: "LV", Detail: "нет рукопожатия"}); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+		var got struct{ Detail, Text string }
+		rc.mu.Lock()
+		raw := rc.reqs[0].body
+		rc.mu.Unlock()
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Detail != want || !strings.HasSuffix(got.Text, want) {
+			t.Errorf("%s: detail %q, text %q, ожидалось %q", lang, got.Detail, got.Text, want)
+		}
+	}
 }

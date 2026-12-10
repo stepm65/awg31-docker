@@ -4,18 +4,23 @@ import (
 	"io"
 	"strings"
 	"unicode"
+
+	"awg31/internal/english"
 )
 
 // asciiWriter приводит вывод к чистому ASCII. Журнал контейнера в RouterOS, терминалы
-// SSH и serial не показывают UTF-8 (кириллица, длинные тире, кавычки превращаются в мусор),
-// поэтому всё, что осталось не-ASCII (например, русские тексты ошибок из пакетов), пишется
-// транслитом, а типографские знаки заменяются ASCII-аналогами.
+// SSH и serial не показывают UTF-8 (кириллица, длинные тире, кавычки превращаются в мусор).
+// Русские тексты ошибок из пакетов сначала переводятся на английский по таблице
+// (english.Text), а то, чего в таблице нет, и типографские знаки пишутся транслитом и
+// ASCII-аналогами. В журнал веб-интерфейса попадает исходная строка, не эта.
 type asciiWriter struct{ w io.Writer }
 
 func (a asciiWriter) Write(p []byte) (int, error) {
 	for _, b := range p {
 		if b >= 0x80 {
-			_, err := io.WriteString(a.w, toASCII(string(p)))
+			line := strings.TrimRight(string(p), "\n")
+			tail := string(p[len(line):])
+			_, err := io.WriteString(a.w, toASCII(english.Text(line))+tail)
 			return len(p), err
 		}
 	}
