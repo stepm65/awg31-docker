@@ -37,7 +37,9 @@ services:
       AWG_AUTO_ROUTE: "on"    # режим шлюза: NAT, MSS-clamp, маршрутизация трафика LAN в туннель
       AWG_KILLSWITCH: "on"    # нет туннеля — трафик LAN отбрасывается, а не уходит мимо VPN
       AWG_ENABLE_IPV6: "on"   # IPv6 в туннеле (NAT66); off — только IPv4
+      # AWG_GROUP_IPV6_BALANCE: "on"  # делить IPv6 между участниками группы (ядро должно принять многопутевой маршрут)
       # AWG_LAN_IFACE: eth0   # по умолчанию интерфейс маршрута по умолчанию
+      # DNS_CACHE_SIZE: "2048"   # записей в кэше ответов DNS-форвардера; 0 — выключить
       # DNS_ENABLE: "on"      # DNS-форвардер :53 для правил по доменам (только частные клиенты, см. DNS_ALLOW)
       # AWG_FAILOVER_MODE: standby   # off | standby | switch (дальше — страница «Резервирование»)
       # ALLOW_INSECURE_SUBSCRIPTIONS: "off"      # подписки по http:// (не рекомендуется)

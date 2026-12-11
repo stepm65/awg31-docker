@@ -9,12 +9,12 @@ page: https://github.com/stepm65/awg31-docker
 category: networking
 icon: https://raw.githubusercontent.com/stepm65/awg31-docker/main/routeros/icon.png
 url-path: /
-credentials: "Первичная настройка по одноразовому токену из журнала контейнера: /log/print where message~\"токен\""
+credentials: "Первичная настройка по одноразовому токену из журнала контейнера: /log/print where message~\"SETUP TOKEN\""
 auto-update: false
 
 services:
   awg31:
-    image: ghcr.io/stepm65/awg31-docker:0.9.7
+    image: ghcr.io/stepm65/awg31-docker:0.9.8
     hostname: awg31
     ports:
       - name: web
