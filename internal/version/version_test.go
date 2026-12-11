@@ -38,3 +38,33 @@ func TestVersionFileIsSemverAndMatchesReadmes(t *testing.T) {
 		}
 	}
 }
+
+// Ссылки на файлы релиза (одна команда установки на MikroTik, магазин /app) закреплены на тег версии.
+// Забытая при подъёме версии ссылка отправила бы пользователя на старый скрипт, поэтому все такие
+// ссылки в README, документации и манифестах обязаны вести на тег из VERSION.
+func TestPinnedReleaseLinksPointAtCurrentVersion(t *testing.T) {
+	raw, err := os.ReadFile("../../VERSION")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := strings.TrimSpace(string(raw))
+	link := regexp.MustCompile(`stepm65/awg31-docker/(v\d+\.\d+\.\d+)/`)
+	for _, name := range []string{
+		"README.md", "README.ru.md", "docs/MIKROTIK.md",
+		"routeros/app.yaml", "routeros/store.yaml", "routeros/install-container.rsc",
+	} {
+		doc, err := os.ReadFile("../../" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := link.FindAllStringSubmatch(string(doc), -1)
+		if len(found) == 0 {
+			t.Errorf("%s: нет ссылки на файл релиза v%s", name, v)
+		}
+		for _, m := range found {
+			if m[1] != "v"+v {
+				t.Errorf("%s: ссылка закреплена на %s, а версия %s", name, m[1], v)
+			}
+		}
+	}
+}
