@@ -4,7 +4,7 @@
 
 Клиент **AmneziaWG 3.1** в контейнере с двуязычной (RU/EN) веб-консолью в том же оформлении, что и панель [amneziawg31-installer](https://github.com/stepm65/amneziawg31-installer): профили `.conf`, подъём и остановка туннелей, автозапуск после перезагрузки и **подписка прямо из вашей панели**. Работает в Docker и **на роутерах MikroTik (arm64 и arm32)**. Без CDN, без внешних зависимостей Go, без веб-терминала.
 
-Версия **0.9.9** · лицензия GPL-3.0 · проект не связан с разработчиками AmneziaVPN.
+Версия **0.9.10** · лицензия GPL-3.0 · проект не связан с разработчиками AmneziaVPN.
 
 ![Обзор](docs/screenshots/ru-overview.png)
 
@@ -60,10 +60,10 @@ docker logs awg31          # здесь токен первичной настр
 Нужен RouterOS 7.20+ с пакетом `container` и включённым режимом контейнеров (скрипт проверит и скажет, чего не хватает). Вставьте в терминал RouterOS одну команду:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.9/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.10/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 ```
 
-Скрипт сам выберет диск, скачает образ (с `ghcr.io`, а если реестр не отвечает — из релиза GitHub), создаст контейнер, применит правила роутера (маршрутизация, srcnat, выход контейнера в интернет) и напечатает адрес консоли и одноразовый токен первичной настройки. Повторный запуск чинит и обновляет, ничего не дублируя. На RouterOS 7.22+ есть альтернатива — магазин приложений `/app`: `/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.9/routeros/store.yaml"`, затем установите «awg31» в WebFig или WinBox. Когда консоль открыта, страница **«RouterOS»** показывает готовую команду, которая настраивает роутер под выбранный режим. Автоматические шаги до релиза не запускались на настоящем роутере: сообщайте, что увидите. Поддерживаемые модели, маршрутизация по address-list и что проверено: [docs/MIKROTIK.md](docs/MIKROTIK.md).
+Скрипт сам выберет диск, скачает образ с `ghcr.io` (если роутер не достаёт реестр, скачайте `.tar` из релиза на компьютере, загрузите в Files и задайте `AWG31TAR`: файлы релиза GitHub сам роутер скачать не может), создаст контейнер, применит правила роутера (маршрутизация, srcnat, выход контейнера в интернет) и напечатает адрес консоли и одноразовый токен первичной настройки. Повторный запуск чинит и обновляет, ничего не дублируя. На RouterOS 7.22+ есть альтернатива — магазин приложений `/app`: `/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.10/routeros/store.yaml"`, затем установите «awg31» в WebFig или WinBox. Когда консоль открыта, страница **«RouterOS»** показывает готовую команду, которая настраивает роутер под выбранный режим. Выбор диска и загрузка образа из реестра проверены на CHR; остальные автоматические шаги ещё проверяются на настоящих роутерах: сообщайте, что увидите. Поддерживаемые модели, маршрутизация по address-list и что проверено: [docs/MIKROTIK.md](docs/MIKROTIK.md).
 
 ## Подписка из панели
 

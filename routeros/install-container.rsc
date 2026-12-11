@@ -4,7 +4,7 @@
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.9/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.10/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -19,25 +19,26 @@
 #    :global AWG31DISK "usb1"        диск для образа и данных (слот из /disk/print); "" — внутренняя
 #                                    память. По умолчанию auto: первый диск не tmpfs со 100 МиБ и
 #                                    более свободного места, иначе внутренняя память (NAND изнашивается)
-#    :global AWG31SOURCE "release"   скачать образ из релиза GitHub вместо реестра ghcr.io (по умолчанию
-#                                    реестр; если загрузка не завершилась за 4 минуты, скрипт сам
-#                                    переходит на релиз)
-#    :global AWG31TAR "awg31-0.9.9-linux-amd64.tar"   офлайн: свой .tar, уже лежащий на роутере
+#    :global AWG31TAR "awg31-0.9.10-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#                                    уже лежащий на роутере (скачайте его на компьютере со страницы
+#                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
+#                                    не может: /tool/fetch не принимает ответ github.com)
 #    :global AWG31DATADIR "awg31/data"   куда класть данные (профили, пароль, сертификат)
 #    :global AWG31UPGRADE true       обновить существующий контейнер образом из реестра
 #    :global AWG31KEEPTAR true       не удалять .tar после распаковки (нужно, если root-dir на tmpfs)
 #    :global AWG31NOSETUP true       не применять правила роутера (потом /import router-setup.rsc)
+#    :global AWG31LOCALSETUP true    применить router-setup.rsc из Files (свою правку) вместо копии контейнера
 #    режим правил — те же переменные, что у router-setup.rsc: AWG31ALL, AWG31LIST, AWG31IIFLIST, AWG31LAST
 #
-#  Правила роутера (маршрутизация, srcnat, разрешение контейнеру выхода в интернет): если рядом с
-#  этим файлом лежит router-setup.rsc, применяется он; иначе скрипт берёт свою копию у запущенного
-#  контейнера (https://<адрес контейнера>:8443/router-setup.rsc), версия которой всегда совпадает с
-#  образом. Без этих правил у контейнера нет интернета.
+#  Правила роутера (маршрутизация, srcnat, разрешение контейнеру выхода в интернет): скрипт берёт
+#  router-setup.rsc у запущенного контейнера (https://<адрес контейнера>:8443/router-setup.rsc), его
+#  версия всегда совпадает с образом. Если контейнер не отвечает, применяется router-setup.rsc из
+#  Files, если он там есть; :global AWG31LOCALSETUP true ставит файл из Files на первое место.
+#  Без этих правил у контейнера нет интернета.
 #
-#  ВНИМАНИЕ: автоматические шаги (выбор диска, переход на .tar из релиза, получение router-setup
-#  от контейнера, вывод токена) на живом роутере ещё не проверялись; остальное проверено на CHR
-#  7.25. Если команда не подходит к вашей версии RouterOS, сверьте имена параметров через «print»
-#  или «add ?».
+#  ВНИМАНИЕ: выбор диска и загрузка образа из реестра проверены на CHR. Получение router-setup от
+#  контейнера и вывод токена на живом роутере ещё проверяются. Если команда не подходит к вашей версии
+#  RouterOS, сверьте имена параметров через «print» или «add ?».
 # ============================================================================
 
 # Пакет container проверяется отдельным блоком до основного. Без пакета RouterOS не знает
@@ -65,27 +66,22 @@
 # флеш); после перезагрузки роутера содержимое tmp1 пропадает: `/container/remove [find name=awg31]`
 # и запустите скрипт снова.
 :local disk "auto"
-# Офлайн-установка: путь к .tar нужной архитектуры. Пусто — образ скачивается (реестр или релиз).
+# Офлайн-установка: путь к .tar нужной архитектуры. Пусто — образ скачивается из реестра ghcr.io.
 :local tarfile ""
 # Куда класть данные (профили, пароль, сертификат). Пусто — рядом с образом (<disk>/awg31/data).
 :local datadir ""
-# Откуда брать образ: registry (ghcr.io; при зависании загрузки — автоматически release) или release.
-:local source "registry"
 :global AWG31DISK
 :global AWG31TAR
 :global AWG31DATADIR
-:global AWG31SOURCE
 :if ([:typeof $AWG31DISK] = "str") do={ :set disk $AWG31DISK }
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
-:if ([:typeof $AWG31SOURCE] = "str") do={ :set source $AWG31SOURCE }
-:if (!($source = "registry" || $source = "release")) do={ :error ("AWG31SOURCE must be registry or release, not " . $source) }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.9.9"
+:local ver "0.9.10"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.9.9"
+:local image "ghcr.io/stepm65/awg31-docker:0.9.10"
 # Адреса veth: контейнер .2, роутер .1.
 :local cip "192.168.253.2"
 :local rip "192.168.253.1"
@@ -93,10 +89,39 @@
 :local cip6 "fd00:192:168:253::2"
 :local rip6 "fd00:192:168:253::1"
 :local dns "1.1.1.1"
-# Скачивание файла с проверкой сертификата сервера: true при успехе (:return внутри :do ненадёжен).
-:local fetchFile do={
+# Состояние контейнера awg31 одним словом: none (нет), busy (качается или распаковывается),
+# stopped, running, other. Читаем print as-value: на проверенном CHR в нём нет поля status, состояние
+# лежит в флагах: downloading/extracting (идёт загрузка), stopped (остановлен); у работающего
+# контейнера флагов нет (есть healthy, memory-current). Поле status тоже учитываем, если оно есть
+# в другой версии RouterOS. Поиск по status= через find на CHR ничего не находил.
+# (Результат копится в переменной и возвращается в конце: :return внутри цикла ненадёжен.)
+:local cstate do={
+  :local st "none"
+  :foreach r in=[/container/print as-value where name="awg31"] do={
+    :set st "running"
+    :local s ""
+    :local fstop ""
+    :local frun ""
+    :local fbusy ""
+    :if ([:typeof ($r->"status")] = "str") do={ :set s ($r->"status") }
+    :if ([:typeof ($r->"stopped")] != "nil") do={ :set fstop [:tostr ($r->"stopped")] }
+    :if ([:typeof ($r->"running")] != "nil") do={ :set frun [:tostr ($r->"running")] }
+    :if ([:typeof ($r->"downloading/extracting")] != "nil") do={ :set fbusy [:tostr ($r->"downloading/extracting")] }
+    :if ([:len $s] > 0) do={ :set st "other" }
+    :if (($fstop = "true") || ($s = "stopped")) do={ :set st "stopped" }
+    :if (($frun = "true") || ($s = "running")) do={ :set st "running" }
+    :if (($fbusy = "true") || ($s = "extracting") || ($s = "downloading")) do={ :set st "busy" }
+  }
+  :return $st
+}
+# true, если образ контейнера уже загружен: у контейнера из реестра поле tag пусто, пока идёт загрузка
+# (и остаётся пустым, если загрузка не удалась), а после неё содержит имя образа.
+:local chasimage do={
   :local ok false
-  :do { /tool/fetch url=$1 dst-path=$2 check-certificate=yes-without-crl; :set ok true } on-error={}
+  :foreach r in=[/container/print as-value where name="awg31"] do={
+    :local t ($r->"tag")
+    :if (([:typeof $t] = "str") && ([:len $t] > 0)) do={ :set ok true }
+  }
   :return $ok
 }
 
@@ -145,12 +170,11 @@
 :local arch [/system/resource/get architecture-name]
 :put ("router architecture: " . $arch)
 :if (!($arch = "arm64" || $arch = "arm" || $arch = "x86_64" || $arch = "x86")) do={ :error ("architecture " . $arch . " is not supported (need arm64, arm or x86)") }
-# Имя архива в релизе GitHub для этой архитектуры.
+# Имя архива в релизе GitHub для этой архитектуры (нужно для подсказки, что скачать вручную).
 :local atag "amd64"
 :if ($arch = "arm64") do={ :set atag "arm64" }
 :if ($arch = "arm") do={ :set atag "arm-v7" }
 :local reltar ("awg31-" . $ver . "-linux-" . $atag . ".tar")
-:local relurl ("https://github.com/stepm65/awg31-docker/releases/download/v" . $ver . "/" . $reltar)
 
 # --- 1. veth и адрес роутера ---
 :if ([:len [/interface/veth/find name="veth-awg31"]] = 0) do={
@@ -197,7 +221,7 @@
   :put "upgrade: stopping the old container awg31 (data in /data is kept)"
   :do { /container/stop [find name="awg31"] } on-error={}
   :local w 0
-  :while (([:len [/container/find where name="awg31" status="stopped"]] = 0) && $w < 30) do={ :delay 2s; :set w ($w + 1) }
+  :while ((([$cstate] = "running") || ([$cstate] = "busy")) && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
   /container/remove [find name="awg31"]
   :set w 0
   :while (([:len [/container/find name="awg31"]] > 0) && $w < 30) do={ :delay 2s; :set w ($w + 1) }
@@ -209,52 +233,38 @@
   :put "container awg31 already exists and is kept as is. To upgrade: set :global AWG31TAR to the new .tar (or :global AWG31UPGRADE true for the registry image) and run the script again"
 }
 # Контейнер уже есть и обновление не запрошено — оставляем как есть. Иначе создаём; образ берётся
-# из реестра или из релиза GitHub. Если загрузка из реестра не завершилась (ghcr.io бывает недоступен
-# или отвечает таймаутом), скрипт один раз переходит на архив из релиза: AWG31SOURCE "release".
+# из реестра ghcr.io или из .tar, указанного в AWG31TAR. Скачивать .tar из релиза GitHub с самого
+# роутера нельзя: ответ github.com содержит заголовок больше, чем принимает /tool/fetch.
 :local useTar ([:len $tarfile] > 0)
 :local ready ([:len [/container/find name="awg31"]] > 0)
-:local attempt 0
-:while (!$ready && $attempt < 2) do={
-  :set attempt ($attempt + 1)
-  :if (($source = "release") && !$useTar) do={
-    :local tarpath $reltar
-    :if ([:len $disk] > 0) do={ :set tarpath ($disk . "/" . $reltar) }
-    :put ("downloading " . $relurl . " ...")
-    :local okdl [$fetchFile $relurl $tarpath]
-    :if ($okdl) do={
-      :local sz 0
-      :do { :set sz [:tonum [/file/get [find name=$tarpath] size]] } on-error={}
-      :if (!(([:typeof $sz] = "num") && ($sz > 1000000))) do={ :set okdl false }
-    }
-    :if (!$okdl) do={
-      :error ("could not download " . $relurl . ". If the error mentions the certificate, enable the built-in root certificates (/certificate/settings/set builtin-trust-anchors=trusted); otherwise download the .tar on a computer, upload it to Files and set :global AWG31TAR")
-    }
-    :set tarfile $tarpath
-    :set useTar true
+:if (!$ready) do={
+  # Ошибка /container/add (имя параметра, диск, образ) останавливает скрипт с сообщением RouterOS.
+  :if ($useTar) do={
+    /container/add name="awg31" file=$tarfile interface="veth-awg31" root-dir=($base . "/root") \
+      envlist="awg31" mountlists="awg31-data" hostname="awg31" dns=$dns start-on-boot=yes logging=yes
+  } else={
+    /container/add name="awg31" remote-image=$image interface="veth-awg31" root-dir=($base . "/root") \
+      envlist="awg31" mountlists="awg31-data" hostname="awg31" dns=$dns start-on-boot=yes logging=yes
   }
-  :local added true
-  :do {
-    :if ($useTar) do={
-      /container/add name="awg31" file=$tarfile interface="veth-awg31" root-dir=($base . "/root") \
-        envlist="awg31" mountlists="awg31-data" hostname="awg31" dns=$dns start-on-boot=yes logging=yes
-    } else={
-      /container/add name="awg31" remote-image=$image interface="veth-awg31" root-dir=($base . "/root") \
-        envlist="awg31" mountlists="awg31-data" hostname="awg31" dns=$dns start-on-boot=yes logging=yes
-    }
-  } on-error={ :set added false; :put "/container/add failed: check the messages above" }
-  :if ($added) do={ :put "+ container awg31 added (downloading and unpacking the image can take a few minutes)" }
+  :put "+ container awg31 added (downloading and unpacking the image can take a few minutes)"
 
   # --- 5. Дождаться распаковки ---
-  # Статус читаем через find, а не /container/get: имя status принимается не везде.
-  # Из реестра: если за 4 минуты распаковка не началась, загрузка считается зависшей.
+  # Из реестра образ обычно скачивается за секунды. Загрузка считается неудавшейся, если контейнер
+  # остановился без образа (tag пуст) шесть проверок подряд (30 с) или за 4 минуты не началась.
   :local state "busy"
-  :if (!$added) do={ :set state "failed" }
   :local tries 0
+  :local idle 0
+  :local seenBusy false
   :while ($state = "busy" && $tries < 120) do={
     :do {
-      :if (([:len [/container/find where name="awg31" status="stopped"]] > 0) || ([:len [/container/find where name="awg31" status="running"]] > 0)) do={ :set state "ready" }
-      :if (($state = "busy") && ([:len [/container/find where name="awg31" status="error"]] > 0)) do={ :set state "failed" }
-      :if (($state = "busy") && !$useTar && ($tries >= 48) && ([:len [/container/find where name="awg31" status="extracting"]] = 0)) do={ :set state "failed" }
+      :local cs [$cstate]
+      :if ($cs = "busy") do={ :set seenBusy true; :set idle 0 }
+      :local stable ($seenBusy || ($tries >= 2))
+      :if ((($cs = "running") || ($cs = "stopped")) && ($useTar || [$chasimage]) && $stable) do={ :set state "ready" }
+      :if (($state = "busy") && !$useTar && ($cs = "stopped")) do={ :set idle ($idle + 1) }
+      :if (($state = "busy") && ($idle >= 6)) do={ :set state "failed" }
+      :if (($state = "busy") && ($cs = "none")) do={ :set state "failed" }
+      :if (($state = "busy") && !$useTar && !$seenBusy && ($tries >= 48)) do={ :set state "failed" }
     } on-error={
       :set state "unknown"
       :put "cannot read the container status: check /container/print and start it by hand"
@@ -266,23 +276,24 @@
   }
   :if ($state = "failed") do={
     :if ($useTar) do={ :error "the container did not unpack from the archive: check /container/print and the log (/log/print where topics~\"container\")" }
-    :put "the image download from the registry did not finish: switching to the archive from the GitHub release"
     :do { /container/stop [find name="awg31"] } on-error={}
     :do { /container/remove [find name="awg31"] } on-error={}
     :local w 0
     :while (([:len [/container/find name="awg31"]] > 0) && $w < 30) do={ :delay 2s; :set w ($w + 1) }
     :do { /file/remove [find name=($base . "/root")] } on-error={}
-    :set source "release"
-  } else={
-    :if ($state = "busy") do={ :put "the container is still unpacking after 10 minutes: check /container/print" }
-    :set ready true
+    :error ("the image did not download from the registry ghcr.io: see /log/print where topics~\"container\" and check /ping ghcr.io, then run the script again. Without access to the registry: download " . $reltar . " from https://github.com/stepm65/awg31-docker/releases/tag/v" . $ver . " on a computer, upload it to Files and run :global AWG31TAR \"" . $reltar . "\" and /import install-container.rsc")
   }
+  :if ($state = "busy") do={ :put "the container is still unpacking after 10 minutes: check /container/print" }
+  :set ready true
 }
 :if (!$ready) do={ :error "the container could not be created: check /container/print and the log" }
 
 # Токен первичной настройки появится в журнале после запуска: запоминаем, сколько записей было.
 :local tokensBefore [:len [/log/find where message~"SETUP TOKEN"]]
 :do { /container/start [find name="awg31"] } on-error={ :put "the container is already running or not ready yet: check /container/print, then /container/start awg31" }
+:local rw 0
+:while (([$cstate] != "running") && ($rw < 10)) do={ :delay 2s; :set rw ($rw + 1) }
+:if ([$cstate] != "running") do={ :put "the container is not running yet: check /container/print and /log/print where topics~\"container\"" }
 
 # --- 5a. Удалить .tar после распаковки ---
 # Образ уже распакован в root-dir, архив больше не нужен и занимает столько же флеш-памяти.
@@ -291,7 +302,8 @@
 :local keeptar false
 :if ([:typeof $AWG31KEEPTAR] = "bool") do={ :set keeptar $AWG31KEEPTAR }
 :if (($useTar) && !$keeptar) do={
-  :local unpacked (([:len [/container/find where name="awg31" status="running"]] > 0) || ([:len [/container/find where name="awg31" status="stopped"]] > 0) || ([:len [/container/find where name="awg31" status="starting"]] > 0))
+  :local cs2 [$cstate]
+  :local unpacked (($cs2 = "running") || ($cs2 = "stopped"))
   :if ($unpacked && ([:len [/file/find name=$tarfile]] > 0)) do={
     :local freed ""
     :do { :local sz [:tonum [/file/get [find name=$tarfile] size]]; :if ([:typeof $sz] = "num") do={ :set freed (", " . ($sz / 1048576) . " MiB freed") } } on-error={}
@@ -305,21 +317,29 @@
 # --- 6. Правила роутера (router-setup.rsc) ---
 # После переустановки (uninstall.rsc убирает правила awg31_*) без них у контейнера нет интернета.
 # router-setup.rsc идемпотентен и берёт настройки из тех же :global (AWG31ALL, AWG31LIST и др.).
-# Источник: файл router-setup.rsc рядом (так можно применить свою правку), иначе копия, которую
-# отдаёт запущенный контейнер: её версия всегда совпадает с образом, и скачивать ничего не нужно.
+# Источник: копия, которую отдаёт запущенный контейнер: её версия всегда совпадает с образом, и
+# скачивать ничего не нужно. Файл router-setup.rsc из Files (в корне, в <диск>/awg31/ или на <диск>/)
+# мог остаться от прежней установки и быть старше образа, поэтому он запасной: берётся, только если
+# контейнер не ответил. :global AWG31LOCALSETUP true ставит файл из Files на первое место (своя правка).
 :global AWG31NOSETUP
+:global AWG31LOCALSETUP
 :local nosetup false
 :if ([:typeof $AWG31NOSETUP] = "bool") do={ :set nosetup $AWG31NOSETUP }
+:local localfirst false
+:if ([:typeof $AWG31LOCALSETUP] = "bool") do={ :set localfirst $AWG31LOCALSETUP }
 :local setupDone false
 :if (!$nosetup) do={
   :local rs ""
   :foreach f in={"router-setup.rsc"; ($base . "/router-setup.rsc"); ($disk . "/router-setup.rsc")} do={
     :if (([:len $rs] = 0) && ([:len [/file/find name=$f]] > 0)) do={ :set rs $f }
   }
-  :if ([:len $rs] > 0) do={
-    :put ("applying " . $rs . " ...")
+  :local applied false
+  :if ($localfirst && ([:len $rs] > 0)) do={
+    :set applied true
+    :put ("applying " . $rs . " from Files (AWG31LOCALSETUP) ...")
     :do { /import file-name=$rs; :set setupDone true } on-error={ :put ("router-setup failed: run /import " . $rs . " by hand and read its messages") }
-  } else={
+  }
+  :if (!$applied) do={
     :global AWG31ALL
     :global AWG31LIST
     :global AWG31IIFLIST
@@ -330,7 +350,7 @@
     :if ([:typeof $AWG31IIFLIST] = "str") do={ :if ([:len $AWG31IIFLIST] > 0) do={ :set q ($q . "&iif=" . $AWG31IIFLIST) } }
     :if ([:typeof $AWG31LAST] = "bool") do={ :if ($AWG31LAST) do={ :set q ($q . "&last=1") } }
     :local su ("https://" . $cip . ":8443/router-setup.rsc?" . $q)
-    :put "router-setup.rsc not found next to this script: asking the container for its copy (it needs a few seconds to start) ..."
+    :put "asking the container for its router-setup.rsc (it needs a few seconds to start, up to 90 s) ..."
     :local got false
     :local n 0
     :while (!$got && $n < 18) do={
@@ -349,7 +369,12 @@
         :put "the container did not answer, but the awg31_* rules are already on the router: nothing to do"
         :set setupDone true
       } else={
-        :put "the container did not serve router-setup.rsc (an old image, or it is still starting): upload router-setup.rsc from the release and run /import router-setup.rsc, otherwise the container has no internet"
+        :if ([:len $rs] > 0) do={
+          :put ("the container did not answer: applying " . $rs . " from Files (it may be older than the image: check the messages below)")
+          :do { /import file-name=$rs; :set setupDone true } on-error={ :put ("router-setup failed: run /import " . $rs . " by hand and read its messages") }
+        } else={
+          :put "the container did not serve router-setup.rsc (an old image, or it is still starting): upload router-setup.rsc from the release and run /import router-setup.rsc, otherwise the container has no internet"
+        }
       }
     }
   }
@@ -358,7 +383,8 @@
 # --- 7. Адрес консоли и токен первичной настройки ---
 :local token ""
 :local tw 0
-:while (([:len $token] = 0) && ($tw < 12)) do={
+:put "waiting for the container to print the one-time setup token (up to 2 minutes) ..."
+:while (([:len $token] = 0) && ($tw < 24)) do={
   :do {
     :local ids [/log/find where message~"SETUP TOKEN"]
     :if ([:len $ids] > $tokensBefore) do={

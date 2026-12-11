@@ -25,12 +25,12 @@ PY
 I=routeros/install-container.rsc
 mutate "лишняя закрывающая скобка"   $I ':put "==="' '}:put "==="'
 mutate "не закрыта открывающая"      $I ':local disk "auto"' ':local disk ("auto"'
-mutate "строка не закрыта"           $I ':local source "registry"' ':local source "registry'
-mutate "опечатка в имени переменной" $I '[$fetchFile $relurl $tarpath]' '[$fetchFile $relUrl $tarpath]'
+mutate "строка не закрыта"           $I ':local dns "1.1.1.1"' ':local dns "1.1.1.1'
+mutate "опечатка в имени переменной" $I '($rw < 10)' '($rv < 10)'
 mutate "кириллица в сообщении"       $I ':put "==="' ':put "=== готово"'
-mutate "версия образа не та"         $I 'awg31-docker:0.9.9' 'awg31-docker:0.9.8'
-mutate "версия в :local ver"         $I ':local ver "0.9.9"' ':local ver "0.9.8"'
-mutate "версия в адресе скрипта"     $I 'awg31-docker/v0.9.9/routeros' 'awg31-docker/v0.9.8/routeros'
+mutate "версия образа не та"         $I 'awg31-docker:0.9.10' 'awg31-docker:0.9.9'
+mutate "версия в :local ver"         $I ':local ver "0.9.10"' ':local ver "0.9.9"'
+mutate "версия в адресе скрипта"     $I 'awg31-docker/v0.9.10/routeros' 'awg31-docker/v0.9.9/routeros'
 mutate "чужая скобка"                routeros/router-setup.rsc ':if ([:len $ip6] > 0) do={ :set v6txt $ip6 }' ':if ([:len $ip6] > 0) do={ :set v6txt $ip6 )'
 
 [ "$fail" = 0 ] && echo "все проверки пройдены" || { echo "есть ошибки"; exit 1; }
