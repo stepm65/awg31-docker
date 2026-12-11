@@ -90,10 +90,11 @@
 :local rip6 "fd00:192:168:253::1"
 :local dns "1.1.1.1"
 # Состояние контейнера awg31 одним словом: none (нет), busy (качается или распаковывается),
-# stopped, running, other. Читаем print as-value: на проверенном CHR в нём нет поля status, состояние
-# лежит в флагах: downloading/extracting (идёт загрузка), stopped (остановлен); у работающего
-# контейнера флагов нет (есть healthy, memory-current). Поле status тоже учитываем, если оно есть
-# в другой версии RouterOS. Поиск по status= через find на CHR ничего не находил.
+# stopped, running, failed, other. Читаем print as-value: на проверенном CHR в нём нет поля status,
+# состояние лежит в флагах: downloading/extracting (идёт загрузка), stopped (остановлен),
+# download/extract failed (загрузка не удалась, причина в поле about); у работающего контейнера
+# флагов нет (есть healthy, memory-current). Поле status тоже учитываем, если оно есть в другой
+# версии RouterOS. Поиск по status= через find на CHR ничего не находил.
 # (Результат копится в переменной и возвращается в конце: :return внутри цикла ненадёжен.)
 :local cstate do={
   :local st "none"
@@ -103,16 +104,35 @@
     :local fstop ""
     :local frun ""
     :local fbusy ""
+    :local ffail ""
     :if ([:typeof ($r->"status")] = "str") do={ :set s ($r->"status") }
     :if ([:typeof ($r->"stopped")] != "nil") do={ :set fstop [:tostr ($r->"stopped")] }
     :if ([:typeof ($r->"running")] != "nil") do={ :set frun [:tostr ($r->"running")] }
     :if ([:typeof ($r->"downloading/extracting")] != "nil") do={ :set fbusy [:tostr ($r->"downloading/extracting")] }
+    :if ([:typeof ($r->"download/extract failed")] != "nil") do={ :set ffail [:tostr ($r->"download/extract failed")] }
     :if ([:len $s] > 0) do={ :set st "other" }
     :if (($fstop = "true") || ($s = "stopped")) do={ :set st "stopped" }
     :if (($frun = "true") || ($s = "running")) do={ :set st "running" }
     :if (($fbusy = "true") || ($s = "extracting") || ($s = "downloading")) do={ :set st "busy" }
+    :if (($ffail = "true") || ($s = "error")) do={ :set st "failed" }
   }
   :return $st
+}
+# Причина, которую RouterOS пишет в поле about контейнера (например, «http code: 404» от реестра).
+:local cabout do={
+  :local t ""
+  :foreach r in=[/container/print as-value where name="awg31"] do={
+    :if ([:typeof ($r->"about")] = "str") do={ :set t ($r->"about") }
+  }
+  :return $t
+}
+# Остановить и удалить контейнер awg31 вместе с распакованным образом ($1 — каталог base).
+:local cdrop do={
+  :do { /container/stop [find name="awg31"] } on-error={}
+  :do { /container/remove [find name="awg31"] } on-error={}
+  :local w 0
+  :while (([:len [/container/find name="awg31"]] > 0) && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+  :do { /file/remove [find name=($1 . "/root")] } on-error={}
 }
 # true, если образ контейнера уже загружен: у контейнера из реестра поле tag пусто, пока идёт загрузка
 # (и остаётся пустым, если загрузка не удалась), а после неё содержит имя образа.
@@ -210,6 +230,12 @@
 /container/mounts/add list="awg31-data" src=$datapath dst="/data"
 
 # --- 4. Контейнер ---
+# Контейнер от прошлой неудачной загрузки (флаг download/extract failed) не оставляем: удаляем и
+# создаём заново, иначе повторный запуск «сохранил бы» нерабочий контейнер.
+:if (([:len [/container/find name="awg31"]] > 0) && ([$cstate] = "failed")) do={
+  :put ("the previous download of the image failed (" . [$cabout] . "): removing that container and trying again")
+  $cdrop $base
+}
 # Обновление: если контейнер уже есть, а задан .tar (или :global AWG31UPGRADE true для образа
 # из реестра), старый контейнер останавливается и удаляется, затем ставится новый образ.
 # Данные (/data: профили, правила, пароль) лежат отдельно в $datapath и сохраняются.
@@ -259,6 +285,7 @@
     :do {
       :local cs [$cstate]
       :if ($cs = "busy") do={ :set seenBusy true; :set idle 0 }
+      :if ($cs = "failed") do={ :set state "failed" }
       :local stable ($seenBusy || ($tries >= 2))
       :if ((($cs = "running") || ($cs = "stopped")) && ($useTar || [$chasimage]) && $stable) do={ :set state "ready" }
       :if (($state = "busy") && !$useTar && ($cs = "stopped")) do={ :set idle ($idle + 1) }
@@ -275,13 +302,11 @@
     }
   }
   :if ($state = "failed") do={
-    :if ($useTar) do={ :error "the container did not unpack from the archive: check /container/print and the log (/log/print where topics~\"container\")" }
-    :do { /container/stop [find name="awg31"] } on-error={}
-    :do { /container/remove [find name="awg31"] } on-error={}
-    :local w 0
-    :while (([:len [/container/find name="awg31"]] > 0) && $w < 30) do={ :delay 2s; :set w ($w + 1) }
-    :do { /file/remove [find name=($base . "/root")] } on-error={}
-    :error ("the image did not download from the registry ghcr.io: see /log/print where topics~\"container\" and check /ping ghcr.io, then run the script again. Without access to the registry: download " . $reltar . " from https://github.com/stepm65/awg31-docker/releases/tag/v" . $ver . " on a computer, upload it to Files and run :global AWG31TAR \"" . $reltar . "\" and /import install-container.rsc")
+    :local why [$cabout]
+    :if ([:len $why] = 0) do={ :set why "no reason given, see /log/print where topics~\"container\"" }
+    $cdrop $base
+    :if ($useTar) do={ :error ("the container did not unpack from the archive: " . $why) }
+    :error ("the image did not download from the registry ghcr.io: " . $why . ". If the router cannot reach ghcr.io (/ping ghcr.io), download " . $reltar . " from https://github.com/stepm65/awg31-docker/releases/tag/v" . $ver . " on a computer, upload it to Files and run :global AWG31TAR \"" . $reltar . "\" and /import install-container.rsc")
   }
   :if ($state = "busy") do={ :put "the container is still unpacking after 10 minutes: check /container/print" }
   :set ready true
