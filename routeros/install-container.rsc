@@ -24,6 +24,7 @@
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
 #    :global AWG31DATADIR "awg31/data"   куда класть данные (профили, пароль, сертификат)
+#    :global AWG31IMAGE "<имя:тег>"  другой образ из реестра (своё зеркало, другая версия)
 #    :global AWG31UPGRADE true       обновить существующий контейнер образом из реестра
 #    :global AWG31KEEPTAR true       не удалять .tar после распаковки (нужно, если root-dir на tmpfs)
 #    :global AWG31NOSETUP true       не применять правила роутера (потом /import router-setup.rsc)
@@ -79,9 +80,12 @@
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
 :local ver "0.9.10"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
+# Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
 :local image "ghcr.io/stepm65/awg31-docker:0.9.10"
+:global AWG31IMAGE
+:if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Адреса veth: контейнер .2, роутер .1.
 :local cip "192.168.253.2"
 :local rip "192.168.253.1"
@@ -105,7 +109,7 @@
     :local frun ""
     :local fbusy ""
     :local ffail ""
-    :if ([:typeof ($r->"status")] = "str") do={ :set s ($r->"status") }
+    :if ([:typeof ($r->"status")] != "nil") do={ :set s [:tostr ($r->"status")] }
     :if ([:typeof ($r->"stopped")] != "nil") do={ :set fstop [:tostr ($r->"stopped")] }
     :if ([:typeof ($r->"running")] != "nil") do={ :set frun [:tostr ($r->"running")] }
     :if ([:typeof ($r->"downloading/extracting")] != "nil") do={ :set fbusy [:tostr ($r->"downloading/extracting")] }
@@ -119,10 +123,12 @@
   :return $st
 }
 # Причина, которую RouterOS пишет в поле about контейнера (например, «http code: 404» от реестра).
+# Значения читаем через :tostr после проверки на nil, как флаги: проверка [:typeof ...] = "str"
+# для about на CHR давала пустой результат.
 :local cabout do={
   :local t ""
   :foreach r in=[/container/print as-value where name="awg31"] do={
-    :if ([:typeof ($r->"about")] = "str") do={ :set t ($r->"about") }
+    :if ([:typeof ($r->"about")] != "nil") do={ :set t [:tostr ($r->"about")] }
   }
   :return $t
 }
@@ -139,8 +145,9 @@
 :local chasimage do={
   :local ok false
   :foreach r in=[/container/print as-value where name="awg31"] do={
-    :local t ($r->"tag")
-    :if (([:typeof $t] = "str") && ([:len $t] > 0)) do={ :set ok true }
+    :local t ""
+    :if ([:typeof ($r->"tag")] != "nil") do={ :set t [:tostr ($r->"tag")] }
+    :if ([:len $t] > 0) do={ :set ok true }
   }
   :return $ok
 }
