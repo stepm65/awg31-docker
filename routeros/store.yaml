@@ -1,0 +1,50 @@
+# RouterOS /app (7.22+): клиент AmneziaWG 3.1 с веб-консолью.
+# Одной командой (скачать файл и создать приложение; поставьте ссылку на нужную версию вместо v0.9.9):
+#   /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.9/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
+# Через магазин приложений (потом «Установить» в WebFig или WinBox, раздел Apps; файл store.yaml —
+# тот же app.yaml в виде массива, его собирает scripts/gen-store-yaml.py):
+#   /app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.9/routeros/store.yaml"
+# Файл должен оставаться меньше 4000 байт: RouterOS отдаёт [/file/get ... contents] не больше 4 КиБ.
+# Образ многоархитектурный: RouterOS сам берёт arm64 или arm (ARMv7).
+- name: awg31
+  descr: "AmneziaWG 3.1 Console — клиент AmneziaWG 3.1 с веб-консолью (RU/EN), подпиской из панели AWG Console и режимом шлюза. arm64 и arm (ARMv7)."
+  page: https://github.com/stepm65/awg31-docker
+  category: networking
+  icon: https://raw.githubusercontent.com/stepm65/awg31-docker/main/routeros/icon.png
+  url-path: /
+  credentials: "Первичная настройка по одноразовому токену из журнала контейнера: /log/print where message~\"SETUP TOKEN\""
+  auto-update: false
+
+  services:
+    awg31:
+      image: ghcr.io/stepm65/awg31-docker:0.9.9
+      hostname: awg31
+      ports:
+        - name: web
+          target: 8443
+          published: 8443
+          protocol: tcp
+          app_protocol: https
+        # Режим сервера: профиль с ListenPort = 51820 без Endpoint у пиров.
+        # Входящий порт с WAN открывается правилами awg31_server_* из router-setup.rsc.
+        - name: awg-server
+          target: 51820
+          published: 51821
+          protocol: udp
+      environment:
+        TZ: UTC
+        UI_TLS: auto
+        AWG_AUTO_ROUTE: "on"
+        # Проба для /tool/netwatch: только код 200/503 (порт не публикуется наружу).
+        HEALTH_LISTEN: ":8081"
+        HEALTH_MAX_HANDSHAKE_SEC: "180"
+        # Небольшим роутерам (256 МБ ОЗУ) — мягкий предел памяти для Go.
+        # DNS-форвардер для доменных правил (geosite, domain:): роутер шлёт DNS сюда.
+        DNS_ENABLE: "on"
+        GOMEMLIMIT: "64MiB"
+      volumes:
+        - awg31-data:/data
+      restart: unless-stopped
+
+  volumes:
+    awg31-data: {}

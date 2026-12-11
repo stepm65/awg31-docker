@@ -45,6 +45,7 @@ WORKDIR /src
 COPY go.mod VERSION ./
 COPY cmd ./cmd
 COPY internal ./internal
+COPY routeros ./routeros
 RUN set -eux; \
     GOARM=""; \
     if [ "$TARGETARCH" = "arm" ]; then GOARM="${TARGETVARIANT#v}"; fi; \

@@ -15,10 +15,31 @@ cls.check_schema(schema)
 validator = cls(schema)
 
 fail = 0
-for path in sys.argv[1:]:
+# RouterOS читает [/file/get ... contents] не больше ~4 КиБ (ограничение скриптов RouterOS): файл для
+# `/app/add yaml=[/file/get ...]` должен быть заметно меньше. Для app.yaml держим запас до 4000 байт.
+SIZE_LIMIT = 4000
+
+
+def load(path):
+    """Файл приложения (словарь) или магазин приложений (массив из одного словаря) -> (словарь, ошибки)."""
     with open(path, encoding="utf-8") as f:
-        doc = yaml.safe_load(f)
-    errors = [f"{e.message} (в {list(e.absolute_path) or 'корне'})" for e in validator.iter_errors(doc)]
+        raw = f.read()
+    doc = yaml.safe_load(raw)
+    errors = []
+    if isinstance(doc, list):
+        if len(doc) != 1 or not isinstance(doc[0], dict):
+            return {}, ["магазин приложений: ожидается массив ровно из одного приложения"]
+        doc = doc[0]
+    elif not isinstance(doc, dict):
+        return {}, ["ожидается словарь приложения или массив приложений"]
+    if os.path.basename(path) == "app.yaml" and len(raw.encode("utf-8")) >= SIZE_LIMIT:
+        errors.append(f"размер {len(raw.encode('utf-8'))} байт: больше {SIZE_LIMIT}, [/file/get contents] может обрезать")
+    return doc, errors
+
+
+for path in sys.argv[1:]:
+    doc, errors = load(path)
+    errors += [f"{e.message} (в {list(e.absolute_path) or 'корне'})" for e in validator.iter_errors(doc)]
     for name, svc in (doc.get("services") or {}).items():
         for k, v in (svc.get("environment") or {}).items():
             if isinstance(v, bool):

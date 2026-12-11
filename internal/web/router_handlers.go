@@ -16,7 +16,7 @@ type routerSettingsView struct {
 	PassSet bool   `json:"pass_set"`
 }
 
-func (s *Server) routerView() map[string]any {
+func (s *Server) routerView(req *http.Request) map[string]any {
 	r := s.cfg.Store.Snapshot().RouterSettings()
 	v := map[string]any{"settings": routerSettingsView{Router: r, PassSet: r.Pass != ""}}
 	if s.cfg.Router != nil {
@@ -24,6 +24,10 @@ func (s *Server) routerView() map[string]any {
 	}
 	o := s.cfg.Tunnels.Options()
 	v["gateway"] = o.AutoRoute && o.LanIface != ""
+	// Адрес контейнера, каким его видит роутер, для строки /tool/fetch (см. routersetup.go).
+	if scheme, addr := setupEndpoint(req); addr != "" {
+		v["setup"] = map[string]string{"scheme": scheme, "addr": addr}
+	}
 	return v
 }
 
@@ -44,8 +48,8 @@ func (s *Server) mergeRouter(w http.ResponseWriter, r *http.Request) (store.Rout
 	return in, true
 }
 
-func (s *Server) handleGetRouter(w http.ResponseWriter, _ *http.Request, _ string) {
-	writeJSON(w, http.StatusOK, s.routerView())
+func (s *Server) handleGetRouter(w http.ResponseWriter, r *http.Request, _ string) {
+	writeJSON(w, http.StatusOK, s.routerView(r))
 }
 
 func (s *Server) handlePutRouter(w http.ResponseWriter, r *http.Request, _ string) {
@@ -67,7 +71,7 @@ func (s *Server) handlePutRouter(w http.ResponseWriter, r *http.Request, _ strin
 		s.cfg.Router.Wake()
 	}
 	s.cfg.Logf("RouterOS: mode %s, address %s", in.Mode, in.URL)
-	writeJSON(w, http.StatusOK, s.routerView())
+	writeJSON(w, http.StatusOK, s.routerView(r))
 }
 
 func (s *Server) handleTestRouter(w http.ResponseWriter, r *http.Request, _ string) {
@@ -96,5 +100,5 @@ func (s *Server) handleSyncRouter(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, s.routerView())
+	writeJSON(w, http.StatusOK, s.routerView(r))
 }

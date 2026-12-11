@@ -33,10 +33,15 @@ jobs:
         run: bash scripts/test-size-budget.sh
       - name: Закрепление базовых образов (скрипт)
         run: bash scripts/test-pin-base-images.sh
-      - name: RouterOS app.yaml по схеме
+      - name: RouterOS app.yaml и store.yaml по схеме
         run: |
           pip install --quiet jsonschema pyyaml
-          python3 scripts/validate-app-yaml.py routeros/app.yaml
+          python3 scripts/validate-app-yaml.py routeros/app.yaml routeros/store.yaml
+          python3 scripts/gen-store-yaml.py --check
+      - name: Скрипты RouterOS (статическая проверка и её самопроверка)
+        run: |
+          python3 scripts/check-rsc.py
+          bash scripts/test-check-rsc.sh
 
   test-arm:
     # Тесты на эмулированных arm64 и ARMv7 (MikroTik): ловят ошибки 32-битных
@@ -216,4 +221,4 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes ""
           fi
-          gh release upload "$GITHUB_REF_NAME" dist/*.tar dist/SHA256SUMS routeros/*.rsc routeros/app.yaml --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/*.tar dist/SHA256SUMS routeros/*.rsc routeros/app.yaml routeros/store.yaml --clobber

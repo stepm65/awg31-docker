@@ -235,6 +235,9 @@ td .sub{margin-top:3px;font-size:12px;color:var(--muted2)}
   @keyframes awg-pulse{0%{box-shadow:0 0 0 0 rgba(113,217,173,.5)}70%{box-shadow:0 0 0 6px rgba(113,217,173,0)}100%{box-shadow:0 0 0 0 rgba(113,217,173,0)}}
 }
 .table-scroll+.actions,.table-scroll+.info-line{margin-top:16px}
+#ros-setup{margin-bottom:18px}
+#ros-setup .fields-grid{margin-top:18px}
+#ros-setup .actions{margin-top:14px}
 pre.code{margin:14px 0 0;padding:16px;border:1px solid var(--outline-var);border-radius:var(--r-s);background:var(--surface-low);font:12px/1.65 var(--font-mono);white-space:pre-wrap;word-break:break-word;color:var(--on-surface);overflow:auto}
 .card>.heading-row{margin-bottom:18px}
 .cell-input{width:96px;min-height:44px;padding:8px 12px;border:1px solid var(--outline);border-radius:var(--r-s);background:var(--surface-mid);color:var(--on-surface);font-size:14px}

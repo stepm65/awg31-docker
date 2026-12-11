@@ -37,6 +37,7 @@ const ICONS = {
   shield: '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/>',
   lock: '<rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
   trash: '<path d="M3 6h18m-2 0-1 14H6L5 6m4 0V4h6v2M10 10v6M14 10v6"/>',
@@ -295,6 +296,13 @@ const I18N = {
     rosScrPass: "пароль",
     rosScrRest: "REST API только для контейнера (https; сертификат самоподписанный — укажите пин)",
     rosScrBgp: "BGP: роутер принимает от контейнера только сети, без default",
+    rosSetupTitle: "Настроить роутер одной командой",
+    rosSetupSub: "Выполните команду в терминале RouterOS (в WinBox: New Terminal). Роутер скачает скрипт у самого контейнера: его версия всегда совпадает с версией контейнера, а выбранные ниже настройки уже подставлены. Правила маршрутизации, srcnat и выход контейнера в интернет создаются без дублей, повторный запуск безопасен.",
+    rosSetupMode: "Что направлять в туннель", rosSetupModeList: "Адреса из списка {list}", rosSetupModeAll: "Весь трафик LAN (дальше решают правила)",
+    rosSetupIIF: "Список интерфейсов клиентов", rosSetupIIFHint: "Пусто — любой интерфейс, кроме veth контейнера (для режима «весь трафик» — LAN). «!WAN» — всё, кроме WAN. Список создаётся пустым, если его нет.",
+    rosSetupBad: "Имя списка может содержать латинские буквы, цифры и _ . - (в списке интерфейсов допустим «!» в начале), до 63 символов.",
+    rosSetupCopy: "Копировать", rosSetupCopied: "Команда скопирована.", rosSetupCopyFail: "Не удалось скопировать: выделите команду и скопируйте вручную.",
+    rosSetupNote: "В скрипте нет секретов, а контейнер отдаёт его только запросам из частных сетей. Сертификат консоли самоподписанный, поэтому в команде check-certificate=no: запрос идёт напрямую на адрес контейнера.",
     navGroups: "Группы туннелей", grpTitle: "Группы туннелей", grpSub: "Несколько VPS как один выход: соединения распределяются между участниками, упавший выводится из группы сам.",
     grpAdd: "Добавить группу", grpNone: "Групп пока нет", grpNoneHint: "Создайте группу, добавьте в неё туннели и используйте её основным выходом или в правилах: PROXY@имя_группы.",
     grpName: "Имя группы", grpMode: "Режим", grp_mode_balance: "Балансировка", grp_mode_ordered: "По порядку",
@@ -538,6 +546,13 @@ const I18N = {
     rosScrPass: "password",
     rosScrRest: "REST API for the container only (https; self-signed certificate, so set the pin)",
     rosScrBgp: "BGP: the router accepts only networks from the container, no default route",
+    rosSetupTitle: "Set up the router with one command",
+    rosSetupSub: "Run the command in the RouterOS terminal (WinBox: New Terminal). The router downloads the script from the container itself, so its version always matches the container, and the settings chosen below are already filled in. Routing rules, srcnat and the container's internet access are created without duplicates; running it again is safe.",
+    rosSetupMode: "What goes into the tunnel", rosSetupModeList: "Addresses from the list {list}", rosSetupModeAll: "All LAN traffic (the rules decide the rest)",
+    rosSetupIIF: "Client interface list", rosSetupIIFHint: "Empty — any interface except the container veth (LAN for the \"all traffic\" mode). \"!WAN\" — everything except WAN. The list is created empty if it does not exist.",
+    rosSetupBad: "A list name may contain latin letters, digits and _ . - (an interface list may start with \"!\"), up to 63 characters.",
+    rosSetupCopy: "Copy", rosSetupCopied: "Command copied.", rosSetupCopyFail: "Could not copy: select the command and copy it by hand.",
+    rosSetupNote: "The script holds no secrets, and the container serves it to private networks only. The console certificate is self-signed, hence check-certificate=no in the command: the request goes straight to the container address.",
     navGroups: "Tunnel groups", grpTitle: "Tunnel groups", grpSub: "Several VPS servers as one exit: connections are spread across the members and a failed one leaves the group on its own.",
     grpAdd: "Add group", grpNone: "No groups yet", grpNoneHint: "Create a group, add tunnels to it and use it as the primary exit or in rules: PROXY@group_name.",
     grpName: "Group name", grpMode: "Mode", grp_mode_balance: "Balancing", grp_mode_ordered: "In order",
@@ -2841,6 +2856,35 @@ function rosScript(ed, st) {
   return lines.join("\n");
 }
 
+/* Команда для роутера: он сам скачивает router-setup.rsc у контейнера и выполняет его.
+   Адрес сервер называет по тому, на что пришёл запрос (ответ /api/router, поле setup); если запрос шёл по
+   loopback, берём адрес контейнера из настроек. Имена списков проверяются так же, как на сервере. */
+const ROS_LIST_RE = /^[A-Za-z0-9_.-]{1,63}$/, ROS_IIF_RE = /^!?[A-Za-z0-9_.-]{1,63}$/;
+function rosFetchCmd(setup, ed, st, su) {
+  const list = (ed.address_list || "").trim(), iif = (su.iif || "").trim();
+  if ((list && !ROS_LIST_RE.test(list)) || (iif && !ROS_IIF_RE.test(iif))) return "";
+  const scheme = setup && setup.addr ? setup.scheme : "https";
+  const addr = setup && setup.addr ? setup.addr : ((st && st.container_ip) || ed.forward_to || "192.168.253.2") + ":8443";
+  const q = [];
+  if (su.all) q.push("all=1");
+  if (list && list !== "awg31") q.push("list=" + list);
+  if (iif) q.push("iif=" + iif);
+  return "/tool/fetch url=\"" + scheme + "://" + addr + "/router-setup.rsc" + (q.length ? "?" + q.join("&") : "") + "\" dst-path=awg31-router-setup.rsc" +
+    (scheme === "https" ? " check-certificate=no" : "") + "; /import awg31-router-setup.rsc";
+}
+
+async function copyText(text, node) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* нет безопасного контекста или права */ }
+  try {
+    const r = document.createRange();
+    r.selectNodeContents(node);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    return document.execCommand("copy");
+  } catch (e) { return false; }
+}
+
 function pageRouter() {
   if (!S.ros || !S.rosEdit) { loadRouter(); return h("div", {}, heading(t("navSystem"), t("rosTitle")), h("div", { class: "loading" }, t("loading"))); }
   const v = S.ros, st = v.status || {}, ed = S.rosEdit, bgp = st.bgp || {};
@@ -2862,10 +2906,42 @@ function pageRouter() {
   const modeName = (m) => t("rosMode_" + m);
   const bgpPill = { established: "pill-on", error: "pill-off", connecting: "pill-warn" }[bgp.state] || "pill-idle";
 
+  // Настройка роутера одной командой: состояние выбора живёт отдельно от формы подключения.
+  // Имя списка берётся из сохранённых настроек (v.settings), а не из формы: роутер должен получить то,
+  // с чем контейнер реально синхронизирует список, даже если в форме пока не сохранённая правка.
+  const su = S.rosSetup || (S.rosSetup = { all: false, iif: "" }), sv = v.settings || {};
+  const setupCard = () => {
+    const cmdText = () => rosFetchCmd(v.setup, sv, st, su);
+    const pre = h("pre", { class: "code", id: "ros-su-cmd" }, cmdText() || "—");
+    const bad = h("div", { class: "hint", id: "ros-su-bad", hidden: !!cmdText() }, t("rosSetupBad"));
+    const redraw = () => { const c = cmdText(); pre.textContent = c || "—"; bad.hidden = !!c; };
+    const copy = async () => {
+      const c = cmdText();
+      if (!c) return;
+      const ok = await copyText(c, pre);
+      say(ok ? "ok" : "error", t(ok ? "rosSetupCopied" : "rosSetupCopyFail"));
+      renderFlash();
+    };
+    return h("div", { class: "card", id: "ros-setup" }, h("h2", {}, t("rosSetupTitle")), h("p", { class: "card-hint" }, t("rosSetupSub")),
+      h("div", { class: "fields-grid" },
+        h("div", { class: "field" }, h("label", { for: "ros-su-mode" }, t("rosSetupMode")),
+          h("select", { id: "ros-su-mode", onchange: (e) => { su.all = e.target.value === "all"; redraw(); } },
+            h("option", { value: "list", selected: !su.all }, t("rosSetupModeList", { list: (sv.address_list || "").trim() || "awg31" })),
+            h("option", { value: "all", selected: su.all }, t("rosSetupModeAll")))),
+        h("div", { class: "field" }, h("label", { for: "ros-su-iif" }, t("rosSetupIIF")),
+          h("input", { id: "ros-su-iif", class: "mono", type: "text", value: su.iif, autocomplete: "off", spellcheck: "false", maxlength: 64,
+            oninput: (e) => { su.iif = e.target.value; redraw(); } }),
+          h("div", { class: "hint" }, t("rosSetupIIFHint")))),
+      bad, pre,
+      h("div", { class: "actions" }, h("button", { class: "btn btn-secondary", type: "button", id: "ros-su-copy", onclick: copy }, icon("copy", 16), t("rosSetupCopy"))),
+      h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("rosSetupNote"))));
+  };
+
   return h("div", {},
     heading(t("navSystem"), t("rosTitle"), t("rosSub"),
       h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || ed.mode === "off", onclick: syncNow }, icon("restart", 16), t("rosSyncNow"))),
     !v.gateway && h("div", { class: "flash warn", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("rosNoGateway"))),
+    v.gateway && setupCard(),
     h("div", { class: "grid-stats" },
       statCard(t("rosModeLabel"), modeName(st.mode || ed.mode), st.router || t("rosNoRouter")),
       statCard(t("rosStatic"), String(st.static || 0), st.dropped ? t("rosDropped", { n: st.dropped }) : t("rosStaticNote")),

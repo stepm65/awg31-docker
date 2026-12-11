@@ -15,9 +15,13 @@
 #   - заготовка Netwatch по пробе здоровья :8081 (выключена);
 #   - то же для IPv6 (адрес контейнера fd00:192:168:253::2), если IPv6 включён.
 #
-#  container IP: по умолчанию 192.168.253.2 (так его создаёт install-container.rsc).
-#  Для /app RouterOS назначает IP сам (см. /container/print) — задайте его заранее:
+#  container IP определяется сам: по veth контейнера (veth-awg31 из install-container.rsc,
+#  veth-app-awg31 из /app в сети internal); если veth не найден — адрес, который назвал сам
+#  контейнер (AWG31IPHINT: его подставляет скрипт, отданный контейнером), иначе 192.168.253.2.
+#  Задать вручную нужно только при другом имени veth или для /app в сети lan (там адрес выдаёт DHCP):
 #    :global AWG31IP "172.18.0.2"
+#  IPv6: для veth-awg31 и адреса по умолчанию используется fd00:192:168:253::2. Для /app IPv6
+#  выключен (роутер не выдаёт veth своего адреса IPv6); включить или отключить явно:
 #    :global AWG31IP6 "fd00:172:18:0::2"   (или "" — без IPv6)
 #
 #  Свой address-list вместо «awg31» (тот же, что указан на странице «RouterOS»
@@ -46,10 +50,41 @@
 # ============================================================================
 {
 :global AWG31IP
-:local ip "192.168.253.2"
-:if ([:typeof $AWG31IP] = "str") do={ :if ([:len $AWG31IP] > 0) do={ :set ip $AWG31IP } }
+:local ip ""
+:local ipFrom "default"
+:if ([:typeof $AWG31IP] = "str") do={ :if ([:len $AWG31IP] > 0) do={ :set ip $AWG31IP; :set ipFrom "AWG31IP" } }
+# Адрес контейнера берём у его veth. Адреса veth бывают списком «IPv4,IPv6»: берём элемент без «:».
+:if ([:len $ip] = 0) do={
+  :foreach vn in={"veth-awg31"; "veth-app-awg31"} do={
+    :if ([:len $ip] = 0) do={
+      :local vid [/interface/veth/find where name=$vn]
+      :if ([:len $vid] > 0) do={
+        :foreach e in=[:toarray [/interface/veth/get [:pick $vid 0] address]] do={
+          :local sl [:find $e "/"]
+          :if (([:len $ip] = 0) && ([:typeof $sl] = "num") && ([:typeof [:find $e ":"]] = "nil")) do={
+            :set ip [:pick $e 0 $sl]
+            :set ipFrom $vn
+          }
+        }
+      }
+    }
+  }
+}
+:global AWG31IPHINT
+:if (([:len $ip] = 0) && ([:typeof $AWG31IPHINT] = "str")) do={ :if ([:len $AWG31IPHINT] > 0) do={ :set ip $AWG31IPHINT; :set ipFrom "container" } }
+:if ([:len $ip] = 0) do={ :set ip "192.168.253.2" }
+# IPv6 только там, где его выдаёт install-container.rsc (veth-awg31 и адрес по умолчанию) либо
+# задан явно: для /app у роутера нет адреса IPv6 на veth, и маршрут через контейнер не заработал бы.
 :global AWG31IP6
-:local ip6 "fd00:192:168:253::2"
+:local ip6 ""
+:if (($ipFrom = "default") || ($ipFrom = "veth-awg31")) do={
+  :local d1 [:find $ip "."]
+  :if ([:typeof $d1] = "num") do={
+    :local d2 [:find $ip "." ($d1 + 1)]
+    :local d3 [:find $ip "." ($d2 + 1)]
+    :set ip6 ("fd00:" . [:pick $ip 0 $d1] . ":" . [:pick $ip ($d1 + 1) $d2] . ":" . [:pick $ip ($d2 + 1) $d3] . "::" . [:pick $ip ($d3 + 1) [:len $ip]])
+  }
+}
 :if ([:typeof $AWG31IP6] = "str") do={ :set ip6 $AWG31IP6 }
 :global AWG31ALL
 :local all false
@@ -61,7 +96,9 @@
 :local iifl ""
 :if ($all) do={ :set iifl "LAN" }
 :if ([:typeof $AWG31IIFLIST] = "str") do={ :if ([:len $AWG31IIFLIST] > 0) do={ :set iifl $AWG31IIFLIST } }
-:put ("container IP: " . $ip . " / " . $ip6)
+:local v6txt "off"
+:if ([:len $ip6] > 0) do={ :set v6txt $ip6 }
+:put ("container IP: " . $ip . " (" . $ipFrom . "), IPv6: " . $v6txt)
 :if ([:len $iifl] > 0) do={
   :put ("client traffic is taken from interface list: " . $iifl)
 } else={

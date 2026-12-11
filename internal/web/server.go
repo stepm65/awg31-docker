@@ -125,6 +125,8 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	// Скрипт для роутера без входа (RouterOS не логинится в консоль): только из частных сетей, см. routersetup.go.
+	mux.HandleFunc("GET /router-setup.rsc", s.handleRouterSetup)
 	mux.HandleFunc("GET /api/auth/status", s.handleAuthStatus)
 	mux.HandleFunc("POST /api/auth/setup", s.handleSetup)
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)

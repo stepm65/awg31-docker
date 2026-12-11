@@ -4,7 +4,7 @@
 
 An **AmneziaWG 3.1** client in a container with a bilingual (RU/EN) web console that looks and behaves like the [amneziawg31-installer](https://github.com/stepm65/amneziawg31-installer) panel: `.conf` profiles, turning tunnels on and off, autostart after a reboot and **a subscription taken straight from your panel**. Runs in Docker and **on MikroTik routers (arm64 and arm32)**. No CDN, no third-party Go modules, no web terminal.
 
-Version **0.9.8** · GPL-3.0 licence · not affiliated with the AmneziaVPN developers.
+Version **0.9.9** · GPL-3.0 licence · not affiliated with the AmneziaVPN developers.
 
 ![Overview](docs/screenshots/en-overview.png)
 
@@ -57,13 +57,13 @@ The administrator can also be set without a token through a secret: `ADMIN_PASSW
 
 ## MikroTik
 
-On RouterOS 7.22+ one command is enough:
+RouterOS 7.20+ with the `container` package and container mode on (the script checks and says what is missing). Paste one command into the RouterOS terminal:
 
 ```
-/app/add yaml-url="https://raw.githubusercontent.com/stepm65/awg31-docker/main/routeros/app.yaml"
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.9/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 ```
 
-For RouterOS 7.20–7.21 and offline installs: `routeros/install-container.rsc` (with the `.tar` for your architecture from the release), with `routeros/router-setup.rsc` uploaded next to it (the install script applies it itself). Supported models, address-list routing and what was verified: [docs/MIKROTIK.md](docs/MIKROTIK.md) (Russian).
+The script picks a disk, downloads the image (from `ghcr.io`, and from the GitHub release if the registry does not answer), creates the container, applies the router rules (routing, srcnat, internet access for the container) and prints the console address and the one-time setup token. Run it again to repair or to upgrade; it does not duplicate anything. On RouterOS 7.22+ the `/app` store is an alternative: `/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.9/routeros/store.yaml"` and then install "awg31" in WebFig or WinBox. Once the console is open, the **RouterOS** page shows a ready command that sets up the router for the mode you choose. The automatic steps were not run on a real router before release: report what you see. Supported models, address-list routing and what was verified: [docs/MIKROTIK.md](docs/MIKROTIK.md) (Russian).
 
 ## Subscription from the panel
 
