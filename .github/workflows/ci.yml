@@ -234,6 +234,14 @@ jobs:
       - uses: docker/setup-buildx-action@v4
       - name: Сборка .tar (arm64, arm/v7, amd64 для CHR)
         run: scripts/build-routeros.sh linux/arm64 linux/arm/v7 linux/amd64
+      - name: Крупнейшие файлы образа (чтобы видеть, что выросло)
+        run: |
+          for t in dist/*.tar; do
+            d=$(mktemp -d); tar xf "$t" -C "$d"
+            layer=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))[0]["Layers"][0])' "$d/manifest.json")
+            echo "== $t"; tar tvzf "$d/$layer" | awk '{print $3, $6}' | sort -rn | head -30
+            rm -rf "$d"
+          done
       - name: Размеры архивов и бюджет
         run: |
           ls -l dist/
