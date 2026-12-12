@@ -1,9 +1,9 @@
 # RouterOS /app (7.22+): клиент AmneziaWG 3.1 с веб-консолью.
 # Одной командой (скачать файл и создать приложение; поставьте ссылку на нужную версию вместо указанной):
-#   /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.10/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
+#   /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.11/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
 # Через магазин приложений (потом «Установить» в WebFig или WinBox, раздел Apps; файл store.yaml —
 # тот же app.yaml в виде массива, его собирает scripts/gen-store-yaml.py):
-#   /app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.10/routeros/store.yaml"
+#   /app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.11/routeros/store.yaml"
 # Файл должен оставаться меньше 4000 байт: RouterOS отдаёт [/file/get ... contents] не больше 4 КиБ.
 # Образ многоархитектурный: RouterOS сам берёт arm64 или arm (ARMv7).
 - name: awg31
@@ -17,7 +17,7 @@
 
   services:
     awg31:
-      image: ghcr.io/stepm65/awg31-docker:0.9.10
+      image: ghcr.io/stepm65/awg31-docker:0.9.11
       hostname: awg31
       ports:
         - name: web
