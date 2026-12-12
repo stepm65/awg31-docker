@@ -19,6 +19,9 @@
     awg31:
       image: ghcr.io/stepm65/awg31-docker:0.9.11
       hostname: awg31
+      # Привилегированный режим (RouterOS 7.25+): контейнер управляет сетью без ограничений RouterOS.
+      # На 7.22–7.24 /app этот ключ не знает: удалите строку.
+      privileged: true
       ports:
         - name: web
           target: 8443

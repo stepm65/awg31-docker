@@ -27,6 +27,7 @@
 #    :global AWG31IMAGE "<имя:тег>"  другой образ из реестра (своё зеркало, другая версия)
 #    :global AWG31UPGRADE true       обновить существующий контейнер образом из реестра
 #    :global AWG31KEEPTAR true       не удалять .tar после распаковки (нужно, если root-dir на tmpfs)
+#    :global AWG31PRIVILEGED false   не включать привилегированный режим (по умолчанию включён на 7.24+)
 #    :global AWG31NOSETUP true       не применять правила роутера (потом /import router-setup.rsc)
 #    :global AWG31LOCALSETUP true    применить router-setup.rsc из Files (свою правку) вместо копии контейнера
 #    режим правил — те же переменные, что у router-setup.rsc: AWG31ALL, AWG31LIST, AWG31IIFLIST, AWG31LAST
@@ -87,6 +88,35 @@
 :local image "ghcr.io/stepm65/awg31-docker:0.9.11"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
+# Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
+# (ip rule, iptables, sysctl, /dev/net/tun) без ограничений RouterOS. По умолчанию включён;
+# :global AWG31PRIVILEGED false оставляет контейнер непривилегированным.
+:global AWG31PRIVILEGED
+:local wantPriv true
+:if ([:typeof $AWG31PRIVILEGED] = "bool") do={ :set wantPriv $AWG31PRIVILEGED }
+# Версия RouterOS (вида "7.25 (stable)" или с третьей цифрой): major и minor по ведущим цифрам.
+:local rosv [/system/resource/get version]
+:local rmaj 0
+:local rmin 0
+:local rpart 0
+:local rnum ""
+:local rstop false
+:for i from=0 to=([:len $rosv] - 1) do={
+  :local c [:pick $rosv $i ($i + 1)]
+  :if (!$rstop) do={
+    :if ([:typeof [:find "0123456789" $c]] != "nil") do={
+      :set rnum ($rnum . $c)
+    } else={
+      :if ($rpart = 0) do={ :set rmaj [:tonum $rnum] }
+      :if ($rpart = 1) do={ :set rmin [:tonum $rnum]; :set rstop true }
+      :set rpart ($rpart + 1)
+      :set rnum ""
+      :if ($c != ".") do={ :set rstop true }
+    }
+  }
+}
+:if (!$rstop && ($rpart = 1) && ([:len $rnum] > 0)) do={ :set rmin [:tonum $rnum] }
+:local privOK (($rmaj > 7) || (($rmaj = 7) && ($rmin >= 24)))
 # Адреса veth: контейнер .2, роутер .1.
 :local cip "192.168.253.2"
 :local rip "192.168.253.1"
@@ -323,6 +353,34 @@
 
 # Токен первичной настройки появится в журнале после запуска: запоминаем, сколько записей было.
 :local tokensBefore [:len [/log/find where message~"SETUP TOKEN"]]
+# Привилегированный режим: включается и новому, и уже существующему контейнеру. Параметр
+# privileged появился в RouterOS 7.24; команда собирается через :parse, иначе старая версия
+# не разобрала бы весь скрипт. Работающий контейнер для этого останавливается и запускается снова.
+:if ($wantPriv && !$privOK) do={
+  :put ("RouterOS " . $rosv . " has no privileged mode for containers (7.24+): the container runs unprivileged")
+}
+:if ($wantPriv && $privOK && ([:len [/container/find name="awg31"]] > 0)) do={
+  :local isPriv ""
+  :foreach r in=[/container/print as-value where name="awg31"] do={
+    :if ([:typeof ($r->"privileged")] != "nil") do={ :set isPriv [:tostr ($r->"privileged")] }
+  }
+  :if (($isPriv != "true") && ($isPriv != "yes")) do={
+    :if ([$cstate] = "running") do={
+      :put "stopping the container to switch it to privileged mode ..."
+      :do { /container/stop [find name="awg31"] } on-error={}
+      :local w 0
+      :while (([$cstate] != "stopped") && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+    }
+    :do {
+      :local setPriv [:parse "/container/set awg31 privileged=yes"]
+      $setPriv
+      :put "+ container awg31: privileged=yes"
+    } on-error={ :put "could not set privileged=yes: run /container/stop awg31; /container/set awg31 privileged=yes; /container/start awg31" }
+  } else={
+    :put "container awg31 already runs in privileged mode"
+  }
+}
+:if (!$wantPriv) do={ :put "privileged mode is off (AWG31PRIVILEGED false)" }
 :do { /container/start [find name="awg31"] } on-error={ :put "the container is already running or not ready yet: check /container/print, then /container/start awg31" }
 :local rw 0
 :while (([$cstate] != "running") && ($rw < 10)) do={ :delay 2s; :set rw ($rw + 1) }
