@@ -1218,7 +1218,7 @@ function tabConfig(p) {
     } },
       h("div", { class: "field", }, h("label", { for: "cfg" }, ".conf"), ta),
       h("p", { class: "info-line" }, icon("shield", 16), h("span", {}, t("cfgHooks"))),
-      h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("save")))));
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("save")))));
 }
 
 function intervalSelect(current) {
@@ -1259,7 +1259,7 @@ function tabSub(p) {
         sub && sub.token_set && h("label", { class: "check", for: "sub-clear" }, clear, h("span", {}, t("subClearToken"))),
         h("div", { class: "field" }, h("label", { for: "sub-pin" }, t("subPin")), pin, h("span", { class: "hint" }, t("subPinHint"))),
         h("label", { class: "check", for: "sub-insecure" }, insecure, h("span", {}, t("subInsecure"), h("br"), t("subInsecureHint"))),
-        h("div", { class: "actions" },
+        h("div", { class: "actions form-actions" },
           h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("subSave")),
           sub && h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: sync }, icon("restart", 16), t("subSync")),
           sub && h("button", { class: "btn btn-danger", type: "button", disabled: S.busy,
@@ -1298,7 +1298,7 @@ function pageNew() {
         ? [h("div", { class: "field" }, h("label", { for: "new-conf" }, ".conf"), conf), h("p", { class: "info-line" }, icon("shield", 16), h("span", {}, t("cfgHooks")))]
         : [h("div", { class: "field" }, h("label", { for: "new-url" }, t("subUrl")), url),
            h("div", { class: "field" }, h("label", { for: "new-pin" }, t("subPin")), pin, h("span", { class: "hint" }, t("subPinHint")))],
-      h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("plus", 16), t("create"))))));
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("plus", 16), t("create"))))));
 }
 
 function pageMaintenance() {
@@ -1317,7 +1317,7 @@ function pageMaintenance() {
           h("div", { class: "field" }, h("label", { for: "pw-cur" }, t("pwCurrent")), cur), h("div", {}),
           h("div", { class: "field" }, h("label", { for: "pw-new" }, t("pwNew")), nw),
           h("div", { class: "field" }, h("label", { for: "pw-rep" }, t("pwRepeat")), rep)),
-        h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("key", 16), t("pwChange"))))),
+        h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("key", 16), t("pwChange"))))),
     networkCard(),
     h("div", { class: "card" }, h("h2", {}, t("aboutTitle")), kv([
       [t("version"), "v" + ((S.data && S.data.version) || "—")], [t("aboutUser"), (S.data && S.data.user) || "—"],
@@ -1419,7 +1419,7 @@ function pageFailover() {
           h("div", { class: "field" }, h("label", { for: "fo-grace" }, t("foGrace")), num("fo-grace", "grace_sec", 5, 600))),
         h("label", { class: "check" }, h("input", { type: "checkbox", id: "fo-fb", checked: st.failback, onchange: (e) => { st.failback = e.target.checked; markDirty(); } }),
           h("span", {}, t("foFailback"), h("br"), t("foFailbackHint"))),
-        h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave"))))));
+        h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave"))))));
 }
 
 /* ---------- группы туннелей ---------- */
@@ -1551,10 +1551,10 @@ function pageGroups() {
     groups.length === 0 ? h("div", {},
       h("div", { class: "card empty" }, icon("merge", 32), h("strong", {}, t("grpNone")), h("p", {}, t("grpNoneHint")),
         h("button", { class: "btn btn-primary", type: "button", onclick: addGroup }, icon("plus", 16), t("grpAdd"))),
-      (v.groups || []).length > 0 && h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: save }, icon("check", 16), t("foSave"))))
+      (v.groups || []).length > 0 && h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: save }, icon("check", 16), t("foSave"))))
       : h("form", { onsubmit: (e) => { e.preventDefault(); save(); } },
         groups.map(groupCard),
-        h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave")))),
+        h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave")))),
     (groups.length > 0 || (v.groups || []).length > 0) && h("div", { class: "card" }, h("h2", {}, t("grpUsage")), h("p", { class: "heading-sub" }, t("grpUsageText"))));
 }
 
@@ -2353,12 +2353,12 @@ function pageTools() {
         h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, t("toolGeoTitle")), h("a", { class: "card-link", href: "#/policy" }, t("toolGeoSources") + " →")),
           geoLine("geosite.dat", g.geosite, Object.keys(g.site_loaded || {}).length), geoLine("geoip.dat", g.geoip, Object.keys(g.ip_loaded || {}).length),
           g.last_error && h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, g.last_error)),
-          h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: updateGeo }, icon("restart", 16), t("polGeoUpdate")))),
+          h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: updateGeo }, icon("restart", 16), t("polGeoUpdate")))),
         h("div", { class: "card" }, h("h2", {}, t("toolExtraTitle")),
           h("p", { class: "hint" }, t("toolExtraSub")),
           ex.length ? h("div", { class: "tool-extra-list" }, ex.map(exRow)) : h("p", { class: "hint" }, t("toolExtraEmpty")),
           syntax,
-          h("div", { class: "actions" },
+          h("div", { class: "actions form-actions" },
             h("button", { class: "btn btn-secondary", type: "button", disabled: ex.length >= 8, onclick: () => { ex.push({ url: "", kind: "geosite", tag: "" }); dirty(); renderMain(); } }, icon("plus", 16), t("toolExtraAdd")),
             h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: saveExtra }, icon("download", 16), t("toolExtraSave"))))),
       h("div", {},
@@ -2369,24 +2369,24 @@ function pageTools() {
               h("div", { class: "field" }, h("label", { for: "tt-dev" }, t("toolDevice")), tdev),
               h("div", { class: "field" }, h("label", { for: "tt-port" }, t("toolPort")), tport),
               h("div", { class: "field" }, h("label", { for: "tt-proto" }, t("rtNet")), tproto)),
-            h("div", { class: "actions" }, h("button", { class: "btn btn-secondary", type: "submit" }, icon("arrow", 16), t("polTestBtn")))),
+            h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "submit" }, icon("arrow", 16), t("polTestBtn")))),
           tt && (tt.error ? h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, tt.error))
             : h("div", { class: "tool-result d-" + String(tt.action || "").toLowerCase() },
               h("b", {}, tt.query), " → ", h("b", {}, actLabel(tt.action) + (tt.target ? " (" + tt.target + ")" : "")),
               h("div", { class: "muted" }, tt.rule ? t("toolByRule", { name: tt.rule, by: tt.matched_by }) : t("polBy") + " " + (tt.matched_by === "default" ? t("monDefault") : tt.matched_by))))),
         h("div", { class: "card" }, h("h2", {}, t("toolRulesTitle")),
           h("p", { class: "hint" }, t("toolRulesSub")),
-          h("div", { class: "actions" },
+          h("div", { class: "actions form-actions" },
             h("a", { class: "btn btn-secondary", href: "/api/policy/export", download: "" }, icon("download", 16), t("toolExport")),
             h("label", { class: "btn btn-secondary", for: "tool-import" }, icon("upload", 16), t("toolImport")), fileImport)),
         h("div", { class: "card" }, h("h2", {}, t("toolBackupTitle")),
           h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, t("toolBackupWarn"))),
-          h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "/api/backup", download: "" }, icon("download", 16), t("toolBackupGet"))),
+          h("div", { class: "actions form-actions" }, h("a", { class: "btn btn-primary", href: "/api/backup", download: "" }, icon("download", 16), t("toolBackupGet"))),
           h("h3", { class: "tool-sub" }, t("toolRestoreTitle")),
           h("p", { class: "hint" }, t("toolRestoreSub")),
           h("div", { class: "field" }, h("label", { for: "tool-restore" }, t("toolRestoreFile")), restoreFile),
           h("div", { class: "field" }, h("label", { for: "tool-restore-pw" }, t("pwCurrent")), restorePw),
-          h("div", { class: "actions" }, h("button", { class: "btn btn-danger", type: "button", disabled: S.busy || !S.restoreFile, onclick: restore }, icon("restart", 16), t("toolRestore")))))));
+          h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-danger", type: "button", disabled: S.busy || !S.restoreFile, onclick: restore }, icon("restart", 16), t("toolRestore")))))));
 }
 
 function pagePolicy() {
@@ -2474,7 +2474,7 @@ function pagePolicy() {
     h("div", { class: "card" }, h("h2", {}, t("polTestTitle")),
       h("form", { "data-nodirty": "", onsubmit: (e) => { e.preventDefault(); runTest(); } },
         h("div", { class: "field" }, h("label", { for: "pol-q" }, t("polTestLabel")), h("input", { id: "pol-q", type: "text", class: "mono", placeholder: "www.youtube.com / 77.88.8.8", spellcheck: "false" })),
-        h("div", { class: "actions" }, h("button", { class: "btn btn-secondary", type: "submit" }, icon("arrow", 16), t("polTestBtn")))),
+        h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "submit" }, icon("arrow", 16), t("polTestBtn")))),
       tr && (tr.error ? h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, tr.error))
         : h("p", { class: "info-line" }, icon("info", 16), h("span", {}, h("b", {}, tr.query), " → ", h("b", {}, actName(tr.action) + (tr.target ? " (" + tr.target + ")" : "")), " · " + t("polBy") + " " + tr.matched_by)))),
     h("div", { class: "card" }, h("h2", {}, t("polGeoTitle")),
@@ -2483,7 +2483,7 @@ function pagePolicy() {
         h("tbody", {}, geoRow("geosite.dat", g.geosite, g.site_loaded), geoRow("geoip.dat", g.geoip, g.ip_loaded)))),
       g.missing && g.missing.length > 0 && h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, t("polGeoMissing") + ": " + g.missing.join(", "))),
       g.last_error && h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, g.last_error)),
-      h("div", { class: "actions" }, h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: updateGeo }, icon("restart", 16), t("polGeoUpdate")))),
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: updateGeo }, icon("restart", 16), t("polGeoUpdate")))),
     rtEls.bar);
   // Переключатели источников подсвечиваются по текущим ссылкам.
   function renderPresets() {
@@ -2805,7 +2805,7 @@ function pageDevices() {
           h("td", {}, devIcon(guessKind(name), 16)), h("td", {}, name), h("td", { class: "mono" }, l.addr), h("td", { class: "mono muted" }, l.mac || ""),
           h("td", {}, l.dynamic ? "" : h("span", { class: "pill pill-on" }, t("devLeasesStatic"))));
       })))),
-      h("div", { class: "actions" }, h("button", { class: "btn btn-secondary", type: "button", onclick: () => {
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", onclick: () => {
         for (const l of fresh) if (S.leasePick[l.addr]) { const name = (l.comment || l.host_name || l.addr).slice(0, 40); ed.push({ id: "", name, addr: l.addr, kind: guessKind(name) }); }
         S.leases = null; dirty(); renderMain();
       } }, icon("plus", 16), t("devLeasesAdd")))]
@@ -2821,7 +2821,7 @@ function pageDevices() {
         h("thead", {}, h("tr", {}, h("th", { scope: "col" }, t("devKind")), h("th", { scope: "col" }, t("devName")), h("th", { scope: "col" }, t("devAddr")), h("th", {}), h("th", {}))),
         h("tbody", {}, ed.map(row)))) : h("p", { class: "hint" }, t("devEmpty")),
       h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("devHint"))),
-      h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: save }, icon("check", 16), t("devSave")))),
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: save }, icon("check", 16), t("devSave")))),
     leaseCard);
 }
 
@@ -2933,7 +2933,7 @@ function pageRouter() {
             oninput: (e) => { su.iif = e.target.value; redraw(); } }),
           h("div", { class: "hint" }, t("rosSetupIIFHint")))),
       bad, pre,
-      h("div", { class: "actions" }, h("button", { class: "btn btn-secondary", type: "button", id: "ros-su-copy", onclick: copy }, icon("copy", 16), t("rosSetupCopy"))),
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", id: "ros-su-copy", onclick: copy }, icon("copy", 16), t("rosSetupCopy"))),
       h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("rosSetupNote"))));
   };
 
@@ -2975,7 +2975,7 @@ function pageRouter() {
           h("span", {}, t("rosSyncDNS"), h("br"), t("rosSyncDNSHint"))),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!ed.insecure, onchange: (e) => { ed.insecure = e.target.checked; dirty(); } }),
           h("span", {}, t("rosInsecure"), h("br"), t("rosInsecureHint"))),
-        h("div", { class: "actions" },
+        h("div", { class: "actions form-actions" },
           h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave")),
           h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || ed.mode === "off", onclick: test }, icon("activity", 16), t("rosTest"))))),
     h("div", { class: "card" }, h("h2", {}, t("rosOnRouter")), h("p", { class: "heading-sub" }, t("rosOnRouterSub")),
@@ -3036,7 +3036,7 @@ function pageNotify() {
             h("input", { type: "checkbox", checked: !ed.mute.includes(ev), onchange: (e) => toggle(ev, e.target.checked) }), h("span", {}, t("ntEv_" + ev))))),
         h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("ntDirect"))),
         h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("ntLimit"))),
-        h("div", { class: "actions" },
+        h("div", { class: "actions form-actions" },
           h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave")),
           h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: test }, icon("activity", 16), t("ntTest"))))),
     h("div", { class: "card" }, h("h2", {}, t("ntStatus")),
