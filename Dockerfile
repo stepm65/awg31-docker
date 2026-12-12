@@ -8,13 +8,13 @@
 # Базовые образы. Для воспроизводимой сборки закрепите их по дайджесту: scripts/pin-base-images.sh
 # дописывает «@sha256:…» к этим двум строкам (нужен docker с доступом к реестру) и по ключу --check
 # проверяет, что закреплённое совпадает с тем, что сейчас под тегом.
-ARG GO_IMAGE=golang:1.25-alpine3.21
-ARG ALPINE_IMAGE=alpine:3.21
+ARG GO_IMAGE=golang:1.27-alpine3.25
+ARG ALPINE_IMAGE=alpine:3.25
 
 # Версии upstream фиксируются и по тегу, и по коммиту: если тег в upstream
 # переставят, сборка упадёт, а не соберёт другой код.
-ARG AWG_GO_REF=v3.1.20260828
-ARG AWG_GO_COMMIT=b5928efb6ca19f0153958460c3d141f04abc5c2e
+ARG AWG_GO_REF=v3.1.20261116
+ARG AWG_GO_COMMIT=08fe3d33bbb116be09a6183d02609311b8b0c9e8
 ARG AWG_TOOLS_REF=v3.1.20260812
 ARG AWG_TOOLS_COMMIT=ee0f0a9aa34ff0a0da4b3433b9512781cfe02843
 

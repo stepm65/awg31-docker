@@ -4,7 +4,7 @@ This repository contains its own Go daemon (`awgd`), web console and Docker pack
 
 At image build time the `Dockerfile` downloads sources from the original AmneziaWG projects and keeps their respective upstream licences. Both the tag and the commit hash are pinned and checked:
 
-- https://github.com/amnezia-vpn/amneziawg-go — userspace implementation of the protocol (tag `v3.1.20260828`); see the upstream licence file.
+- https://github.com/amnezia-vpn/amneziawg-go — userspace implementation of the protocol (tag `v3.1.20261116`); see the upstream licence file.
 - https://github.com/amnezia-vpn/amneziawg-tools — `awg` and `awg-quick` utilities (tag `v3.1.20260812`); see the upstream licence file.
 - Alpine Linux packages (`bash`, `iproute2`, `iptables`, `openresolv`, `ca-certificates`) in the final image keep their own licences.
 

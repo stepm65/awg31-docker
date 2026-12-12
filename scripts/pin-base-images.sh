@@ -3,7 +3,7 @@
 #   scripts/pin-base-images.sh          — узнать дайджесты под текущими тегами и записать в Dockerfile
 #   scripts/pin-base-images.sh --check  — проверить, что закреплённые дайджесты ещё совпадают с тегами
 # Нужен docker с buildx и доступом к реестру (Docker Hub). Теги в строках ARG остаются на виду:
-# «ARG GO_IMAGE=golang:1.25-alpine3.21@sha256:…». Чтобы обновить базовый образ, уберите
+# «ARG GO_IMAGE=golang:1.27-alpine3.25@sha256:…». Чтобы обновить базовый образ, уберите
 # «@sha256:…» (или поменяйте тег) и запустите скрипт снова.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
