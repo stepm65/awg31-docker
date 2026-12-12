@@ -14,13 +14,17 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 mk() { head -c "$2" /dev/zero > "$t/awg31-$V-$1.tar"; }
 for p in linux-arm64 linux-arm-v7 linux-amd64; do mk "$p" 7000000; done
 chk() { "$here/scripts/check-size-budget.sh" "$t" "$@"; }
+# пределы берутся из настоящего файла бюджета: при его изменении самопроверку править не нужно
+lim() { awk -v p="$1" '$1 == p { print $2 }' "$here/scripts/size-budget.txt"; }
+A64=$(lim linux-arm64); A7=$(lim linux-arm-v7)
+[ -n "$A64" ] && [ -n "$A7" ] || { echo "FAIL в size-budget.txt нет arm64 или arm-v7"; exit 1; }
 
 expect 0 "в пределах бюджета" chk
-mk linux-arm64 8100001
+mk linux-arm64 $((A64 + 1))
 expect 1 "arm64 на байт больше бюджета" chk
-mk linux-arm64 8100000
+mk linux-arm64 "$A64"
 expect 0 "ровно по бюджету" chk
-mk linux-arm-v7 8000001
+mk linux-arm-v7 $((A7 + 1))
 expect 1 "arm-v7 больше бюджета" chk
 mk linux-arm-v7 7000000
 rm "$t/awg31-$V-linux-amd64.tar"
@@ -28,7 +32,7 @@ expect 1 "нет архива для платформы из бюджета" chk
 mk linux-amd64 7000000
 printf 'linux-arm64 abc\n' > "$t/bad.txt"
 expect 1 "нечисловой бюджет" chk "$t/bad.txt"
-printf '# только arm64\nlinux-arm64 8100000\n' > "$t/part.txt"
+printf '# только arm64\nlinux-arm64 %s\n' "$A64" > "$t/part.txt"
 expect 0 "бюджет только на одну платформу" chk "$t/part.txt"
 expect 1 "нет файла бюджета" chk "$t/nope.txt"
 # значения в самом файле бюджета не должны расходиться с проверяемым форматом
