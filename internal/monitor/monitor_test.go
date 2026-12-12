@@ -60,6 +60,9 @@ func TestBuildSnapshot(t *testing.T) {
 	if s.Conns[0].Device != "PC" || s.Conns[0].Port != 443 {
 		t.Fatalf("соединения по байтам: %+v", s.Conns)
 	}
+	if s.ByProto["tcp"] != 2 || s.ByProto["udp"] != 1 || len(s.ByProto) != 2 {
+		t.Fatalf("по протоколам (без соединений контейнера): %+v", s.ByProto)
+	}
 }
 
 func TestSampleRates(t *testing.T) {
@@ -88,6 +91,65 @@ func TestSampleRates(t *testing.T) {
 	if !near(p.Up, 500) || !near(p.Down, 2000) || !near(p.VDown, 1800) || !near(p.VUp, 400) {
 		t.Fatalf("скорости: %+v", p)
 	}
+	if len(p.Tun) != 1 || !near(p.Tun["awg0"][0], 1800) || !near(p.Tun["awg0"][1], 400) {
+		t.Fatalf("по туннелям (интерфейса nope нет): %+v", p.Tun)
+	}
+	if l := m.LoadHist(0); len(l) != 2 {
+		t.Fatalf("замер нагрузки на каждом шаге: %+v", l)
+	}
+}
+
+func TestReadMemAndLoad(t *testing.T) {
+	dir := t.TempDir()
+	mi := filepath.Join(dir, "meminfo")
+	_ = os.WriteFile(mi, []byte("MemTotal:        1048576 kB\nMemFree:          100000 kB\nMemAvailable:     262144 kB\nBuffers: 1 kB\n"), 0o644)
+	used, total := readMem(mi)
+	if total != 1<<30 || used != 768<<20 {
+		t.Fatalf("занято %d из %d (MemTotal - MemAvailable)", used, total)
+	}
+	_ = os.WriteFile(mi, []byte("MemTotal: 1024 kB\n"), 0o644)
+	if used, total := readMem(mi); used != 0 || total != 1<<20 {
+		t.Fatalf("без MemAvailable занятое неизвестно: %d %d", used, total)
+	}
+	if used, total := readMem(filepath.Join(dir, "none")); used != 0 || total != 0 {
+		t.Fatalf("нет файла: %d %d", used, total)
+	}
+	_ = os.WriteFile(mi, []byte("MemTotal:        1048576 kB\nMemAvailable:     524288 kB\n"), 0o644)
+	m := &Monitor{Tunnels: fakeTun{}, SysNet: dir, meminfo: mi}
+	m.init()
+	for i := 0; i < HistSize+5; i++ {
+		m.sample()
+	}
+	l := m.LoadHist(0)
+	if len(l) != HistSize || l[0].MemTotal != 1<<30 || l[0].MemUsed != 512<<20 || l[0].CtMem == 0 {
+		t.Fatalf("история нагрузки ограничена HistSize и содержит память: %d %+v", len(l), l[0])
+	}
+	if w := m.LoadHist(10 * Step); len(w) != 10 {
+		t.Fatalf("окно: %d", len(w))
+	}
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestCgroupMemWithoutInactiveCache(t *testing.T) {
+	v2 := t.TempDir()
+	_ = os.WriteFile(filepath.Join(v2, "memory.current"), []byte("104857600\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(v2, "memory.stat"), []byte("anon 8000000\nfile 90000000\ninactive_file 94371840\nactive_file 1\n"), 0o644)
+	if got := cgroupMem(v2); got != 10<<20 {
+		t.Fatalf("v2: %d, нужно 10 МиБ (100 МиБ - 90 МиБ неактивного кэша)", got)
+	}
+	v1 := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(v1, "memory"), 0o755)
+	_ = os.WriteFile(filepath.Join(v1, "memory", "memory.usage_in_bytes"), []byte("2097152"), 0o644)
+	_ = os.WriteFile(filepath.Join(v1, "memory", "memory.stat"), []byte("cache 1\ntotal_inactive_file 1048576\n"), 0o644)
+	if got := cgroupMem(v1); got != 1<<20 {
+		t.Fatalf("v1: %d", got)
+	}
+	_ = os.WriteFile(filepath.Join(v1, "memory", "memory.stat"), []byte("total_inactive_file 99999999\n"), 0o644)
+	if got := cgroupMem(v1); got != 2<<20 {
+		t.Fatalf("кэш больше использования не вычитается: %d", got)
+	}
+	if got := cgroupMem(t.TempDir()); got != 0 {
+		t.Fatalf("без cgroup: %d", got)
+	}
+}

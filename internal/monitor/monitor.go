@@ -105,6 +105,18 @@ type Point struct {
 	Up    float64 `json:"up"`
 	VDown float64 `json:"vdown"`
 	VUp   float64 `json:"vup"`
+	// Tun — по туннелям: имя -> [принято, отдано] байт/с (график «по каналам»).
+	Tun map[string][2]float64 `json:"tun,omitempty"`
+}
+
+// Load — замер нагрузки: процессор и память системы (ядро общее для контейнера и
+// хоста, поэтому на RouterOS это нагрузка роутера) и память самого контейнера.
+type Load struct {
+	T        int64   `json:"t"`
+	CPU      float64 `json:"cpu"`       // %
+	MemUsed  uint64  `json:"mem_used"`  // байт: MemTotal - MemAvailable
+	MemTotal uint64  `json:"mem_total"` // байт
+	CtMem    uint64  `json:"ct_mem"`    // память контейнера (cgroup, иначе RSS awgd)
 }
 
 // System — состояние контейнера.
@@ -138,6 +150,8 @@ type Monitor struct {
 	once    sync.Once
 	mu      sync.Mutex
 	hist    []Point
+	load    []Load
+	meminfo string // путь к meminfo; по умолчанию /proc/meminfo (подменяется в тестах)
 	prev    map[string][2]uint64
 	prevT   time.Time
 	cpuPrev [2]uint64
@@ -156,6 +170,9 @@ func (m *Monitor) init() {
 		}
 		if m.SysNet == "" {
 			m.SysNet = "/sys/class/net"
+		}
+		if m.meminfo == "" {
+			m.meminfo = "/proc/meminfo"
 		}
 		// учёт байтов в conntrack (в своём сетевом пространстве; без прав — просто нет байтов)
 		_ = os.WriteFile("/proc/sys/net/netfilter/nf_conntrack_acct", []byte("1"), 0o644)
@@ -225,9 +242,14 @@ func (m *Monitor) sample() {
 		// LAN: принято от клиентов — их исходящий трафик, отдано клиентам — входящий
 		pt.Up, pt.Down = rate("lan", 0), rate("lan", 1)
 		for k := range cur {
-			if strings.HasPrefix(k, "t:") {
-				pt.VDown += rate(k, 0)
-				pt.VUp += rate(k, 1)
+			if name, ok := strings.CutPrefix(k, "t:"); ok {
+				d, u := rate(k, 0), rate(k, 1)
+				pt.VDown += d
+				pt.VUp += u
+				if pt.Tun == nil {
+					pt.Tun = map[string][2]float64{}
+				}
+				pt.Tun[name] = [2]float64{d, u}
 			}
 		}
 		m.hist = append(m.hist, pt)
@@ -241,6 +263,98 @@ func (m *Monitor) sample() {
 		m.sys.CPU = 100 * float64(total-min(idle, total)) / float64(total)
 	}
 	m.cpuPrev = cpu
+	used, total := readMem(m.meminfo)
+	m.load = append(m.load, Load{T: now.Unix(), CPU: m.sys.CPU, MemUsed: used, MemTotal: total, CtMem: ctMem()})
+	if len(m.load) > HistSize {
+		m.load = append([]Load(nil), m.load[len(m.load)-HistSize:]...)
+	}
+}
+
+// readMem — занятая и общая память системы из meminfo (MemTotal - MemAvailable).
+func readMem(path string) (used, total uint64) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0
+	}
+	var avail uint64
+	haveAvail := false
+	for _, line := range strings.Split(string(b), "\n") {
+		k, v, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		f := strings.Fields(v)
+		if len(f) == 0 {
+			continue
+		}
+		n, err := strconv.ParseUint(f[0], 10, 64)
+		if err != nil {
+			continue
+		}
+		switch k {
+		case "MemTotal":
+			total = n << 10
+		case "MemAvailable":
+			avail, haveAvail = n<<10, true
+		}
+	}
+	if total == 0 || !haveAvail || avail > total {
+		return 0, total
+	}
+	return total - avail, total
+}
+
+// ctMem — память контейнера, как её считает docker stats: использование cgroup без
+// неактивного файлового кэша (иначе прочитанные базы geo выглядят как занятая память);
+// без cgroup — RSS awgd.
+func ctMem() uint64 {
+	if v := cgroupMem("/sys/fs/cgroup"); v > 0 {
+		return v
+	}
+	return rss()
+}
+
+// cgroupMem читает cgroup v2 (memory.current, inactive_file) или v1
+// (memory/memory.usage_in_bytes, total_inactive_file) в каталоге root.
+func cgroupMem(root string) uint64 {
+	for _, c := range []struct{ usage, stat, key string }{
+		{"memory.current", "memory.stat", "inactive_file"},
+		{"memory/memory.usage_in_bytes", "memory/memory.stat", "total_inactive_file"},
+	} {
+		b, err := os.ReadFile(filepath.Join(root, c.usage))
+		if err != nil {
+			continue
+		}
+		v, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
+		if err != nil || v == 0 {
+			continue
+		}
+		if st, err := os.ReadFile(filepath.Join(root, c.stat)); err == nil {
+			for _, line := range strings.Split(string(st), "\n") {
+				f := strings.Fields(line)
+				if len(f) == 2 && f[0] == c.key {
+					if n, err := strconv.ParseUint(f[1], 10, 64); err == nil && n < v {
+						v -= n
+					}
+					break
+				}
+			}
+		}
+		return v
+	}
+	return 0
+}
+
+// LoadHist возвращает замеры нагрузки за последние window.
+func (m *Monitor) LoadHist(window time.Duration) []Load {
+	m.init()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := int(window / Step)
+	if n <= 0 || n > len(m.load) {
+		n = len(m.load)
+	}
+	return append([]Load{}, m.load[len(m.load)-n:]...)
 }
 
 // readCPU — суммарные и простойные тики из /proc/stat.
@@ -291,14 +405,7 @@ func (m *Monitor) System() System {
 	if s.MemRSS == 0 {
 		s.MemRSS = ms.Sys
 	}
-	for _, p := range []string{"/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes"} {
-		if b, err := os.ReadFile(p); err == nil {
-			if v, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64); err == nil {
-				s.MemCgroup = v
-				break
-			}
-		}
-	}
+	s.MemCgroup = cgroupMem("/sys/fs/cgroup")
 	return s
 }
 
@@ -399,8 +506,9 @@ type Snapshot struct {
 	Outs    []Node         `json:"outs"`
 	Paths   []Path         `json:"paths"`
 	Conns   []Conn         `json:"conns"`
-	ByLine  map[string]int `json:"by_line"` // строка правила -> соединений (счётчики на странице правил)
-	Bytes   bool           `json:"bytes"`   // conntrack считает байты
+	ByLine  map[string]int `json:"by_line"`  // строка правила -> соединений (счётчики на странице правил)
+	ByProto map[string]int `json:"by_proto"` // tcp | udp | icmp | icmpv6 | other -> соединений клиентов
+	Bytes   bool           `json:"bytes"`    // conntrack считает байты
 }
 
 // Flows разбирает соединения клиентов; результат кешируется на 3 секунды.
@@ -445,7 +553,7 @@ func (m *Monitor) build(flows []Flow, source string, own map[netip.Addr]bool) Sn
 		groups[g.Name] = true
 	}
 
-	s := Snapshot{At: time.Now().Unix(), Source: source, ByLine: map[string]int{}}
+	s := Snapshot{At: time.Now().Unix(), Source: source, ByLine: map[string]int{}, ByProto: map[string]int{}}
 	nodes := map[string]*Node{}
 	paths := map[[3]string]*Path{}
 	node := func(id string, mk func() Node) *Node {
@@ -477,6 +585,7 @@ func (m *Monitor) build(flows []Flow, source string, own map[netip.Addr]bool) Sn
 			s.Bytes = true
 		}
 		s.Total++
+		s.ByProto[f.Proto]++
 		// устройство
 		devID, devName, devSub, devKind := "ip:"+f.Src.String(), f.Src.String(), "", "other"
 		for _, d := range devs {

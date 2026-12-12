@@ -2,11 +2,14 @@ package ros
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/netip"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -102,6 +105,10 @@ type Manager struct {
 	prevConn Conn
 	wake     chan struct{}
 	once     sync.Once
+	hostMu   sync.Mutex
+	host     Host
+	hostBusy bool
+	hostConn Conn
 }
 
 func (m *Manager) init() {
@@ -420,4 +427,118 @@ func (m *Manager) Leases(ctx context.Context, r store.Router) ([]Lease, error) {
 		return a.Less(b)
 	})
 	return out, nil
+}
+
+// Host — сведения о роутере для строки «Система» на «Обзоре».
+type Host struct {
+	Model    string `json:"model,omitempty"`     // board-name: «hAP ax^3», «CHR …»
+	Arch     string `json:"arch,omitempty"`      // architecture-name
+	Version  string `json:"version,omitempty"`   // версия RouterOS
+	CPULoad  int    `json:"cpu_load"`            // % по данным RouterOS
+	MemFree  uint64 `json:"mem_free,omitempty"`  // байт
+	MemTotal uint64 `json:"mem_total,omitempty"` // байт
+	CtMem    uint64 `json:"ct_mem,omitempty"`    // memory-current этого контейнера, если RouterOS его отдал
+	CtSize   uint64 `json:"ct_size,omitempty"`   // размер распакованного контейнера, если RouterOS его отдал
+	At       int64  `json:"at"`
+	Error    string `json:"error,omitempty"`
+}
+
+// hostTTL — как долго держать сведения о роутере: строка «Система» меняется редко,
+// а лишние запросы REST нагружают роутер.
+const hostTTL = 60 * time.Second
+
+// Host возвращает последние сведения о роутере и, если они старше минуты, обновляет
+// их в фоне (запрос к странице не ждёт REST). ok=false — подключение не настроено.
+// После смены настроек подключения прежние сведения сбрасываются.
+func (m *Manager) Host() (Host, bool) {
+	m.init()
+	// адрес и пользователь заданы по умолчанию у всех, подключение настроено, когда есть пароль
+	r := m.Store.Snapshot().RouterSettings()
+	if r.URL == "" || r.User == "" || r.Pass == "" {
+		return Host{}, false
+	}
+	m.hostMu.Lock()
+	defer m.hostMu.Unlock()
+	if conn := connOf(r); conn != m.hostConn {
+		m.host, m.hostConn = Host{}, conn // другой роутер или пароль: старые сведения не показываем
+	}
+	if !m.hostBusy && (m.host.At == 0 || time.Since(time.Unix(m.host.At, 0)) >= hostTTL) {
+		m.hostBusy = true
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			h := m.fetchHost(ctx, r)
+			m.hostMu.Lock()
+			if connOf(r) == m.hostConn {
+				m.host = h
+			}
+			m.hostBusy = false
+			m.hostMu.Unlock()
+		}()
+	}
+	return m.host, true
+}
+
+func (m *Manager) fetchHost(ctx context.Context, r store.Router) Host {
+	h := Host{At: time.Now().Unix()}
+	c, err := m.NewClient(connOf(r))
+	if err == nil {
+		var data []byte
+		if data, err = c.do(ctx, http.MethodGet, "/system/resource", nil); err == nil {
+			var res map[string]string
+			if err = json.Unmarshal(data, &res); err == nil {
+				h.Model, h.Arch, h.Version = res["board-name"], res["architecture-name"], res["version"]
+				h.CPULoad, _ = strconv.Atoi(res["cpu-load"])
+				h.MemFree, _ = strconv.ParseUint(res["free-memory"], 10, 64)
+				h.MemTotal, _ = strconv.ParseUint(res["total-memory"], 10, 64)
+			}
+		}
+		// свой контейнер: по имени или по каталогу; нет прав или поля — просто без этих чисел
+		if rows, e := c.Print(ctx, "/container", nil); e == nil {
+			for _, row := range rows {
+				if ContainerRowIsOurs(row) {
+					h.CtMem = parseSize(row["memory-current"])
+					h.CtSize = parseSize(row["container-size"])
+					break
+				}
+			}
+		}
+	}
+	if err != nil {
+		h.Error = err.Error()
+	}
+	return h
+}
+
+// ContainerRowIsOurs — строка /container этого приложения: имя awg31 (install-container.rsc)
+// или app-awg31 (/app), либо каталог с awg31 в пути.
+func ContainerRowIsOurs(row Row) bool {
+	n := row["name"]
+	if n == "awg31" || strings.HasSuffix(n, "awg31") {
+		return true
+	}
+	return strings.Contains(row["root-dir"], "/awg31/") || strings.HasSuffix(row["root-dir"], "/awg31")
+}
+
+// parseSize читает размер из ответа RouterOS: «17998848», «17.2MiB», «8.7MiB», «512KiB».
+func parseSize(v string) uint64 {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	mul := float64(1)
+	for _, u := range []struct {
+		s string
+		m float64
+	}{{"GiB", 1 << 30}, {"MiB", 1 << 20}, {"KiB", 1 << 10}, {"B", 1}} {
+		if strings.HasSuffix(v, u.s) {
+			v, mul = strings.TrimSuffix(v, u.s), u.m
+			break
+		}
+	}
+	f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+	if err != nil || f < 0 {
+		return 0
+	}
+	return uint64(f * mul)
 }

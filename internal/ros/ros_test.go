@@ -47,7 +47,7 @@ func (f *fakeROS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/system/identity":
 		write(map[string]string{"name": "hAP"})
 	case path == "/system/resource":
-		write(map[string]string{"version": "7.21", "architecture-name": "arm64"})
+		write(map[string]string{"version": "7.21", "architecture-name": "arm64", "board-name": "hAP ax^3", "cpu-load": "6", "free-memory": "268435456", "total-memory": "1073741824"})
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/print"):
 		var body struct {
 			Query []string `json:".query"`
@@ -498,5 +498,68 @@ func TestSetRemoveRejectUnexpectedID(t *testing.T) {
 	}
 	if err := c.Remove(context.Background(), "/ip/firewall/address-list", "*1A"); err != nil || hits != 1 {
 		t.Fatalf("корректный .id: %v, запросов %d", err, hits)
+	}
+}
+
+func TestHostInfoCachedAndAsync(t *testing.T) {
+	f := newFakeROS()
+	f.tables["/container"] = []map[string]string{
+		{"name": "pihole", "root-dir": "usb1/pihole", "memory-current": "50MiB"},
+		{"name": "awg31", "root-dir": "pcie1/awg31/root", "memory-current": "8.7MiB", "container-size": "17.2MiB"},
+	}
+	srv, pin := tlsServer(t, f)
+	st, _ := store.Open(t.TempDir())
+	m := &Manager{Store: st}
+	if _, ok := m.Host(); ok {
+		t.Fatal("без подключения к роутеру сведений нет")
+	}
+	r := store.DefaultRouter()
+	r.URL, r.Pass, r.PinSHA256 = srv.URL, "secret", pin
+	_ = st.Update(func(s *store.State) error { s.Router = &r; return nil })
+	h, ok := m.Host()
+	if !ok || h.At != 0 {
+		t.Fatalf("первый вызов не ждёт REST: %+v %v", h, ok)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for h.At == 0 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+		h, _ = m.Host()
+	}
+	if h.Model != "hAP ax^3" || h.Arch != "arm64" || h.Version != "7.21" || h.CPULoad != 6 || h.MemTotal != 1<<30 || h.MemFree != 256<<20 || h.Error != "" {
+		t.Fatalf("сведения о роутере: %+v", h)
+	}
+	if h.CtMem != parseSize("8.7MiB") || h.CtMem < 9_000_000 || h.CtSize < 18_000_000 || h.CtSize > 18_100_000 {
+		t.Fatalf("свой контейнер (не pihole): %+v", h)
+	}
+	f.mu.Lock()
+	n := len(f.calls)
+	f.mu.Unlock()
+	_, _ = m.Host()
+	time.Sleep(50 * time.Millisecond)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.calls) != n {
+		t.Fatalf("в течение минуты повторных запросов нет: %v", f.calls[n:])
+	}
+	r.Pass = "other"
+	_ = st.Update(func(s *store.State) error { s.Router = &r; return nil })
+	if h, ok := m.Host(); !ok || h.At != 0 || h.Model != "" {
+		t.Fatalf("после смены подключения прежние сведения не показываются: %+v", h)
+	}
+}
+
+func TestParseSizeAndOurContainer(t *testing.T) {
+	for in, want := range map[string]uint64{"17998848": 17998848, "512KiB": 512 << 10, "2GiB": 2 << 30, "1.5MiB": 3 << 19, "": 0, "abc": 0, "-1MiB": 0} {
+		if got := parseSize(in); got != want {
+			t.Errorf("parseSize(%q) = %d, нужно %d", in, got, want)
+		}
+	}
+	for row, want := range map[[2]string]bool{
+		{"awg31", ""}: true, {"app-awg31", ""}: true, {"x", "usb1/awg31/root"}: true, {"x", "disk/awg31"}: true,
+		{"pihole", "usb1/pihole"}: false, {"awg31x", "usb1/awg31x"}: false,
+	} {
+		if got := ContainerRowIsOurs(Row{"name": row[0], "root-dir": row[1]}); got != want {
+			t.Errorf("%v: %v", row, got)
+		}
 	}
 }

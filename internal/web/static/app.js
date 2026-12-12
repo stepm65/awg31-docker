@@ -97,6 +97,13 @@ const I18N = {
     ovNoRules: "По правилам сейчас нет соединений.", ovConnsHint: "Соединений клиентов через туннель", ovBalance: "балансировка", ovOrdered: "по порядку", ssWorking: "работает", ssIdle: "нет туннелей", ssCpu: "Процессор", ssMem: "Память контейнера", ssConns: "Соединений клиентов", ssUptime: "Время работы",
     monTitle: "Мониторинг", monSub: "Трафик, устройства, правила и туннели по соединениям клиентов.",
     monTraffic: "Трафик", monWin15: "15 минут", monWin60: "1 час", monPeak: "пик", monDown: "загрузка", monUp: "отдача",
+    ovLoad: "Нагрузка", ovCpu: "CPU", ovMemSys: "ОЗУ системы", ovMemCt: "ОЗУ контейнера", ovLoadHint: "Процессор и память ядра, общего для контейнера и хоста (на MikroTik это роутер).",
+    ovSystem: "Система", ovModel: "Модель", ovArch: "Архитектура", ovRosVer: "RouterOS", ovAppVer: "Версия awg31", ovDisk: "Диск с данными", ovDiskFree: "{free} свободно из {total}", ovCtSize: "Контейнер на диске",
+    ovNoRouter: "Если контейнер работает на MikroTik, модель роутера и версию RouterOS покажет интеграция: настройте подключение на странице «RouterOS».", ovRouterErr: "RouterOS не ответил: {e}",
+    ovRoute: "Основной маршрут", ovRouteHint: "Через какой туннель или группу идёт трафик по умолчанию.", ovRouteNone: "Нет поднятых туннелей и групп.", ovRouteOff: "Выбор основного маршрута доступен в режиме шлюза.",
+    ovChAll: "Весь трафик", ovChVpn: "Через туннели", ovChannel: "Канал", ovDir: "Направление", ovDirBoth: "Оба направления", ovPeriod: "Период", ovWin5: "5 минут", ovWin30: "30 минут",
+    ovConns: "Соединения", ovConnsNote: "TCP {tcp} · UDP {udp}", ovConnsNone: "conntrack недоступен", ovRulesT: "Правила", ovRulesNote: "маршрутов в таблицах: {n}", ovRulesOff: "маршрутизация по правилам выключена",
+    ovLearned: "Адреса по доменам", ovLearnedNote: "выучено из ответов DNS", ovRos: "Адреса в RouterOS", ovRosNote: "постоянных {s} · временных {d}", ovRosOff: "интеграция выключена",
     monVpn: "через VPN", monNoData: "Замеров пока нет: первые точки появятся через несколько секунд.",
     monTopo: "Топология соединений", monDevices: "Устройства", monRules: "Правила", monOuts: "Выход",
     monConns: "соединений", monByConns: "По соединениям", monByBytes: "По объёму", monSearch: "Устройство, домен, правило или туннель",
@@ -355,6 +362,13 @@ const I18N = {
     ovNoRules: "No connections by rules right now.", ovConnsHint: "Client connections through the tunnel", ovBalance: "balance", ovOrdered: "ordered", ssWorking: "running", ssIdle: "no tunnels", ssCpu: "CPU", ssMem: "Container memory", ssConns: "Client connections", ssUptime: "Uptime",
     monTitle: "Monitoring", monSub: "Traffic, devices, rules and tunnels by client connections.",
     monTraffic: "Traffic", monWin15: "15 minutes", monWin60: "1 hour", monPeak: "peak", monDown: "download", monUp: "upload",
+    ovLoad: "Load", ovCpu: "CPU", ovMemSys: "System RAM", ovMemCt: "Container RAM", ovLoadHint: "CPU and memory of the kernel shared by the container and the host (on MikroTik, the router).",
+    ovSystem: "System", ovModel: "Model", ovArch: "Architecture", ovRosVer: "RouterOS", ovAppVer: "awg31 version", ovDisk: "Data disk", ovDiskFree: "{free} free of {total}", ovCtSize: "Container on disk",
+    ovNoRouter: "If the container runs on MikroTik, the integration shows the router model and RouterOS version: set up the connection on the RouterOS page.", ovRouterErr: "RouterOS did not answer: {e}",
+    ovRoute: "Primary route", ovRouteHint: "The tunnel or group that carries traffic by default.", ovRouteNone: "No tunnels or groups are up.", ovRouteOff: "Choosing the primary route needs gateway mode.",
+    ovChAll: "All traffic", ovChVpn: "Through tunnels", ovChannel: "Channel", ovDir: "Direction", ovDirBoth: "Both directions", ovPeriod: "Period", ovWin5: "5 minutes", ovWin30: "30 minutes",
+    ovConns: "Connections", ovConnsNote: "TCP {tcp} · UDP {udp}", ovConnsNone: "conntrack is not available", ovRulesT: "Rules", ovRulesNote: "routes in tables: {n}", ovRulesOff: "rule-based routing is off",
+    ovLearned: "Addresses from domains", ovLearnedNote: "learned from DNS answers", ovRos: "Addresses in RouterOS", ovRosNote: "permanent {s} · temporary {d}", ovRosOff: "integration is off",
     monVpn: "via VPN", monNoData: "No samples yet: the first points appear in a few seconds.",
     monTopo: "Connection topology", monDevices: "Devices", monRules: "Rules", monOuts: "Outbound",
     monConns: "connections", monByConns: "By connections", monByBytes: "By volume", monSearch: "Device, domain, rule or tunnel",
@@ -1044,7 +1058,9 @@ function pageOverview() {
       statCard(t("statRx"), fmtBytes(rx), rate("drx"), { tone: "rx", series: hist.slice(1).map((x) => x.drx) }),
       statCard(t("statTx"), fmtBytes(tx), rate("dtx"), { tone: "tx", series: hist.slice(1).map((x) => x.dtx) }),
       statCard(t("statHandshake"), hs ? fmtAgo(hs) : "—", t("statHandshakeNote"), { level: up && !stale ? (hsFresh ? "ok" : "warn") : null })),
+    ovCounters(),
     list.length ? overviewCards(list) : null,
+    list.length ? null : ovLoadSystem(),
     h("div", { class: "section-title" }, h("h2", {}, t("profilesTitle")),
       h("a", { href: "#/profiles" }, t("manageAll") + " →")),
     list.length ? h("div", { class: "inst-grid" }, list.map(profileCard)) : emptyState());
@@ -1082,9 +1098,11 @@ function overviewCards(list) {
   return [
     h("div", { class: "ov-grid" },
       h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, icon("activity", 18), " ", t("monTraffic")), more("#/monitor", t("navMonitor"))),
-        m ? [trafficHead(m.traffic.slice(-180)), trafficChart(m.traffic.slice(-180), { compact: true })] : h("div", { class: "loading" }, t("loading"))),
+        m ? ovTraffic(m) : h("div", { class: "loading" }, t("loading"))),
       h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, t("ovTunnels")), more("#/profiles", t("navAll"))),
+        ovRoute(),
         h("div", { class: "ov-list" }, groups.map(grpRow), list.slice().sort((a, b) => (b.primary ? 1 : 0) - (a.primary ? 1 : 0) || (b.up ? 1 : 0) - (a.up ? 1 : 0)).slice(0, 8).map(tunRow)))),
+    ovLoadSystem(),
     f && f.source !== "none" && h("div", { class: "ov-grid" },
       h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, t("ovRules")), more("#/policy", t("ovAllRules"))),
         rules.length ? h("div", { class: "ov-list" }, rules.map((r) => {
@@ -1099,6 +1117,127 @@ function overviewCards(list) {
           h("span", { class: "ov-ic" }, devIcon(d.kind, 15)), h("span", { class: "ov-name" }, d.name, h("span", { class: "sub mono" }, d.sub || "")),
           h("span", { class: "rt-hits" }, String(d.conns)), f.bytes ? h("span", { class: "ov-chip" }, fmtBytes(d.bytes)) : null))) : h("p", { class: "hint" }, t("monNoFlows")))),
   ];
+}
+
+const capFirst = (x) => (x ? x[0].toUpperCase() + x.slice(1) : x);
+const ovSelect = (id, label, val, opts, on) => h("select", { id, class: "cell-input", "data-nodirty": "", "aria-label": label, onchange: (e) => on(e.target.value) },
+  opts.map(([v, l]) => h("option", { value: v, selected: v === val }, l)));
+
+// «Обзор», плитки-счётчики: соединения (TCP/UDP), правила, адреса по доменам, записи в RouterOS.
+function ovCounters() {
+  const f = S.flows, c = (S.mon && S.mon.counts) || {}, pol = c.policy, ros = c.ros;
+  const ct = f && f.source !== "none", bp = (f && f.by_proto) || {};
+  const rosOn = ros && ros.mode && ros.mode !== "off";
+  return h("div", { class: "grid-stats ov-counters" },
+    statCard(t("ovConns"), ct ? String(f.total) : "—", ct ? t("ovConnsNote", { tcp: bp.tcp || 0, udp: bp.udp || 0 }) : t("ovConnsNone")),
+    pol ? statCard(t("ovRulesT"), String(pol.rules), pol.enabled ? t("ovRulesNote", { n: pol.routes }) : t("ovRulesOff")) : null,
+    pol ? statCard(t("ovLearned"), String(pol.learned), t("ovLearnedNote")) : null,
+    ros ? statCard(t("ovRos"), rosOn ? String(ros.static + ros.dynamic) : "—", rosOn ? t("ovRosNote", { s: ros.static, d: ros.dynamic }) : t("ovRosOff"), { level: rosOn && ros.error ? "warn" : null }) : null);
+}
+
+// «Обзор», трафик: канал (весь, через туннели, один туннель), направление и период.
+function ovSeries(pts, ch) {
+  if (ch === "all") return pts;
+  if (ch === "vpn") return pts.map((p) => ({ t: p.t, down: p.vdown, up: p.vup }));
+  return pts.map((p) => { const v = (p.tun && p.tun[ch]) || [0, 0]; return { t: p.t, down: v[0], up: v[1] }; });
+}
+function ovTraffic(m) {
+  const names = new Set();
+  for (const p of m.traffic || []) for (const k of Object.keys(p.tun || {})) names.add(k);
+  for (const p of profiles()) if (p.up) names.add(p.name);
+  const ch = S.ovCh === "vpn" || names.has(S.ovCh) ? S.ovCh : "all";
+  const dir = S.ovDir === "down" || S.ovDir === "up" ? S.ovDir : "both";
+  const win = S.monWin || 900;
+  const pts = ovSeries(m.traffic || [], ch);
+  const only = dir === "both" ? "" : dir;
+  return [
+    h("div", { class: "ov-ctl" },
+      ovSelect("ov-ch", t("ovChannel"), ch, [["all", t("ovChAll")], ["vpn", t("ovChVpn")], ...[...names].sort().map((n) => [n, n])], (v) => { S.ovCh = v; renderMain(); }),
+      ovSelect("ov-dir", t("ovDir"), dir, [["both", t("ovDirBoth")], ["down", capFirst(t("monDown"))], ["up", capFirst(t("monUp"))]], (v) => { S.ovDir = v; renderMain(); }),
+      ovSelect("ov-win", t("ovPeriod"), String(win), MON_WINDOWS(), (v) => { S.monWin = +v; loadMonitor(); })),
+    trafficHead(pts, only), trafficChart(pts, { compact: true, only, vpn: ch === "all" })];
+}
+const MON_WINDOWS = () => [["300", t("ovWin5")], ["900", t("monWin15")], ["1800", t("ovWin30")], ["3600", t("monWin60")]];
+
+// «Обзор»: выбор основного маршрута (туннель или группа) без перехода на другие страницы.
+function ovRoute() {
+  const net = (S.data && S.data.network) || {};
+  if (!net.gateway || !net.lan_iface) return null;
+  const ups = profiles().filter((p) => p.up).map((p) => p.name);
+  const groups = ((S.grp && S.grp.groups) || []).map((g) => g.name);
+  if (!ups.length && !groups.length) return h("p", { class: "hint ov-route-none" }, t("ovRouteNone"));
+  const cur = (S.data && S.data.primary) || "";
+  const known = groups.includes(cur) || ups.includes(cur);
+  const sel = h("select", { id: "ov-route", class: "cell-input", "data-nodirty": "", disabled: S.busy, onchange: (e) => {
+    const v = e.target.value, name = v.slice(2);
+    if (v.startsWith("g:")) doGroupPrimary(name); else doPrimary(name);
+  } },
+  known ? null : h("option", { value: "", selected: true, disabled: true }, cur || "—"),
+  groups.length ? h("optgroup", { label: t("navGroups") }, groups.map((n) => h("option", { value: "g:" + n, selected: n === cur }, n))) : null,
+  ups.length ? h("optgroup", { label: t("ovTunnels") }, ups.map((n) => h("option", { value: "p:" + n, selected: n === cur }, n))) : null);
+  return h("div", { class: "field ov-route" }, h("label", { for: "ov-route" }, t("ovRoute")), sel, h("p", { class: "hint" }, t("ovRouteHint")));
+}
+
+// «Обзор»: нагрузка (CPU, ОЗУ системы и контейнера) и строка «Система».
+function ovLoadSystem() {
+  const m = S.mon;
+  return h("div", { class: "ov-grid" },
+    h("div", { class: "card" }, h("h2", {}, icon("activity", 18), " ", t("ovLoad")),
+      m ? [loadHead(m.load || []), loadChart(m.load || []), h("p", { class: "hint" }, t("ovLoadHint"))] : h("div", { class: "loading" }, t("loading"))),
+    ovSystem(m));
+}
+const memPct = (p, k) => (p.mem_total ? (100 * p[k]) / p.mem_total : 0);
+function loadHead(pts) {
+  const p = pts.length ? pts[pts.length - 1] : null;
+  return h("div", { class: "tchart-head" },
+    h("span", { class: "rate-chip lc" }, t("ovCpu") + " " + (p ? Math.round(p.cpu) + "%" : "—")),
+    h("span", { class: "rate-chip lm" }, t("ovMemSys") + " " + (p && p.mem_total ? fmtBytes(p.mem_used) + " / " + fmtBytes(p.mem_total) : "—")),
+    h("span", { class: "rate-chip lt" }, t("ovMemCt") + " " + (p && p.ct_mem ? fmtBytes(p.ct_mem) : "—")));
+}
+function loadChart(pts) {
+  const box = h("div", { class: "tchart compact" });
+  if (!pts || pts.length < 2) { box.append(h("p", { class: "hint" }, t("monNoData"))); return box; }
+  const W = 1000, H = 150, n = pts.length;
+  const x = (i) => (i / (n - 1)) * W, y = (v) => H - 4 - (Math.min(100, Math.max(0, v)) / 100) * (H - 14);
+  const line = (f) => pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(f(p)).toFixed(1)).join(" ");
+  const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", class: "tchart-svg", "aria-hidden": "true" });
+  for (const fr of [0.25, 0.5, 0.75]) svg.append(svgEl("line", { x1: 0, x2: W, y1: (H * fr).toFixed(1), y2: (H * fr).toFixed(1), class: "grid" }));
+  svg.append(svgEl("path", { d: line((p) => memPct(p, "mem_used")), class: "l-mem" }), svgEl("path", { d: line((p) => memPct(p, "ct_mem")), class: "l-ct" }),
+    svgEl("path", { d: line((p) => p.cpu), class: "l-cpu" }));
+  const cursor = svgEl("line", { x1: 0, x2: 0, y1: 0, y2: H, class: "cursor", visibility: "hidden" });
+  svg.append(cursor);
+  const tip = h("div", { class: "tchart-tip", hidden: true });
+  const wrap = h("div", { class: "tchart-plot" }, svg, tip, h("span", { class: "tchart-max" }, "100%"));
+  wrap.addEventListener("mousemove", (e) => {
+    const r = wrap.getBoundingClientRect(), fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), i = Math.round(fx * (n - 1)), p = pts[i];
+    S.monHover = true;
+    cursor.setAttribute("x1", x(i)); cursor.setAttribute("x2", x(i)); cursor.setAttribute("visibility", "visible");
+    tip.hidden = false;
+    tip.replaceChildren(h("b", {}, fmtClock(p.t)), h("span", { class: "lc" }, t("ovCpu") + " " + Math.round(p.cpu) + "%"),
+      h("span", { class: "lm" }, t("ovMemSys") + " " + (p.mem_total ? fmtBytes(p.mem_used) : "—")), h("span", { class: "lt" }, t("ovMemCt") + " " + (p.ct_mem ? fmtBytes(p.ct_mem) : "—")));
+    const step = Math.round(fx * 20);
+    tip.className = "tchart-tip " + (step > 13 ? "r-" + (20 - step) : "l-" + step);
+  });
+  wrap.addEventListener("mouseleave", () => { S.monHover = false; tip.hidden = true; cursor.setAttribute("visibility", "hidden"); });
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => h("span", {}, fmtClock(pts[Math.round(f * (n - 1))].t)));
+  box.append(wrap, h("div", { class: "tchart-x" }, ticks));
+  return box;
+}
+function ovSystem(m) {
+  const hs = (m && m.host) || {}, r = hs.router;
+  const arch = { amd64: "x86_64", arm64: "arm64", arm: "arm" };
+  const item = (l, v) => h("div", { class: "sys-item" }, h("div", { class: "sys-l" }, l), h("div", { class: "sys-v" }, v || "—"));
+  return h("div", { class: "card ov-sys" }, h("h2", {}, icon("server", 18), " ", t("ovSystem")),
+    !m ? h("div", { class: "loading" }, t("loading")) : [
+      h("div", { class: "sys-grid" },
+        r ? item(t("ovModel"), r.model) : null,
+        item(t("ovArch"), (r && r.arch) || arch[hs.goarch] || hs.goarch),
+        r ? item(t("ovRosVer"), r.version) : null,
+        item(t("ovAppVer"), hs.version),
+        hs.disk_total ? item(t("ovDisk"), t("ovDiskFree", { free: fmtBytes(hs.disk_free), total: fmtBytes(hs.disk_total) })) : null,
+        r && r.ct_size ? item(t("ovCtSize"), fmtBytes(r.ct_size)) : null),
+      !r ? h("p", { class: "hint" }, t("ovNoRouter"), " ", h("a", { href: "#/router" }, "RouterOS →"))
+        : r.error ? h("p", { class: "hint" }, t("ovRouterErr", { e: r.error })) : null]);
 }
 
 function emptyState() {
@@ -2541,13 +2680,14 @@ function trafficChart(pts, o = {}) {
   const box = h("div", { class: "tchart" + (o.compact ? " compact" : "") });
   if (!pts || pts.length < 2) { box.append(h("p", { class: "hint" }, t("monNoData"))); return box; }
   const W = 1000, H = o.compact ? 150 : 200, n = pts.length;
-  const max = Math.max(1, ...pts.map((p) => Math.max(p.down, p.up)));
+  const only = o.only || "", showD = only !== "up", showU = only !== "down";
+  const max = Math.max(1, ...pts.map((p) => Math.max(showD ? p.down : 0, showU ? p.up : 0)));
   const x = (i) => (i / (n - 1)) * W, y = (v) => H - 4 - (v / max) * (H - 14);
   const line = (k) => pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p[k]).toFixed(1)).join(" ");
   const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", class: "tchart-svg", "aria-hidden": "true" });
   for (const fr of [0.25, 0.5, 0.75]) svg.append(svgEl("line", { x1: 0, x2: W, y1: (H * fr).toFixed(1), y2: (H * fr).toFixed(1), class: "grid" }));
-  svg.append(svgEl("path", { d: line("down") + " L" + W + " " + H + " L0 " + H + " Z", class: "a-down" }), svgEl("path", { d: line("down"), class: "l-down" }),
-    svgEl("path", { d: line("up") + " L" + W + " " + H + " L0 " + H + " Z", class: "a-up" }), svgEl("path", { d: line("up"), class: "l-up" }));
+  if (showD) svg.append(svgEl("path", { d: line("down") + " L" + W + " " + H + " L0 " + H + " Z", class: "a-down" }), svgEl("path", { d: line("down"), class: "l-down" }));
+  if (showU) svg.append(svgEl("path", { d: line("up") + " L" + W + " " + H + " L0 " + H + " Z", class: "a-up" }), svgEl("path", { d: line("up"), class: "l-up" }));
   const cursor = svgEl("line", { x1: 0, x2: 0, y1: 0, y2: H, class: "cursor", visibility: "hidden" });
   svg.append(cursor);
   const tip = h("div", { class: "tchart-tip", hidden: true });
@@ -2557,7 +2697,8 @@ function trafficChart(pts, o = {}) {
     S.monHover = true;
     cursor.setAttribute("x1", x(i)); cursor.setAttribute("x2", x(i)); cursor.setAttribute("visibility", "visible");
     tip.hidden = false;
-    tip.replaceChildren(h("b", {}, fmtClock(p.t)), h("span", { class: "d" }, "↓ " + fmtRate(p.down)), h("span", { class: "u" }, "↑ " + fmtRate(p.up)), h("span", { class: "v" }, t("monVpn") + " ↓ " + fmtRate(p.vdown)));
+    tip.replaceChildren(h("b", {}, fmtClock(p.t)), showD ? h("span", { class: "d" }, "↓ " + fmtRate(p.down)) : null, showU ? h("span", { class: "u" }, "↑ " + fmtRate(p.up)) : null,
+      o.vpn === false || p.vdown == null ? null : h("span", { class: "v" }, t("monVpn") + " ↓ " + fmtRate(p.vdown) + " ↑ " + fmtRate(p.vup)));
     // позиция подсказки — классом (CSP запрещает менять стиль из кода): 21 шаг по ширине
     const step = Math.round(fx * 20);
     tip.className = "tchart-tip " + (step > 13 ? "r-" + (20 - step) : "l-" + step);
@@ -2567,11 +2708,12 @@ function trafficChart(pts, o = {}) {
   box.append(wrap, h("div", { class: "tchart-x" }, ticks));
   return box;
 }
-function trafficHead(pts) {
+function trafficHead(pts, only) {
   const last = pts && pts.length ? pts[pts.length - 1] : { down: 0, up: 0 };
-  const peak = pts && pts.length ? Math.max(...pts.map((p) => Math.max(p.down, p.up))) : 0;
+  const showD = only !== "up", showU = only !== "down";
+  const peak = pts && pts.length ? Math.max(...pts.map((p) => Math.max(showD ? p.down : 0, showU ? p.up : 0))) : 0;
   return h("div", { class: "tchart-head" },
-    h("span", { class: "rate-chip d" }, "↓ " + fmtRate(last.down)), h("span", { class: "rate-chip u" }, "↑ " + fmtRate(last.up)),
+    showD ? h("span", { class: "rate-chip d" }, "↓ " + fmtRate(last.down)) : null, showU ? h("span", { class: "rate-chip u" }, "↑ " + fmtRate(last.up)) : null,
     h("span", { class: "tchart-peak" }, t("monPeak") + " ", h("b", {}, fmtRate(peak))));
 }
 
@@ -2716,7 +2858,7 @@ function pageMonitor() {
     h("div", { class: "card" },
       h("div", { class: "heading-row" }, h("h2", {}, icon("activity", 18), " ", t("monTraffic")),
         h("select", { class: "cell-input", "data-nodirty": "", "aria-label": t("monTraffic"), onchange: (e) => setWin(+e.target.value) },
-          h("option", { value: "900", selected: win === 900 }, t("monWin15")), h("option", { value: "3600", selected: win === 3600 }, t("monWin60")))),
+          MON_WINDOWS().map(([v, l]) => h("option", { value: v, selected: String(win) === v }, l)))),
       trafficHead(m.traffic), trafficChart(m.traffic)),
     h("div", { class: "card" },
       h("div", { class: "heading-row" }, h("h2", {}, t("monTopo")),
