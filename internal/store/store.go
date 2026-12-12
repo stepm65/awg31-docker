@@ -46,6 +46,20 @@ type Sub struct {
 	// LastNotice — замечание после успешной синхронизации (например, что из
 	// конфига удалены хуки). Не ошибка.
 	LastNotice string `json:"last_notice,omitempty"`
+	// Usage — трафик, лимит и срок из заголовка Subscription-Userinfo последнего ответа
+	// сервера подписки (панель 1.3+); nil — сервер их не присылает.
+	Usage *SubUsage `json:"usage,omitempty"`
+}
+
+// SubUsage — сведения подписки для карточки на «Обзоре»: трафик за период, лимит
+// (0 — без лимита), срок окончания (Unix, 0 — бессрочно) и когда они получены.
+type SubUsage struct {
+	Upload   int64     `json:"upload"`
+	Download int64     `json:"download"`
+	Total    int64     `json:"total"`
+	Expire   int64     `json:"expire"`
+	Title    string    `json:"title,omitempty"`
+	At       time.Time `json:"at"`
 }
 
 // Режимы резервирования туннелей.

@@ -46,17 +46,27 @@ func (f *fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte
 }
 
 type env struct {
-	svc *Service
-	st  *store.Store
-	run *fakeRunner
-	srv *httptest.Server
-	cur atomic.Value // текущий ответ сервера
+	svc  *Service
+	st   *store.Store
+	run  *fakeRunner
+	srv  *httptest.Server
+	cur  atomic.Value // текущий ответ сервера
+	info atomic.Value // заголовок Subscription-Userinfo ("" — не присылать)
+	code atomic.Int32 // код ответа вместо конфига (0 — обычный ответ)
 }
 
 func setup(t *testing.T) *env {
 	e := &env{run: &fakeRunner{}}
 	e.cur.Store(confWith("192.0.2.1:51820"))
 	e.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if v, _ := e.info.Load().(string); v != "" {
+			w.Header().Set("Subscription-Userinfo", v)
+			w.Header().Set("Profile-Title", "router-1")
+		}
+		if c := e.code.Load(); c != 0 {
+			w.WriteHeader(int(c))
+			return
+		}
 		body := e.cur.Load().(string)
 		sum := sha256.Sum256([]byte(body))
 		etag := `"` + hex.EncodeToString(sum[:4]) + `"`
@@ -745,5 +755,35 @@ func TestSyncWorksWithoutDeviceIDAndLogsOnce(t *testing.T) {
 	}
 	if strings.ContainsAny(about[0], "абвгдежзийклмнопрстуфхцчшщъыьэюя") {
 		t.Fatalf("сообщение журнала содержит кириллицу: %q", about[0])
+	}
+}
+
+func TestSyncKeepsSubscriptionUsage(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	usage := func() *store.SubUsage { return e.st.Snapshot().Subs["wg0"].Usage }
+	if _, err := e.svc.Sync(ctx, "wg0"); err != nil || usage() != nil {
+		t.Fatalf("сервер без заголовка: сведений нет (%v, %+v)", err, usage())
+	}
+	e.info.Store("upload=100; download=2000; total=10737418240; expire=1798761600")
+	if _, err := e.svc.Sync(ctx, "wg0"); err != nil {
+		t.Fatal(err)
+	}
+	u := usage()
+	if u == nil || u.Upload != 100 || u.Download != 2000 || u.Total != 10<<30 || u.Expire != 1798761600 || u.Title != "router-1" || u.At.IsZero() {
+		t.Fatalf("сведения с ответом 304: %+v", u)
+	}
+	e.info.Store("upload=100; download=9999; total=0; expire=0")
+	e.code.Store(http.StatusForbidden)
+	if _, err := e.svc.Sync(ctx, "wg0"); err == nil {
+		t.Fatal("403 — ошибка синхронизации")
+	}
+	if u := usage(); u == nil || u.Download != 9999 || u.Total != 0 {
+		t.Fatalf("с ответом 403 (клиент выключен) сведения тоже обновляются: %+v", u)
+	}
+	e.code.Store(0)
+	e.info.Store("")
+	if _, err := e.svc.Sync(ctx, "wg0"); err != nil || usage() != nil {
+		t.Fatalf("сервер перестал присылать заголовок: прежние цифры убираются (%v, %+v)", err, usage())
 	}
 }

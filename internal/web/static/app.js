@@ -104,6 +104,9 @@ const I18N = {
     ovChAll: "Весь трафик", ovChVpn: "Через туннели", ovChannel: "Канал", ovDir: "Направление", ovDirBoth: "Оба направления", ovPeriod: "Период", ovWin5: "5 минут", ovWin30: "30 минут",
     ovConns: "Соединения", ovConnsNote: "TCP {tcp} · UDP {udp}", ovConnsNone: "conntrack недоступен", ovRulesT: "Правила", ovRulesNote: "маршрутов в таблицах: {n}", ovRulesOff: "маршрутизация по правилам выключена",
     ovLearned: "Адреса по доменам", ovLearnedNote: "выучено из ответов DNS", ovRos: "Адреса в RouterOS", ovRosNote: "постоянных {s} · временных {d}", ovRosOff: "интеграция выключена",
+    ovSubs: "Подписки", ovSubTraffic: "Трафик", ovSubLeft: "До окончания", ovSubForever: "бессрочно", ovSubDays: "{d} дн. · до {date}", ovSubToday: "сегодня · до {date}",
+    ovSubExpired: "срок истёк", ovSubQuota: "лимит исчерпан", ovSubOf: "{used} из {total}", ovSubUnlim: "{used} · без лимита", ovSubUpDown: "↑ {up} · ↓ {down}",
+    ovSubAt: "по данным сервера подписки на {at}",
     monVpn: "через VPN", monNoData: "Замеров пока нет: первые точки появятся через несколько секунд.",
     monTopo: "Топология соединений", monDevices: "Устройства", monRules: "Правила", monOuts: "Выход",
     monConns: "соединений", monByConns: "По соединениям", monByBytes: "По объёму", monSearch: "Устройство, домен, правило или туннель",
@@ -369,6 +372,9 @@ const I18N = {
     ovChAll: "All traffic", ovChVpn: "Through tunnels", ovChannel: "Channel", ovDir: "Direction", ovDirBoth: "Both directions", ovPeriod: "Period", ovWin5: "5 minutes", ovWin30: "30 minutes",
     ovConns: "Connections", ovConnsNote: "TCP {tcp} · UDP {udp}", ovConnsNone: "conntrack is not available", ovRulesT: "Rules", ovRulesNote: "routes in tables: {n}", ovRulesOff: "rule-based routing is off",
     ovLearned: "Addresses from domains", ovLearnedNote: "learned from DNS answers", ovRos: "Addresses in RouterOS", ovRosNote: "permanent {s} · temporary {d}", ovRosOff: "integration is off",
+    ovSubs: "Subscriptions", ovSubTraffic: "Traffic", ovSubLeft: "Until the end", ovSubForever: "no end date", ovSubDays: "{d} d · until {date}", ovSubToday: "today · until {date}",
+    ovSubExpired: "expired", ovSubQuota: "limit reached", ovSubOf: "{used} of {total}", ovSubUnlim: "{used} · no limit", ovSubUpDown: "↑ {up} · ↓ {down}",
+    ovSubAt: "as reported by the subscription server at {at}",
     monVpn: "via VPN", monNoData: "No samples yet: the first points appear in a few seconds.",
     monTopo: "Connection topology", monDevices: "Devices", monRules: "Rules", monOuts: "Outbound",
     monConns: "connections", monByConns: "By connections", monByBytes: "By volume", monSearch: "Device, domain, rule or tunnel",
@@ -1059,6 +1065,7 @@ function pageOverview() {
       statCard(t("statTx"), fmtBytes(tx), rate("dtx"), { tone: "tx", series: hist.slice(1).map((x) => x.dtx) }),
       statCard(t("statHandshake"), hs ? fmtAgo(hs) : "—", t("statHandshakeNote"), { level: up && !stale ? (hsFresh ? "ok" : "warn") : null })),
     ovCounters(),
+    ovSubs(),
     list.length ? overviewCards(list) : null,
     list.length ? null : ovLoadSystem(),
     h("div", { class: "section-title" }, h("h2", {}, t("profilesTitle")),
@@ -1240,6 +1247,34 @@ function ovSystem(m) {
         : r.error ? h("p", { class: "hint" }, t("ovRouterErr", { e: r.error })) : null]);
 }
 
+// Подписки (панель 1.3+, Subscription-Userinfo): трафик за период, лимит и срок.
+function subUsageInfo(u) {
+  const used = (u.upload || 0) + (u.download || 0), now = Date.now() / 1000;
+  const state = u.expire && u.expire <= now ? "expired" : u.total && used >= u.total ? "quota" : "ok";
+  const date = u.expire ? new Date(u.expire * 1000).toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU") : "";
+  const days = u.expire ? Math.floor((u.expire - now) / 86400) : 0;
+  return {
+    used, state, pct: u.total ? Math.min(100, Math.round((100 * used) / u.total)) : null,
+    traffic: u.total ? t("ovSubOf", { used: fmtBytes(used), total: fmtBytes(u.total) }) : t("ovSubUnlim", { used: fmtBytes(used) }),
+    left: !u.expire ? t("ovSubForever") : state === "expired" ? t("ovSubExpired") + " · " + date : days < 1 ? t("ovSubToday", { date }) : t("ovSubDays", { d: days, date }),
+  };
+}
+function subUsageBlock(name, u) {
+  const i = subUsageInfo(u);
+  return h("div", { class: "sub-usage", "data-level": i.state === "ok" ? null : "crit" },
+    h("div", { class: "sub-usage-head" }, h("b", {}, name, u.title && u.title !== name ? h("span", { class: "muted" }, " · " + u.title) : null), i.state !== "ok" ? h("span", { class: "pill pill-off" }, t(i.state === "expired" ? "ovSubExpired" : "ovSubQuota")) : null),
+    h("div", { class: "sub-usage-row" }, h("span", { class: "sys-l" }, t("ovSubTraffic")), h("span", { class: "sys-v" }, i.traffic)),
+    i.pct != null ? h("div", { class: "sub-bar", role: "img", "aria-label": i.pct + "%" }, h("span", { class: "sub-bar-fill w-" + Math.round(i.pct / 5) * 5 })) : null,
+    h("div", { class: "sub-usage-row" }, h("span", { class: "sys-l" }, t("ovSubLeft")), h("span", { class: "sys-v" }, i.left)),
+    h("div", { class: "sub-usage-note" }, t("ovSubUpDown", { up: fmtBytes(u.upload || 0), down: fmtBytes(u.download || 0) })));
+}
+function ovSubs() {
+  const list = profiles().filter((p) => p.subscription && p.subscription.usage);
+  if (!list.length) return null;
+  return h("div", { class: "card ov-subs" }, h("div", { class: "heading-row" }, h("h2", {}, icon("link", 18), " ", t("ovSubs"))),
+    h("div", { class: "sub-usage-grid" }, list.map((p) => h("a", { class: "sub-usage-link", href: "#/p/" + encodeURIComponent(p.name) + "/sub" }, subUsageBlock(p.name, p.subscription.usage)))));
+}
+
 function emptyState() {
   return h("div", { class: "card empty" }, icon("server", 32), h("strong", {}, t("noProfiles")), h("p", {}, t("noProfilesHint")),
     h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus", 16), t("addProfile")));
@@ -1390,6 +1425,7 @@ function tabSub(p) {
     h("div", { class: "card" }, h("h2", {}, t("subTitle")), h("p", { class: "card-hint" }, t("subHint")),
       h("p", { class: "info-line" }, icon("lock", 16), h("span", {}, t("subBind"))),
       sub && kv([[t("subLast"), fmtDate(sub.last_sync)], [t("subPinState"), sub.pin_sha256 ? shortKey(sub.pin_sha256) : (sub.insecure_tls ? t("subTlsInsecure") : t("subTlsOk"))]]),
+      sub && sub.usage && [subUsageBlock(p.name, sub.usage), h("p", { class: "hint" }, t("ovSubAt", { at: fmtDate(sub.usage.at) }))],
       h("form", { onsubmit: save },
         h("div", { class: "field" }, h("label", { for: "sub-url" }, t("subUrl")), url, sub && h("span", { class: "hint" }, t("subUrlKeep"))),
         h("div", { class: "fields-grid" },

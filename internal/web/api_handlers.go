@@ -27,6 +27,8 @@ type SubView struct {
 	LastSync    time.Time `json:"last_sync,omitempty"`
 	LastError   string    `json:"last_error,omitempty"`
 	Notice      string    `json:"notice,omitempty"`
+	// Usage — трафик, лимит и срок от сервера подписки (панель 1.3+).
+	Usage *store.SubUsage `json:"usage,omitempty"`
 }
 
 // ProfileView — профиль для UI. Приватные ключи и PSK никогда не включаются.
@@ -103,7 +105,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 			pv.Sub = &SubView{
 				URL: subfetch.MaskURL(sub.URL), TokenSet: sub.Token != "", PinSHA256: sub.PinSHA256,
 				InsecureTLS: sub.InsecureTLS, IntervalMin: sub.IntervalMin,
-				LastSync: sub.LastSync, LastError: sub.LastError, Notice: sub.LastNotice,
+				LastSync: sub.LastSync, LastError: sub.LastError, Notice: sub.LastNotice, Usage: sub.Usage,
 			}
 		}
 		profiles = append(profiles, pv)

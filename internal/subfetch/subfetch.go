@@ -17,15 +17,68 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 // MaxBody — максимальный размер ответа.
 const MaxBody = 1 << 20
 
 // Options — параметры загрузки.
+// Usage — заголовок Subscription-Userinfo (и Profile-Title), которым панель
+// awg31-installer 1.3+ и другие серверы подписок сообщают трафик, лимит и срок.
+type Usage struct {
+	Upload, Download, Total, Expire int64
+	Title                           string
+}
+
+// ParseUsage разбирает «upload=1; download=2; total=0; expire=0». Неизвестные ключи
+// пропускаются, отрицательные и нечисловые значения считаются отсутствующими.
+// ok=false — заголовка нет или в нём нет ни одного известного ключа.
+func ParseUsage(h http.Header) (Usage, bool) {
+	var u Usage
+	v := h.Get("Subscription-Userinfo")
+	if v == "" {
+		return u, false
+	}
+	seen := false
+	for _, part := range strings.Split(v, ";") {
+		k, val, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !ok {
+			continue
+		}
+		n, err := strconv.ParseInt(strings.TrimSpace(val), 10, 64)
+		if err != nil || n < 0 {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(k)) {
+		case "upload":
+			u.Upload, seen = n, true
+		case "download":
+			u.Download, seen = n, true
+		case "total":
+			u.Total, seen = n, true
+		case "expire":
+			u.Expire, seen = n, true
+		}
+	}
+	if !seen {
+		return Usage{}, false
+	}
+	t := strings.TrimSpace(h.Get("Profile-Title"))
+	if strings.HasPrefix(t, "base64:") { // так его пишут некоторые серверы; для карточки не нужен
+		t = ""
+	}
+	if len(t) > 64 || !utf8.ValidString(t) {
+		t = ""
+	}
+	u.Title = t
+	return u, true
+}
+
 type Options struct {
 	URL   string
 	Token string // отправляется как Authorization: Bearer, а не в URL
@@ -46,6 +99,9 @@ type Options struct {
 	// другим устройствам 409. Пустой — заголовка нет, привязки нет.
 	DeviceID string
 	Timeout  time.Duration
+	// OnUsage вызывается на каждый полученный ответ сервера (любой код): со сведениями
+	// из Subscription-Userinfo или с ok=false, если их нет.
+	OnUsage func(u Usage, ok bool)
 }
 
 // DeviceHeader — заголовок, в котором роутер сообщает панели свой идентификатор
@@ -314,6 +370,11 @@ func Fetch(ctx context.Context, o Options, etag string) (body, newETag string, n
 		return "", "", false, explain(u.Host, stripURL(err))
 	}
 	defer resp.Body.Close()
+	// трафик и срок приходят и с 304, и с 403 (клиент выключен: лимит или срок вышли)
+	if o.OnUsage != nil {
+		us, ok := ParseUsage(resp.Header)
+		o.OnUsage(us, ok)
+	}
 	// запрос отменили, пока шёл ответ: результат уже никому не нужен, и отмена
 	// должна дойти до вызывающего как отмена, а не как «пустой ответ»
 	if err := req.Context().Err(); err != nil {

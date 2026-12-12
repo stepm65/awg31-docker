@@ -691,3 +691,21 @@ form+.card,form+.flash{margin-top:18px}
 .sys-v{margin-top:3px;font-weight:600;overflow-wrap:anywhere}
 .ov-sys .hint{margin:16px 0 0}
 @media(max-width:640px){.ov-ctl .cell-input{flex:1 1 140px}}
+
+/* «Обзор» и вкладка подписки: трафик, лимит и срок от сервера подписки (Subscription-Userinfo) */
+.ov-subs{margin-top:20px}
+.sub-usage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.sub-usage-link{color:inherit;text-decoration:none}
+.sub-usage{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--line-soft);border-radius:var(--r-m);background:var(--surface-high)}
+.sub-usage-link:hover .sub-usage{border-color:var(--outline-var)}
+.sub-usage[data-level="crit"]{border-color:hsl(0 45% 40%)}
+.sub-usage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.sub-usage-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub-usage-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.sub-usage-row .sys-v{margin:0;text-align:right;font-family:var(--font-mono);font-size:13px}
+.sub-usage-note{color:var(--muted2);font:12px var(--font-mono)}
+.sub-bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden}
+.sub-bar-fill{display:block;height:100%;background:var(--primary)}
+.sub-usage[data-level="crit"] .sub-bar-fill{background:hsl(0 70% 62%)}
+.stack .sub-usage{margin:14px 0 6px}
+.sub-bar-fill.w-0{width:0%}.sub-bar-fill.w-5{width:5%}.sub-bar-fill.w-10{width:10%}.sub-bar-fill.w-15{width:15%}.sub-bar-fill.w-20{width:20%}.sub-bar-fill.w-25{width:25%}.sub-bar-fill.w-30{width:30%}.sub-bar-fill.w-35{width:35%}.sub-bar-fill.w-40{width:40%}.sub-bar-fill.w-45{width:45%}.sub-bar-fill.w-50{width:50%}.sub-bar-fill.w-55{width:55%}.sub-bar-fill.w-60{width:60%}.sub-bar-fill.w-65{width:65%}.sub-bar-fill.w-70{width:70%}.sub-bar-fill.w-75{width:75%}.sub-bar-fill.w-80{width:80%}.sub-bar-fill.w-85{width:85%}.sub-bar-fill.w-90{width:90%}.sub-bar-fill.w-95{width:95%}.sub-bar-fill.w-100{width:100%}

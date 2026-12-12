@@ -509,3 +509,29 @@ func TestSameServer(t *testing.T) {
 		}
 	}
 }
+
+func TestParseUsage(t *testing.T) {
+	h := http.Header{}
+	if _, ok := ParseUsage(h); ok {
+		t.Fatal("без заголовка")
+	}
+	h.Set("Subscription-Userinfo", " upload=12 ;download=34; TOTAL=56; expire=78; extra=9")
+	h.Set("Profile-Title", "client-1")
+	u, ok := ParseUsage(h)
+	if !ok || u != (Usage{Upload: 12, Download: 34, Total: 56, Expire: 78, Title: "client-1"}) {
+		t.Fatalf("%+v %v", u, ok)
+	}
+	h.Set("Subscription-Userinfo", "upload=-1; download=x; total=5")
+	if u, ok := ParseUsage(h); !ok || u.Upload != 0 || u.Download != 0 || u.Total != 5 {
+		t.Fatalf("отрицательные и нечисловые значения пропускаются: %+v %v", u, ok)
+	}
+	h.Set("Subscription-Userinfo", "foo=1; bar")
+	if _, ok := ParseUsage(h); ok {
+		t.Fatal("ни одного известного ключа")
+	}
+	h.Set("Subscription-Userinfo", "total=1")
+	h.Set("Profile-Title", "base64:Y2xpZW50")
+	if u, _ := ParseUsage(h); u.Title != "" {
+		t.Fatalf("base64-заголовок не показывается: %q", u.Title)
+	}
+}

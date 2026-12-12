@@ -122,11 +122,17 @@ func (s *Service) Sync(ctx context.Context, name string) (changed bool, err erro
 		return false, errors.New("для профиля не настроена подписка")
 	}
 
+	// сведения о трафике и сроке из последнего ответа сервера (панель 1.3+)
+	var usage *store.SubUsage
+	answered := false
 	record := func(newETag, notice string, syncErr error) {
 		_ = s.Store.Update(func(st *store.State) error {
 			x, ok := st.Subs[name]
 			if !ok {
 				return nil
+			}
+			if answered {
+				x.Usage = usage // сервер ответил без заголовка: прежние цифры больше не верны
 			}
 			x.LastSync = s.clock()
 			x.LastError = ""
@@ -150,6 +156,12 @@ func (s *Service) Sync(ctx context.Context, name string) (changed bool, err erro
 	fetchOpts := subfetch.Options{
 		URL: sub.URL, Token: sub.Token, PinSHA256: sub.PinSHA256, InsecureTLS: sub.InsecureTLS,
 		AllowHTTP: s.AllowHTTP, AllowLoopback: s.AllowLoopback, DeviceID: s.deviceID(),
+		OnUsage: func(u subfetch.Usage, ok bool) {
+			answered, usage = true, nil
+			if ok {
+				usage = &store.SubUsage{Upload: u.Upload, Download: u.Download, Total: u.Total, Expire: u.Expire, Title: u.Title, At: s.clock()}
+			}
+		},
 	}
 	body, etag, notModified, err := subfetch.Fetch(ctx, fetchOpts, sub.ETag)
 
