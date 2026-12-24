@@ -889,7 +889,7 @@ async function refresh(quiet) {
     if (!quiet) say("error", e.message);
   }
   // Открытое меню строки не закрываем перерисовкой по таймеру.
-  if (quiet) { renderSide(); if (!S.dirty && !S.busy && !document.querySelector(".row-menu[open]") && !rtTyping() && !onPage("log")) renderMain(); } else { renderSide(); renderMain(); }
+  if (quiet) { renderSide(); if (!S.dirty && !S.busy && !interacting() && !onPage("log")) renderMain(); } else { renderSide(); renderMain(); }
 }
 
 async function boot() {
@@ -1642,11 +1642,11 @@ function pageBackup() {
 async function loadFailover(quiet) {
   try {
     S.fo = await api("GET", "/api/failover");
-    if (!S.foEdit || !S.dirty) S.foEdit = { settings: { ...S.fo.settings }, order: [...(S.fo.order || [])] };
+    if (!keepDraft(S.foEdit)) S.foEdit = { settings: { ...S.fo.settings }, order: [...(S.fo.order || [])] };
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (onPage("failover") && !S.dirty && !S.busy && !rtTyping()) renderMain();
+  if (onPage("failover") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 
 function foStatePill(hh) {
@@ -1713,11 +1713,11 @@ const cloneGroups = (gs) => (gs || []).map((g) => ({ name: g.name, mode: g.mode,
 async function loadGroups(quiet) {
   try {
     S.grp = await api("GET", "/api/groups");
-    if (!S.grpEdit || !S.dirty) S.grpEdit = { groups: cloneGroups(S.grp.groups) };
+    if (!keepDraft(S.grpEdit)) S.grpEdit = { groups: cloneGroups(S.grp.groups) };
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (onPage("groups") && !S.dirty && !S.busy && !rtTyping()) renderMain();
+  if (onPage("groups") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 
 const doGroupPrimary = (name) => act(async () => {
@@ -1952,6 +1952,12 @@ function rtTyping() {
   const a = document.activeElement;
   return !!(!onPage("overview", "monitor", "map") && a && mainEl && mainEl.contains(a) && !/^(checkbox|file)$/.test(a.type) && /^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName));
 }
+
+// Человек что-то делает на странице: поле или список в фокусе, открыто меню или диалог, строку тащат.
+const interacting = () => rtTyping() || rtDialogOpen() || !!document.querySelector(".row-menu[open]") || !!(S.rt && S.rt.drag);
+// Фоновое обновление не подменяет черновик настроек: поля на экране держат ссылки на него, и выбор,
+// сделанный в уже открытом списке, попал бы в выброшенную копию.
+const keepDraft = (draft) => !!draft && (S.dirty || interacting());
 
 // Названия каталога на языке интерфейса (у большинства сервисов это бренд, он не переводится).
 const svcName = (s) => (s.id === "ru" ? t("svcRu") : s.id === "private" ? t("svcPrivate") : s.name);
@@ -2503,11 +2509,12 @@ async function loadPolicy(quiet) {
   const first = !S.polEdit, gen = polGen;
   try {
     const v = await api("GET", "/api/policy");
+    if (first || !S.grp) try { S.grp = await api("GET", "/api/groups"); } catch (_) { /* группы нужны только для списка «Куда» */ }
+    if (first || !S.dev) try { S.dev = await api("GET", "/api/devices"); } catch (_) { /* устройства нужны только для правил по устройствам */ }
+    // дальше без ожиданий: черновик и страница меняются вместе
     if (gen !== polGen) return;
     S.pol = v;
-    // Пока открыт диалог сервиса или есть несохранённые правки, модель правил не пересоздаётся:
-    // диалог держит ссылку на неё, и добавленное в него пропало бы.
-    if (!S.polEdit || !(S.dirty || rtDialogOpen())) { S.polEdit = { ...S.pol.settings }; rtReset(); }
+    if (!keepDraft(S.polEdit)) { S.polEdit = { ...S.pol.settings }; rtReset(); }
     if (S.importRules != null && S.route.page === "policy") {
       // правила из файла (меню «⋯» → «Импорт»): в редактор, сохраняет человек
       S.polEdit.rules = S.importRules; S.importRules = null; rtReset(); S.dirty = true;
@@ -2516,9 +2523,7 @@ async function loadPolicy(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (first || !S.grp) try { S.grp = await api("GET", "/api/groups"); } catch (_) { /* группы нужны только для списка «Куда» */ }
-  if (first || !S.dev) try { S.dev = await api("GET", "/api/devices"); } catch (_) { /* устройства нужны только для правил по устройствам */ }
-  if (onPage("policy", "lists") && !S.dirty && !S.busy && !rtTyping() && !rtDialogOpen()) renderMain();
+  if (onPage("policy", "lists") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 
 /* ---------- журнал ---------- */
@@ -2761,7 +2766,7 @@ async function loadMonitor(quiet) {
 async function loadFlows(quiet) {
   try { S.flows = await api("GET", "/api/monitor/flows"); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
   if (onPage("map", "overview") && !S.busy && document.activeElement !== document.getElementById("mon-q") && !S.monHover && !document.querySelector(".row-menu[open]")) renderMain();
-  if (onPage("policy") && !S.dirty && !S.busy && !rtTyping() && !rtDialogOpen()) rtDraw();
+  if (onPage("policy") && !S.dirty && !S.busy && !interacting()) rtDraw();
 }
 const fmtRate = (bps) => {
   const bits = (Number(bps) || 0) * 8;
@@ -3008,11 +3013,11 @@ function guessKind(name) {
 async function loadDevices(quiet) {
   try {
     S.dev = await api("GET", "/api/devices");
-    if (!S.devEdit || !S.dirty) S.devEdit = S.dev.devices.map((d) => ({ ...d }));
+    if (!keepDraft(S.devEdit)) S.devEdit = S.dev.devices.map((d) => ({ ...d }));
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (onPage("devices", "trace") && !S.dirty && !S.busy && !rtTyping()) renderMain();
+  if (onPage("devices", "trace") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 // Сколько правил ссылается на устройство (по тексту правил, если он уже загружен).
 function devRefCount(id) {
@@ -3071,11 +3076,11 @@ function pageDevices() {
 async function loadRouter(quiet) {
   try {
     S.ros = await api("GET", "/api/router");
-    if (!S.rosEdit || !S.dirty) S.rosEdit = { ...S.ros.settings, pass: "" };
+    if (!keepDraft(S.rosEdit)) S.rosEdit = { ...S.ros.settings, pass: "" };
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (onPage("router") && !S.dirty && !S.busy && !rtTyping()) renderMain();
+  if (onPage("router") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 
 function rosScript(ed, st) {
@@ -3197,11 +3202,11 @@ const ntEditOf = (s) => ({ enabled: !!s.enabled, kind: s.kind || "telegram", cha
 async function loadNotify(quiet) {
   try {
     S.nt = await api("GET", "/api/notify");
-    if (!S.ntEdit || !S.dirty) S.ntEdit = ntEditOf(S.nt.settings);
+    if (!keepDraft(S.ntEdit)) S.ntEdit = ntEditOf(S.nt.settings);
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (onPage("notify") && !S.dirty && !S.busy && !rtTyping()) renderMain();
+  if (onPage("notify") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 
 function pageNotify() {

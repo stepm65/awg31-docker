@@ -727,6 +727,20 @@ func TestStaticAssetsFontsAndNoDirectoryListing(t *testing.T) {
 }
 
 // В стилях и скриптах не должно быть того, что нарушает строгий CSP.
+// Фоновое обновление не подменяет черновик, пока с ним работают: в 0.9.14 выбор в списке, открытом
+// дольше нескольких секунд, терялся, потому что опрос успевал заменить данные под ним.
+func TestBackgroundRefreshKeepsDraft(t *testing.T) {
+	raw, err := staticFS.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"polEdit", "foEdit", "grpEdit", "devEdit", "rosEdit", "ntEdit"} {
+		if !strings.Contains(string(raw), "if (!keepDraft(S."+d+"))") {
+			t.Errorf("черновик %s заменяется без проверки keepDraft", d)
+		}
+	}
+}
+
 func TestStaticCodeIsCSPClean(t *testing.T) {
 	for _, name := range []string{"static/app.js", "static/index.html", "static/app.css", "static/services.js", "static/rules.js"} {
 		raw, err := staticFS.ReadFile(name)
