@@ -53,8 +53,16 @@ func (l *Limiter) Fail(key string) (bool, time.Duration) {
 				delete(l.m, k)
 			}
 		}
-		if len(l.m) >= l.cap { // всё ещё переполнено: безопаснее начать заново, чем расти без предела
-			l.m = make(map[string]*attempt)
+		if len(l.m) >= l.cap {
+			// всё ещё переполнено: забываем незаблокированных, действующие блокировки остаются
+			for k, a := range l.m {
+				if !now.Before(a.blockedUntil) {
+					delete(l.m, k)
+				}
+			}
+		}
+		if len(l.m) >= l.cap && l.m[key] == nil {
+			return true, l.block // одни блокировки: новый ключ не учесть, поэтому отказ
 		}
 	}
 	a := l.m[key]

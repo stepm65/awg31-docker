@@ -192,7 +192,8 @@ func (s *Speaker) session(ctx context.Context, cfg BGPConfig) error {
 		return err
 	}
 	defer conn.Close()
-	go func() { <-ctx.Done(); conn.Close() }()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop() // без этого на каждое переподключение оставалась бы своя горутина
 
 	hold := cfg.HoldTime
 	if hold == 0 {

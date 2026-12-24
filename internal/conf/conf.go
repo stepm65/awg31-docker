@@ -212,7 +212,7 @@ func validateValue(key, v string) error {
 		return validList(v, validPrefixOrAddr)
 	case "DNS":
 		return validList(v, func(s string) error {
-			if _, err := netip.ParseAddr(s); err == nil {
+			if validAddr(s) {
 				return nil
 			}
 			if reHostname.MatchString(s) {
@@ -318,10 +318,17 @@ func validPrefixOrAddr(s string) error {
 	if _, err := netip.ParsePrefix(s); err == nil {
 		return nil
 	}
-	if _, err := netip.ParseAddr(s); err == nil {
+	if validAddr(s) {
 		return nil
 	}
 	return fmt.Errorf("%q не похоже на IP-адрес или CIDR", s)
+}
+
+// validAddr — IP-адрес без зоны. netip принимает в зоне («fe80::1%…») любые символы, а значение
+// уходит в bash-скрипт awg-quick, который делит его по пробелам и раскрывает шаблоны.
+func validAddr(s string) bool {
+	a, err := netip.ParseAddr(s)
+	return err == nil && a.Zone() == ""
 }
 
 func validInt(v string, lo, hi int) error {
@@ -340,7 +347,7 @@ func validEndpoint(v string) error {
 	if p, err := strconv.Atoi(port); err != nil || p < 1 || p > 65535 {
 		return fmt.Errorf("порт должен быть от 1 до 65535")
 	}
-	if _, err := netip.ParseAddr(host); err == nil {
+	if validAddr(host) {
 		return nil
 	}
 	if !reHostname.MatchString(host) {

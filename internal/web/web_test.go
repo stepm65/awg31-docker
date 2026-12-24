@@ -138,6 +138,12 @@ func (e *env) do(method, path string, body any, hdr map[string]string) (int, map
 	return resp.StatusCode, m, string(raw)
 }
 
+// backup скачивает резервную копию (нужен пароль).
+func (e *env) backup(password string) (*http.Response, error) {
+	raw, _ := json.Marshal(map[string]string{"password": password})
+	return e.client.Post(e.ts.URL+"/api/backup", "application/json", bytes.NewReader(raw))
+}
+
 func (e *env) setup() {
 	e.t.Helper()
 	code, _, raw := e.do("POST", "/api/auth/setup", map[string]string{"setup_token": e.token, "user": "admin", "password": "correct horse battery"}, nil)

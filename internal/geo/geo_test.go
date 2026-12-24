@@ -128,7 +128,7 @@ func TestStoreDownloadValidatesAndReplacesAtomically(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	s := &Store{Dir: t.TempDir(), MaxSize: 1024}
+	s := &Store{AllowLoopback: true, Dir: t.TempDir(), MaxSize: 1024}
 	ctx := context.Background()
 	if err := s.Download(ctx, srv.URL+"/geosite.dat", "", false); err == nil || !strings.Contains(err.Error(), "https") {
 		t.Fatalf("http без разрешения запрещён: %v", err)
@@ -164,7 +164,7 @@ func TestStoreDownloadValidatesAndReplacesAtomically(t *testing.T) {
 
 func TestCategoriesListCachedAndRefreshedOnChange(t *testing.T) {
 	dir := t.TempDir()
-	st := &Store{Dir: dir}
+	st := &Store{AllowLoopback: true, Dir: dir}
 	if got := st.Categories("geosite"); got != nil {
 		t.Fatalf("без файла категорий нет: %v", got)
 	}

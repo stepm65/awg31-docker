@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -31,6 +32,23 @@ func (s *Server) routerView(req *http.Request) map[string]any {
 	return v
 }
 
+// sameOrigin — тот же сервер: схема, имя и порт. Сохранённый пароль или токен вводили для
+// прежнего сервера, и на новый адрес он сам собой уходить не должен.
+func sameOrigin(a, b string) bool {
+	ua, errA := url.Parse(strings.TrimSpace(a))
+	ub, errB := url.Parse(strings.TrimSpace(b))
+	if errA != nil || errB != nil {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" {
+			return p
+		}
+		return map[string]string{"http": "80", "https": "443"}[u.Scheme]
+	}
+	return ua.Scheme == ub.Scheme && strings.EqualFold(ua.Hostname(), ub.Hostname()) && port(ua) == port(ub)
+}
+
 // mergeRouter принимает настройки из запроса: пустой пароль — оставить прежний.
 func (s *Server) mergeRouter(w http.ResponseWriter, r *http.Request) (store.Router, bool) {
 	var in store.Router
@@ -39,7 +57,13 @@ func (s *Server) mergeRouter(w http.ResponseWriter, r *http.Request) (store.Rout
 	}
 	in.Mode, in.URL = strings.TrimSpace(in.Mode), strings.TrimSpace(in.URL)
 	if in.Pass == "" {
-		in.Pass = s.cfg.Store.Snapshot().RouterSettings().Pass
+		cur := s.cfg.Store.Snapshot().RouterSettings()
+		_, urlErr := ros.ValidateURL(in.URL)
+		if cur.Pass != "" && cur.URL != "" && urlErr == nil && !sameOrigin(in.URL, cur.URL) {
+			writeErr(w, http.StatusBadRequest, "адрес роутера изменился: введите пароль заново")
+			return in, false
+		}
+		in.Pass = cur.Pass
 	}
 	if errs := ros.Validate(in); len(errs) > 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": errs[0], "errors": errs})

@@ -381,7 +381,8 @@ const I18N = {
     grpMakePrimary: "Сделать основной", grpDeleteGroup: "Удалить группу",
     foNoteGroup: "Основной — группа «{name}»: переключение по списку приоритета не выполняется, участников группа проверяет и выводит из маршрута сама.",
     netTitle: "Сеть", netGateway: "Режим шлюза", netLan: "LAN-интерфейс", netKill: "Kill switch", netIPv6: "IPv6 в туннеле", netTable: "Таблица маршрутов",
-    netKillErr: "не включён", netOn: "включён", netOff: "выключен", netHint: "Задаётся переменными AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH и AWG_ENABLE_IPV6. При kill switch трафик LAN без туннеля отбрасывается.",
+    toolBackupDone: "Копия сохранена", netInbound: "Соединения из туннеля", netInBlock: "закрыты", netInAllow: "разрешены", sumInbound: "Соединения из туннеля не закрыты",
+    netKillErr: "не включён", netOn: "включён", netOff: "выключен", netHint: "Задаётся переменными AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH, AWG_TUNNEL_INBOUND и AWG_ENABLE_IPV6. При kill switch трафик LAN без туннеля отбрасывается.",
     aboutTitle: "О контейнере", aboutUser: "Администратор",
     aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
   },
@@ -666,7 +667,8 @@ const I18N = {
     grpMakePrimary: "Make primary", grpDeleteGroup: "Delete group",
     foNoteGroup: "The primary is the group \"{name}\": the priority list is not used for switching, the group checks its members and drops failed ones from the route itself.",
     netTitle: "Network", netGateway: "Gateway mode", netLan: "LAN interface", netKill: "Kill switch", netIPv6: "IPv6 in the tunnel", netTable: "Routing table",
-    netKillErr: "not active", netOn: "on", netOff: "off", netHint: "Set by AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH and AWG_ENABLE_IPV6. With the kill switch on, LAN traffic is dropped while no tunnel is up.",
+    toolBackupDone: "Backup saved", netInbound: "Connections from the tunnel", netInBlock: "blocked", netInAllow: "allowed", sumInbound: "Connections from the tunnel are not blocked",
+    netKillErr: "not active", netOn: "on", netOff: "off", netHint: "Set by AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH, AWG_TUNNEL_INBOUND and AWG_ENABLE_IPV6. With the kill switch on, LAN traffic is dropped while no tunnel is up.",
     aboutTitle: "About the container", aboutUser: "Administrator",
     aboutTls: "Connection", tlsOk: "protected by TLS", tlsNo: "no TLS: do not expose this port to a network", 
   },
@@ -1119,6 +1121,7 @@ function summary(list, c) {
   if (!list.length) return { level: "info", icon: "info", head: t("sumEmpty"), detail: t("sumEmptyDetail") };
   if (!up) return { level: "warn", icon: "alert", head: t("sumNoneUp"), detail: t("sumNoneUpDetail", { total: list.length }) };
   if (subErr.length) return { level: "warn", icon: "alert", head: t("sumSubErr"), detail: t("sumErrDetail", { names: nameList(subErr) }) };
+  if (net.inbound_error) return { level: "warn", icon: "alert", head: t("sumInbound"), detail: net.inbound_error };
   if (c.wait) return { level: "warn", icon: "alert", head: t("sumWait"), detail: t("sumWaitDetail", { names: nameList(list.filter((p) => liveness(p) === "wait")), min: HS_FRESH / 60 }) };
   return { level: "ok", icon: "shield", head: t("sumOk"), detail: t("sumOkDetail", { up, total: list.length }) };
 }
@@ -1580,6 +1583,7 @@ function pageMaintenance() {
         rt && rt.ct_size ? [t("ovCtSize"), fmtBytes(rt.ct_size)] : null, hs.disk_total ? [t("ovDisk"), t("ovDiskFree", { free: fmtBytes(hs.disk_free), total: fmtBytes(hs.disk_total) })] : null),
       u && rows(null, row("up-on", t("upToggle"), u.locked ? t("upLocked") : t("upToggleHint"), sw("up-on", u.enabled, (on) => act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")), { "data-nodirty": "", disabled: u.locked || S.busy })))),
     panel({ title: t("netTitle"), hint: t("netHint") }, defs([t("netGateway"), onOff(n.gateway)], [t("netLan"), n.lan_iface || "—"], [t("netKill"), n.error ? t("netKillErr") + ": " + n.error : onOff(n.kill_switch)],
+      n.gateway && [t("netInbound"), n.inbound_error || t(n.inbound_blocked ? "netInBlock" : "netInAllow")],
       [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"])));
 }
 function pageAccess() {
@@ -1597,6 +1601,15 @@ function pageAccess() {
 }
 function pageBackup() {
   const file = h("input", { type: "file", accept: ".json,application/json", id: "bk-file", "data-nodirty": "", onchange: (e) => { S.restoreFile = e.target.files[0] || null; btn.disabled = !S.restoreFile; } });
+  const savePw = h("input", { type: "password", id: "bk-save-pw", autocomplete: "current-password", required: true, "data-nodirty": "" });
+  const save = () => act(async () => {
+    const data = await api("POST", "/api/backup", { password: savePw.value });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+    const a = h("a", { href: url, download: "awg31-backup-" + new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-") + ".json" });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    savePw.value = "";
+  }, t("toolBackupDone"));
   const pw = h("input", { type: "password", id: "bk-pw", autocomplete: "current-password", "data-nodirty": "" });
   const restore = () => act(async () => {
     if (!S.restoreFile) throw new Error(t("toolPickFile"));
@@ -1608,7 +1621,8 @@ function pageBackup() {
   }, t("toolRestored"));
   const btn = h("button", { class: "btn btn-danger", type: "button", disabled: !S.restoreFile, onclick: restore }, icon("restart", 16), t("toolRestore"));
   return h("div", { class: "stack" }, sectionHead("backup"),
-    panel({ title: t("bkMake"), hint: t("toolBackupWarn"), actions: h("a", { class: "btn btn-primary", href: "/api/backup", download: "" }, icon("download", 16), t("toolBackupGet")) }),
+    h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, panel({ title: t("bkMake"), hint: t("toolBackupWarn") }, rows(null, row("bk-save-pw", t("pwCurrent"), null, savePw)),
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("download", 16), t("toolBackupGet"))))),
     panel({ title: t("toolRestoreTitle"), hint: t("toolRestoreSub") }, rows(null, row("bk-file", t("toolRestoreFile"), null, file), row("bk-pw", t("pwCurrent"), null, pw)), h("div", { class: "actions form-actions" }, btn)));
 }
 

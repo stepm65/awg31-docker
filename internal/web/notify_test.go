@@ -210,7 +210,7 @@ func TestNotifyTestEndpoint(t *testing.T) {
 
 func TestNotifyBackupRoundTripAndValidation(t *testing.T) {
 	good := backupFile{State: store.State{Notify: &store.Notify{Enabled: true, Kind: "telegram", Token: ntToken, ChatID: "1"}}}
-	if err := checkBackup(good); err != nil {
+	if err := checkBackup(good, false); err != nil {
 		t.Fatalf("корректная копия: %v", err)
 	}
 	for name, n := range map[string]store.Notify{
@@ -219,7 +219,7 @@ func TestNotifyBackupRoundTripAndValidation(t *testing.T) {
 		"token": {Enabled: true, Kind: "telegram", Token: "x", ChatID: "1"},
 	} {
 		n := n
-		if err := checkBackup(backupFile{State: store.State{Notify: &n}}); err == nil {
+		if err := checkBackup(backupFile{State: store.State{Notify: &n}}, false); err == nil {
 			t.Errorf("%s: копия с недопустимыми настройками уведомлений принята", name)
 		}
 	}
@@ -227,7 +227,7 @@ func TestNotifyBackupRoundTripAndValidation(t *testing.T) {
 	e := notifyEnv(t, &ntReceiver{})
 	e.setup()
 	_ = e.st.Update(func(s *store.State) error { s.Notify = good.State.Notify; return nil })
-	_, _, raw := e.do("GET", "/api/backup", nil, nil)
+	_, _, raw := e.do("POST", "/api/backup", map[string]any{"password": "correct horse battery"}, nil)
 	if !strings.Contains(raw, `"notify"`) || !strings.Contains(raw, "AAEhBP") {
 		t.Errorf("в резервной копии нет настроек уведомлений")
 	}

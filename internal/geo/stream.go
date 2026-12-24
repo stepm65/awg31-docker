@@ -16,6 +16,10 @@ import (
 // codePrefix — сколько байт начала записи читается, чтобы узнать её код (поле 1).
 const codePrefix = 512
 
+// maxEntry — предел одной категории: она читается в память целиком, а памяти у роутера мало.
+// Самые большие настоящие категории занимают единицы мегабайт.
+const maxEntry = 32 << 20
+
 // scanFile обходит записи protobuf-файла path. need решает по коду, нужна ли запись
 // целиком (nil — не нужна никакая: только проверка формата); fn получает тело нужной.
 // Для текстового списка возвращает text=true и ничего не обходит.
@@ -83,7 +87,7 @@ func scanStream(r *bufio.Reader, size uint64, need func(code string) bool, fn fu
 		}
 		code, found := entryCode(pre)
 		rest := int(l) - len(pre)
-		if !found && rest > 0 {
+		if !found && rest > 0 && l <= maxEntry {
 			// код дальше начала записи: читаем её целиком
 			full := make([]byte, l)
 			copy(full, pre)
@@ -98,6 +102,9 @@ func scanStream(r *bufio.Reader, size uint64, need func(code string) bool, fn fu
 				return false, errFormat
 			}
 			continue
+		}
+		if l > maxEntry {
+			return false, errFormat
 		}
 		entry := pre
 		if rest > 0 {

@@ -392,6 +392,8 @@ type Store struct {
 	Dir string
 	// Client для скачивания (по умолчанию — с таймаутом 2 минуты).
 	Client *http.Client
+	// AllowLoopback — скачивать и с loopback-адресов (нужно только в тестах).
+	AllowLoopback bool
 	// MaxSize — предел размера файла базы.
 	MaxSize int64
 
@@ -580,10 +582,7 @@ func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) e
 	if err := ValidURL(rawURL, allowHTTP); err != nil {
 		return err
 	}
-	client := s.Client
-	if client == nil {
-		client = &http.Client{Timeout: 2 * time.Minute}
-	}
+	client := s.httpClient(2*time.Minute, allowHTTP)
 	limit := s.MaxSize
 	if limit <= 0 {
 		limit = 128 << 20

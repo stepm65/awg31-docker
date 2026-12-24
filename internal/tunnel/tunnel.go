@@ -132,7 +132,9 @@ type Options struct {
 	LanIface   string
 	KillSwitch bool // трафик LAN без туннеля отбрасывается (см. routing.go)
 	IPv6       bool // IPv6 в туннеле: NAT66, правила и маршруты -6
-	Logf       func(format string, args ...any)
+	// AllowInbound — принимать из клиентских туннелей новые соединения (AWG_TUNNEL_INBOUND=allow).
+	AllowInbound bool
+	Logf         func(format string, args ...any)
 }
 
 // Manager управляет туннелями.
@@ -146,6 +148,7 @@ type Manager struct {
 	mu   sync.Mutex
 
 	routingErr string         // последняя ошибка EnsureRouting (для UI)
+	inboundErr string         // последняя ошибка blockInbound (для UI)
 	onChange   []func()       // вызываются после подъёма и остановки туннеля
 	tables     map[string]int // собственные таблицы поднятых туннелей (режим шлюза)
 	primary    string         // основной туннель или группа (режим шлюза)
@@ -272,9 +275,23 @@ func (m *Manager) up(ctx context.Context, name, content string) error {
 		release()
 		return err
 	}
+	filter := m.opts.AutoRoute && !server && !m.opts.AllowInbound
+	if filter {
+		msg := ""
+		if err := m.blockInbound(ctx, name); err != nil {
+			msg = Redact(err.Error())
+			m.logf("WARNING: tunnel %s: incoming connections from the tunnel are not blocked: %s", name, msg)
+		}
+		m.mu.Lock()
+		m.inboundErr = msg
+		m.mu.Unlock()
+	}
 	if _, err := m.r.Run(ctx, m.opts.AwgQuick, "up", path); err != nil {
 		_ = os.Remove(path)
 		release()
+		if filter {
+			m.unblockInbound(context.WithoutCancel(ctx), name)
+		}
 		return err
 	}
 	m.mu.Lock()
@@ -307,6 +324,9 @@ func (m *Manager) down(ctx context.Context, name string) error {
 	_, err := m.r.Run(ctx, m.opts.AwgQuick, "down", path)
 	if rmErr := os.Remove(path); err == nil && rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
 		err = rmErr
+	}
+	if err == nil && m.opts.AutoRoute {
+		m.unblockInbound(ctx, name)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -78,8 +78,9 @@ type Server struct {
 	mu         sync.Mutex // защищает setupToken и сериализует первичную настройку
 	setupToken string
 
-	dummyOnce sync.Once
-	dummyHash string
+	// pwSem — сколько паролей проверяется одновременно: PBKDF2 дорог, и без предела любой мог бы
+	// занять процессор роутера параллельными запросами без входа.
+	pwSem chan struct{}
 }
 
 // New создаёт сервер.
@@ -87,7 +88,7 @@ func New(cfg Config) *Server {
 	if cfg.Logf == nil {
 		cfg.Logf = func(string, ...any) {}
 	}
-	return &Server{cfg: cfg, setupToken: cfg.SetupToken}
+	return &Server{cfg: cfg, setupToken: cfg.SetupToken, pwSem: make(chan struct{}, 1)}
 }
 
 func (s *Server) cookieName() string {
@@ -159,7 +160,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/log", s.requireAuth(s.handleLog))
 	mux.HandleFunc("GET /api/log/download", s.requireAuth(s.handleLogDownload))
 	mux.HandleFunc("GET /api/policy/export", s.requireAuth(s.handleExportRules))
-	mux.HandleFunc("GET /api/backup", s.requireAuth(s.handleBackup))
+	mux.HandleFunc("POST /api/backup", s.requireAuth(s.handleBackup))
 	mux.HandleFunc("POST /api/backup/restore", s.requireAuth(s.handleRestore))
 	mux.HandleFunc("GET /api/devices", s.requireAuth(s.handleGetDevices))
 	mux.HandleFunc("PUT /api/devices", s.requireAuth(s.handlePutDevices))

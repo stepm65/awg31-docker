@@ -55,6 +55,9 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"ipv6":        o.IPv6,
 		"table":       tunnel.RouteTable,
 		"error":       s.cfg.Tunnels.RoutingError(),
+		// новые соединения из клиентских туннелей: закрыты ли и почему не удалось закрыть
+		"inbound_blocked": o.AutoRoute && !o.AllowInbound,
+		"inbound_error":   s.cfg.Tunnels.InboundError(),
 	}}
 	if s.cfg.Update != nil {
 		resp["update"] = s.cfg.Update.View()
@@ -256,6 +259,10 @@ func (s *Server) handlePutSub(w http.ResponseWriter, r *http.Request, _ string) 
 	}
 	if len(body.Token) > 512 {
 		writeErr(w, http.StatusBadRequest, "токен слишком длинный")
+		return
+	}
+	if cur := s.cfg.Store.Snapshot().Subs[name]; cur.Token != "" && body.Token == "" && !body.ClearToken && !sameOrigin(body.URL, cur.URL) {
+		writeErr(w, http.StatusBadRequest, "сервер подписки изменился: введите токен заново или удалите сохранённый")
 		return
 	}
 	err = s.cfg.Store.Update(func(st *store.State) error {
