@@ -56,6 +56,9 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"table":       tunnel.RouteTable,
 		"error":       s.cfg.Tunnels.RoutingError(),
 	}}
+	if s.cfg.Update != nil {
+		resp["update"] = s.cfg.Update.View()
+	}
 	ifaces, err := s.cfg.Tunnels.Status(ctx)
 	if err != nil {
 		resp["tunnel_error"] = err.Error()

@@ -79,7 +79,7 @@ const I18N = {
     console: "AWG CONSOLE", refresh: "Обновить", logout: "Выход", save: "Сохранить", delete: "Удалить",
     up: "Включить", down: "Выключить", running: "Запущен", stopped: "Остановлен", never: "не было",
     ago_s: "{n} с назад", ago_m: "{n} мин назад", ago_h: "{n} ч назад", ago_d: "{n} дн назад",
-    loading: "Загрузка…", yes: "да", no: "нет", back: "К списку", confirmDelete: "Подтвердить удаление",
+    loading: "Загрузка…", yes: "да", no: "нет", back: "К списку",
     version: "Версия", language: "Язык", close: "Закрыть",
     navInfra: "ИНФРАСТРУКТУРА", navProfiles: "ПРОФИЛИ", navSystem: "СИСТЕМА", navDevices: "Устройства", navMonitor: "Мониторинг", navTools: "Инструменты", navLog: "Журнал",
     logTitle: "Журнал", logSub: "Последние сообщения контейнера: запуск, туннели, переключения, ошибки. Хранятся в памяти до перезапуска контейнера (до 3000 строк).",
@@ -109,6 +109,20 @@ const I18N = {
     factUptime: "Работает", ebExit: "Сеть / выход", ebRules: "Маршрутизация / нагрузка", ebLan: "Локальная сеть", ebTraffic: "Сеть / трафик", tcTitle: "Скорость трафика",
     tcRx: "Получение ", tcTx: "Отправка ", tcGot: "Получено через туннели", tcSent: "Отправлено через туннели", tcPeak: "Пик за период", ebConns: "Сеть / соединения",
     cnFrom: "от устройств локальной сети", cnRoutes: "Маршрутов в таблицах", ebSubs: "Подписки / лимиты", themeToLight: "Включить светлую тему", themeToDark: "Включить тёмную тему",
+    trTitle: "Как получилось", trOff: "Маршрутизация по правилам выключена: весь трафик идёт в основной туннель", trName: "Имя из ответов DNS: {v}", trSkipped: "Не подошли по устройству, порту или протоколу: правил {n}",
+    trScopeNo: "Правила с условием {scope}: совпадений нет", trScopeYes: "Правило с условием {scope}: {by}", trLearned: "Адрес запомнен из ответа DNS для {by}", trGeneralNo: "Общие правила ({n}): совпадений нет",
+    trGeneralYes: "Общее правило: {by}", trDefault: "Сработало действие для остального трафика", trLine: "строка {n}", exDirect: "Выйдет мимо VPN, через роутер",
+    exDrop: "Заблокировано правилом", exTunnel: "Выйдет через туннель {name}", exGroup: "Выйдет через группу {name}", exPrimary: "это основной маршрут",
+    exBlocked: "Не выйдет: туннель {name} не работает, kill switch не выпускает трафик мимо VPN", exNoTunnel: "Туннель {name} не работает, kill switch выключен: трафик пойдёт обычным маршрутом контейнера", exNone: "не выбран", monWhy: "Почему так?",
+    monWhyHide: "Скрыть", delTitleProfile: "Удалить профиль {name}?", delTitleGroup: "Удалить группу {name}?", delTitleDevice: "Удалить устройство {name}?",
+    delConf: "Конфигурация и ключи будут стёрты. Вернуть их можно только из резервной копии.", delUp: "Туннель сейчас работает и будет остановлен.", delPrimary: "Это основной маршрут: трафик по умолчанию останется без туннеля, пока не выбран другой.", delSub: "Подписка профиля тоже будет удалена.",
+    delGroups: "Участник групп: {names}. Он будет убран из них.", delRules: "На удаляемое ссылаются правила ({n}):", delRulesKill: "Правила останутся, но их трафик будет блокироваться (kill switch), пока вы их не измените.", delRulesNoKill: "Правила останутся, но их трафик пойдёт основным маршрутом, пока вы их не измените.",
+    delRulesDev: "Правила останутся, но перестанут действовать, пока вы не измените в них устройство.", delFree: "Правила и группы на него не ссылаются.", delLater: "Изменение вступит в силу после «Сохранить».", delMore: "и ещё {n}",
+    upTitle: "Вышла версия {v}", upNow: "Сейчас установлена {v}. Обновление ставите вы сами: контейнер себя не обновляет. Данные в /data сохраняются.", upNotes: "Что нового", upHow: "Как обновить",
+    upHide: "Скрыть до следующей версии", upMikrotik: "MikroTik, терминал RouterOS", upDocker: "Docker, в каталоге с проектом", upCard: "Обновления",
+    upToggle: "Проверять новые версии", upToggleHint: "Раз в сутки один запрос к api.github.com. Версия и сведения об установке в нём не передаются.", upLocked: "Выключено переменной UPDATE_CHECK.", upCheck: "Проверить сейчас",
+    upLatest: "Последняя версия", upChecked: "Проверено", upSaved: "Настройка сохранена.", upDone: "Проверено: последняя версия {v}.",
+    ntEv_new_version: "Вышла новая версия awg31",
     ovChAll: "Весь трафик", ovChVpn: "Через туннели", ovChannel: "Канал", ovPeriod: "Период", ovWin5: "5 минут", ovWin30: "30 минут",
     ovConns: "Соединения", ovConnsNone: "conntrack недоступен", ovRulesT: "Правила", 
     ovLearned: "Адреса по доменам", ovRos: "Адреса в RouterOS", ovRosOff: "интеграция выключена",
@@ -353,7 +367,7 @@ const I18N = {
     console: "AWG CONSOLE", refresh: "Refresh", logout: "Sign out", save: "Save", delete: "Delete",
     up: "Turn on", down: "Turn off", running: "Running", stopped: "Stopped", never: "never",
     ago_s: "{n}s ago", ago_m: "{n}m ago", ago_h: "{n}h ago", ago_d: "{n}d ago",
-    loading: "Loading…", yes: "yes", no: "no", back: "Back to list", confirmDelete: "Confirm deletion",
+    loading: "Loading…", yes: "yes", no: "no", back: "Back to list",
     version: "Version", language: "Language", close: "Close",
     navInfra: "INFRASTRUCTURE", navProfiles: "PROFILES", navSystem: "SYSTEM", navDevices: "Devices", navMonitor: "Monitoring", navTools: "Tools", navLog: "Log",
     logTitle: "Log", logSub: "Recent container messages: startup, tunnels, failover, errors. Kept in memory until the container restarts (up to 3000 lines).",
@@ -383,6 +397,20 @@ const I18N = {
     factUptime: "Uptime", ebExit: "Network / exit", ebRules: "Routing / load", ebLan: "Local network", ebTraffic: "Network / traffic", tcTitle: "Traffic rate",
     tcRx: "Receive ", tcTx: "Send ", tcGot: "Received via tunnels", tcSent: "Sent via tunnels", tcPeak: "Peak in period", ebConns: "Network / connections",
     cnFrom: "from local devices", cnRoutes: "Routes in tables", ebSubs: "Subscriptions / limits", themeToLight: "Switch to the light theme", themeToDark: "Switch to the dark theme",
+    trTitle: "How it was decided", trOff: "Rule-based routing is off: all traffic goes to the primary tunnel", trName: "Name from DNS answers: {v}", trSkipped: "Did not match by device, port or protocol: {n} rules",
+    trScopeNo: "Rules limited to {scope}: no match", trScopeYes: "Rule limited to {scope}: {by}", trLearned: "The address was learned from a DNS answer for {by}", trGeneralNo: "General rules ({n}): no match",
+    trGeneralYes: "General rule: {by}", trDefault: "The action for everything else applied", trLine: "line {n}", exDirect: "Leaves past the VPN, through the router",
+    exDrop: "Blocked by a rule", exTunnel: "Leaves through tunnel {name}", exGroup: "Leaves through group {name}", exPrimary: "this is the primary route",
+    exBlocked: "Does not leave: tunnel {name} is down and the kill switch keeps traffic inside the VPN", exNoTunnel: "Tunnel {name} is down and the kill switch is off: traffic takes the container's default route", exNone: "not chosen", monWhy: "Why?",
+    monWhyHide: "Hide", delTitleProfile: "Delete profile {name}?", delTitleGroup: "Delete group {name}?", delTitleDevice: "Delete device {name}?",
+    delConf: "The configuration and keys will be erased. Only a backup can bring them back.", delUp: "The tunnel is running and will be stopped.", delPrimary: "This is the primary route: default traffic has no tunnel until another one is chosen.", delSub: "The profile subscription will be removed too.",
+    delGroups: "Member of groups: {names}. It will be removed from them.", delRules: "Rules that refer to it ({n}):", delRulesKill: "The rules stay, but their traffic will be blocked (kill switch) until you change them.", delRulesNoKill: "The rules stay, but their traffic will take the primary route until you change them.",
+    delRulesDev: "The rules stay, but stop working until you change the device in them.", delFree: "No rules or groups refer to it.", delLater: "The change takes effect after Save.", delMore: "and {n} more",
+    upTitle: "Version {v} is out", upNow: "You are running {v}. You install the update yourself: the container does not update itself. Data in /data is kept.", upNotes: "What's new", upHow: "How to update",
+    upHide: "Hide until the next version", upMikrotik: "MikroTik, RouterOS terminal", upDocker: "Docker, in the project directory", upCard: "Updates",
+    upToggle: "Check for new versions", upToggleHint: "One request to api.github.com a day. It carries neither the version nor any details of this installation.", upLocked: "Turned off by the UPDATE_CHECK variable.", upCheck: "Check now",
+    upLatest: "Latest version", upChecked: "Checked", upSaved: "Setting saved.", upDone: "Checked: the latest version is {v}.",
+    ntEv_new_version: "A new awg31 version is out",
     ovChAll: "All traffic", ovChVpn: "Through tunnels", ovChannel: "Channel", ovPeriod: "Period", ovWin5: "5 minutes", ovWin30: "30 minutes",
     ovConns: "Connections", ovConnsNone: "conntrack is not available", ovRulesT: "Rules", 
     ovLearned: "Addresses from domains", ovRos: "Addresses in RouterOS", ovRosOff: "integration is off",
@@ -738,7 +766,6 @@ const S = {
   route: { page: "overview" },
   flash: null,       // {kind: ok|error|warn, text}
   dirty: false,      // в форме есть несохранённый ввод: не перерисовывать страницу по таймеру
-  confirm: "",       // ключ кнопки, ожидающей подтверждения
   busy: false,
   newMode: "conf",
   newName: "",       // имя нового профиля переживает переключение режима
@@ -775,11 +802,11 @@ function parseRoute() {
   return { page: "overview" };
 }
 function go(path) {
-  S.flash = null; S.dirty = false; S.confirm = "";
+  S.flash = null; S.dirty = false;
   if (location.hash === "#" + path) { S.route = parseRoute(); renderSide(); renderMain(); } else location.hash = path;
 }
 window.addEventListener("hashchange", () => {
-  S.route = parseRoute(); S.flash = null; S.dirty = false; S.confirm = "";
+  S.route = parseRoute(); S.flash = null; S.dirty = false;
   if (S.route.page === "failover") { S.foEdit = null; loadFailover(true); }
   if (S.route.page === "groups") { S.grpEdit = null; S.grpWarn = null; loadGroups(true); }
   if (S.route.page === "policy") { S.polEdit = null; S.polTest = null; loadPolicy(true); }
@@ -816,7 +843,7 @@ async function act(fn, ok) {
     renderFlash();
     return;
   }
-  S.busy = false; S.confirm = "";
+  S.busy = false;
   await refresh();
 }
 
@@ -1010,12 +1037,38 @@ function toggleBtn(p, small) {
   return h("button", { class: "btn btn-secondary" + (small ? " btn-small" : ""), type: "button", disabled: S.busy,
     onclick: () => (p.up ? doDown(p.name) : doUp(p.name)) }, icon(p.up ? "pause" : "play", 16), p.up ? t("down") : t("up"));
 }
+// Перед удалением показываем, что от этого зависит: правила, группы, основной маршрут.
+// always — спрашивать и без зависимостей; later — удаление применится только после «Сохранить».
+async function askDelete(kind, name, label, onYes, o) {
+  o = o || {};
+  let u = null;
+  if (name) { try { u = await api("GET", "/api/usage/" + kind + "/" + encodeURIComponent(name)); } catch (e) { if (e.status === 401) { refresh(); return; } } }
+  const rules = (u && u.rules) || [], groups = (u && u.groups) || [];
+  if (!o.always && !rules.length && !(u && u.primary)) { onYes(); return; }
+  const dlg = h("dialog", { class: "rt-dialog del-dialog", "aria-labelledby": "del-title" });
+  const close = () => { if (dlg.open) dlg.close(); };
+  dlg.addEventListener("close", () => dlg.remove());
+  const note = (x) => h("li", {}, x);
+  dlg.append(h("form", { onsubmit: (e) => { e.preventDefault(); close(); onYes(); } },
+    h("h2", { id: "del-title" }, t({ profile: "delTitleProfile", group: "delTitleGroup", device: "delTitleDevice" }[kind], { name: label })),
+    h("ul", { class: "del-notes" },
+      kind === "profile" && note(t("delConf")), u && u.up && note(t("delUp")), u && u.primary && note(t("delPrimary")), u && u.subscription && note(t("delSub")),
+      groups.length > 0 && note(t("delGroups", { names: groups.join(", ") })),
+      kind === "profile" && u && !rules.length && !groups.length && note(t("delFree")),
+      o.later && note(t("delLater"))),
+    rules.length > 0 && [h("p", { class: "del-rules-t" }, t("delRules", { n: rules.length })),
+      h("ul", { class: "del-rules mono" }, rules.slice(0, 8).map((x) => h("li", {}, x.name ? h("b", {}, x.name + ": ") : null, x.text)), rules.length > 8 && h("li", {}, t("delMore", { n: rules.length - 8 }))),
+      h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, t(kind === "device" ? "delRulesDev" : u.kill_switch ? "delRulesKill" : "delRulesNoKill")))],
+    h("div", { class: "actions form-actions" },
+      h("button", { type: "button", class: "btn btn-secondary", autofocus: true, onclick: close }, t("rtCancel")),
+      h("button", { type: "submit", class: "btn btn-danger" }, icon("trash", 16), t("delete")))));
+  document.body.append(dlg);
+  dlg.showModal();
+}
+const askDeleteProfile = (p) => askDelete("profile", p.name, p.name,
+  () => act(async () => { await api("DELETE", "/api/profiles/" + encodeURIComponent(p.name)); go("/profiles"); }, t("deleted", { name: p.name })), { always: true });
 function deleteBtn(p, small) {
-  const key = "del:" + p.name, armed = S.confirm === key;
-  return h("button", { class: "btn btn-danger" + (small ? " btn-small" : ""), type: "button", disabled: S.busy, onclick: () => {
-    if (!armed) { S.confirm = key; renderMain(); setTimeout(() => { if (S.confirm === key) { S.confirm = ""; if (!S.dirty) renderMain(); } }, 5000); return; }
-    act(async () => { await api("DELETE", "/api/profiles/" + encodeURIComponent(p.name)); go("/profiles"); }, t("deleted", { name: p.name }));
-  } }, icon("trash", 16), armed ? t("confirmDelete") : t("delete"));
+  return h("button", { class: "btn btn-danger" + (small ? " btn-small" : ""), type: "button", disabled: S.busy, onclick: () => askDeleteProfile(p) }, icon("trash", 16), t("delete"));
 }
 
 /* ---------- страницы ---------- */
@@ -1061,6 +1114,33 @@ function kpiRow() {
 }
 function factStrip(items) { return h("div", { class: "fact-strip" }, items.map(([l, v]) => h("div", {}, h("span", {}, l), h("b", {}, v)))); }
 
+// Новая версия: только сообщение и команды, сам контейнер себя не обновляет.
+const UP_HIDE = "awg31_update_hidden";
+function updateBanner() {
+  const u = S.data && S.data.update;
+  if (!u || !u.available || !/^[0-9.]+$/.test(u.latest)) return null;
+  let hidden = ""; try { hidden = localStorage.getItem(UP_HIDE) || ""; } catch (_) { /* хранилище закрыто */ }
+  if (hidden === u.latest || S.upHidden === u.latest) return null;
+  const ros = ":global AWG31UPGRADE true\n/tool/fetch url=\"https://raw.githubusercontent.com/stepm65/awg31-docker/v" + u.latest + "/routeros/install-container.rsc\" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc\n:global AWG31UPGRADE false";
+  const cmd = (label, text) => h("div", {}, h("div", { class: "eb" }, label), h("pre", { class: "code" }, text));
+  return h("section", { class: "card up-card", "aria-label": t("upCard") },
+    h("div", { class: "heading-row" }, h("div", {}, h("h2", {}, t("upTitle", { v: u.latest })), h("p", { class: "hint" }, t("upNow", { v: u.current }))),
+      h("div", { class: "actions" }, h("a", { class: "btn btn-secondary", href: u.url, target: "_blank", rel: "noopener noreferrer" }, t("upNotes")),
+        h("button", { class: "icon-btn", type: "button", title: t("upHide"), "aria-label": t("upHide"), onclick: () => { S.upHidden = u.latest; try { localStorage.setItem(UP_HIDE, u.latest); } catch (_) { /* хранилище закрыто */ } renderMain(); } }, icon("x", 16)))),
+    h("details", { open: !!S.upOpen, ontoggle: (e) => { S.upOpen = e.target.open; } }, h("summary", {}, t("upHow")), cmd(t("upMikrotik"), ros), cmd(t("upDocker"), "git pull\ndocker compose up -d --build")));
+}
+function updateCard() {
+  const u = S.data && S.data.update;
+  if (!u) return null;
+  return h("div", { class: "card" }, h("h2", {}, t("upCard")),
+    h("label", { class: "check" }, h("input", { type: "checkbox", id: "up-on", "data-nodirty": "", checked: u.enabled, disabled: u.locked || S.busy,
+      onchange: (e) => { const on = e.target.checked; act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")); } }),
+    h("span", {}, t("upToggle"), h("div", { class: "sub" }, u.locked ? t("upLocked") : t("upToggleHint")))),
+    kv([[t("version"), "v" + u.current], [t("upLatest"), u.latest ? "v" + u.latest : "—"], [t("upChecked"), u.checked_at ? fmtDate(u.checked_at) : t("never")]]),
+    h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || !u.enabled,
+      onclick: () => act(() => api("POST", "/api/update/check"), (x) => t("upDone", { v: x.latest })) }, icon("restart", 16), t("upCheck"))));
+}
+
 function pageOverview() {
   const list = profiles(), c = fleet(list), up = c.live + c.wait;
   const hs = list.reduce((q, p) => Math.max(q, agg(p).hs || 0), 0);
@@ -1070,6 +1150,7 @@ function pageOverview() {
   const upt = (S.mon && S.mon.system && S.mon.system.uptime) || 0;
   return h("div", {},
     heading(t("console"), t("overviewTitle")),
+    updateBanner(),
     statusStrip(sum, [[t("statTunnels"), up + t("ofWord") + list.length], [t("primary"), (S.data && S.data.primary) || "—"], ["Kill switch", net0.gateway && net0.kill_switch ? t("netOn") : t("netOff")], [t("statHandshake"), hs ? fmtAgo(hs) : "—"]]),
     h("div", { class: "section-title" }, h("h2", {}, t("ovSystem"))),
     kpiRow(),
@@ -1297,16 +1378,10 @@ function profileCard(p) {
       h("a", { class: "btn btn-primary btn-small", href: "#/p/" + encodeURIComponent(p.name) }, t("manage")), toggleBtn(p, true)));
 }
 
-// Меню строки: «⋯» открывает второстепенные действия. Удаление требует второго нажатия.
+// Меню строки: «⋯» открывает второстепенные действия. Удаление спрашивает подтверждение.
 function rowMenu(p) {
   const net = (S.data && S.data.network) || {};
-  let armed = false, timer = 0;
-  const delLabel = h("span", {}, t("delete"));
-  const del = h("button", { type: "button", class: "is-danger", disabled: S.busy, onclick: () => {
-    if (!armed) { armed = true; delLabel.textContent = t("confirmDelete"); timer = setTimeout(() => { armed = false; delLabel.textContent = t("delete"); }, 5000); return; }
-    clearTimeout(timer);
-    act(async () => { await api("DELETE", "/api/profiles/" + encodeURIComponent(p.name)); go("/profiles"); }, t("deleted", { name: p.name }));
-  } }, icon("trash", 16), delLabel);
+  const del = h("button", { type: "button", class: "is-danger", disabled: S.busy, onclick: (e) => { e.currentTarget.closest("details").open = false; askDeleteProfile(p); } }, icon("trash", 16), t("delete"));
   const canPrimary = p.up && !p.primary && net.gateway && net.lan_iface;
   return h("details", { class: "row-menu" },
     h("summary", { class: "icon-btn", title: t("moreActions"), "aria-label": t("moreActions") + ": " + p.name }, icon("more", 18)),
@@ -1496,6 +1571,7 @@ function pageMaintenance() {
           h("div", { class: "field" }, h("label", { for: "pw-rep" }, t("pwRepeat")), rep)),
         h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("key", 16), t("pwChange"))))),
     networkCard(),
+    updateCard(),
     h("div", { class: "card" }, h("h2", {}, t("aboutTitle")), kv([
       [t("version"), "v" + ((S.data && S.data.version) || "—")], [t("aboutUser"), (S.data && S.data.user) || "—"],
       [t("aboutTls"), secure ? t("tlsOk") : t("tlsNo")]]),
@@ -1654,7 +1730,6 @@ function pageGroups() {
     const st = statusOf(g.name);
     const free = (v.profiles || []).filter((n) => !g.members.some((m) => m.name === n));
     const move = (i, d) => { const o = g.members; [o[i], o[i + d]] = [o[i + d], o[i]]; dirty(); renderMain(); };
-    const delKey = "delgrp:" + gi, armed = S.confirm === delKey;
     const bal = g.mode === "balance";
     const addMember = () => {
       const el = document.getElementById("grp-add-" + gi);
@@ -1683,10 +1758,8 @@ function pageGroups() {
           st && st.primary && h("span", { class: "pill pill-warn", title: t("primaryHint") }, t("primary")),
           st && h("span", { class: "pill " + (st.active ? "pill-on" : "pill-off") }, t("grpActiveOf", { a: st.active, n: (st.members || []).length })),
           st && !st.primary && v.gateway && h("button", { class: "btn btn-secondary btn-small", type: "button", disabled: S.busy || S.dirty, onclick: () => doGroupPrimary(g.name) }, icon("star", 16), t("grpMakePrimary")),
-          h("button", { class: "btn btn-danger btn-small", type: "button", disabled: S.busy, onclick: () => {
-            if (!armed) { S.confirm = delKey; renderMain(); setTimeout(() => { if (S.confirm === delKey) { S.confirm = ""; renderMain(); } }, 5000); return; }
-            S.confirm = ""; groups.splice(gi, 1); dirty(); renderMain();
-          } }, icon("trash", 16), armed ? t("confirmDelete") : t("grpDeleteGroup")))),
+          h("button", { class: "btn btn-danger btn-small", type: "button", disabled: S.busy, onclick: () => askDelete("group", st ? g.name : "", g.name || "—", () => { const k = groups.indexOf(g); if (k >= 0) groups.splice(k, 1); dirty(); renderMain(); }, { always: true, later: true }) },
+            icon("trash", 16), t("grpDeleteGroup")))),
       h("div", { class: "fields-grid" },
         h("div", { class: "field" }, h("label", { for: "grp-name-" + gi }, t("grpName")),
           h("input", { id: "grp-name-" + gi, type: "text", class: "mono", value: g.name, maxlength: "32", spellcheck: "false", autocomplete: "off",
@@ -2460,6 +2533,21 @@ function pageLog() {
 }
 
 /* ---------- инструменты ---------- */
+// Разбор маршрута: действительный выход и шаги к решению (ответ /api/policy/test).
+function traceView(r) {
+  const x = r.exit || {}, name = x.name || t("exNone");
+  const exit = { direct: t("exDirect"), drop: t("exDrop"), tunnel: t("exTunnel", { name }), group: t("exGroup", { name }), blocked: t("exBlocked", { name }), no_tunnel: t("exNoTunnel", { name }) }[x.kind];
+  const text = (s2) => ({
+    off: () => t("trOff"), name: () => t("trName", { v: s2.by }), skipped: () => t("trSkipped", { n: s2.n }),
+    scope: () => (s2.hit ? t("trScopeYes", { scope: s2.scope, by: s2.by }) : t("trScopeNo", { scope: s2.scope })),
+    learned: () => t("trLearned", { by: s2.by }), general: () => (s2.hit ? t("trGeneralYes", { by: s2.by }) : t("trGeneralNo", { n: s2.n || 0 })), default: () => t("trDefault"),
+  }[s2.kind] || (() => s2.kind))();
+  return h("div", { class: "trace" },
+    exit && h("p", { class: "trace-exit" + (x.kind === "blocked" || x.kind === "no_tunnel" ? " bad" : "") }, exit, x.primary && x.name ? " (" + t("exPrimary") + ")" : "", x.route ? h("span", { class: "mono muted" }, " " + x.route) : null),
+    h("div", { class: "eb" }, t("trTitle")),
+    h("ol", {}, (r.steps || []).map((s2) => h("li", { class: s2.hit ? "hit" : null }, text(s2), s2.line ? h("span", { class: "muted" }, " · " + t("trLine", { n: s2.line })) : null))));
+}
+
 function pageTools() {
   if (!S.pol) { loadPolicy(); return h("div", {}, heading(t("navSystem"), t("toolTitle")), h("div", { class: "loading" }, t("loading"))); }
   const v = S.pol, g = v.geo || {}, devs = (S.dev && S.dev.devices) || [];
@@ -2550,7 +2638,7 @@ function pageTools() {
           tt && (tt.error ? h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, tt.error))
             : h("div", { class: "tool-result d-" + String(tt.action || "").toLowerCase() },
               h("b", {}, tt.query), " → ", h("b", {}, actLabel(tt.action) + (tt.target ? " (" + tt.target + ")" : "")),
-              h("div", { class: "muted" }, tt.rule ? t("toolByRule", { name: tt.rule, by: tt.matched_by }) : t("polBy") + " " + (tt.matched_by === "default" ? t("monDefault") : tt.matched_by))))),
+              h("div", { class: "muted" }, tt.rule ? t("toolByRule", { name: tt.rule, by: tt.matched_by }) : t("polBy") + " " + (tt.matched_by === "default" ? t("monDefault") : tt.matched_by)), traceView(tt)))),
         h("div", { class: "card" }, h("h2", {}, t("toolRulesTitle")),
           h("p", { class: "hint" }, t("toolRulesSub")),
           h("div", { class: "actions form-actions" },
@@ -2870,6 +2958,25 @@ function sankey(snap, mode, sel, q) {
     svg);
 }
 
+// «Почему так?» у соединения: тот же разбор, что в «Инструментах», для его адреса, порта и устройства.
+const whyKey = (c) => [c.src, c.host || c.dst, c.port, c.proto].join("|");
+function whyBtn(c) {
+  if (c.proto !== "tcp" && c.proto !== "udp") return null;
+  const k = whyKey(c), open = !!S.why && S.why.k === k;
+  return h("button", { class: "link-btn", type: "button", "aria-expanded": String(open), onclick: async () => {
+    if (open) { S.why = null; renderMain(); return; }
+    S.why = { k }; renderMain();
+    let r;
+    try { r = await api("POST", "/api/policy/test", { query: c.dst, src: c.src, port: c.port, proto: c.proto }); } catch (e) { r = { error: e.message }; }
+    if (S.why && S.why.k === k) { S.why.r = r; renderMain(); }
+  } }, open ? t("monWhyHide") : t("monWhy"));
+}
+function whyRow(c) {
+  if (!S.why || S.why.k !== whyKey(c)) return null;
+  const r = S.why.r;
+  return h("tr", { class: "why-row" }, h("td", { colspan: "7" }, !r ? t("loading") : r.error ? r.error : traceView(r)));
+}
+
 function pageMonitor() {
   const m = S.mon, f = S.flows;
   if (!m) { loadMonitor(); return h("div", {}, heading(t("navInfra"), t("monTitle")), h("div", { class: "loading" }, t("loading"))); }
@@ -2915,14 +3022,15 @@ function pageMonitor() {
             h("p", { class: "hint" }, t("monSelHint"), f.bytes ? "" : " " + t("monNoBytes"))]),
     f && f.source !== "none" && h("div", { class: "card" }, h("h2", {}, t("monConnTitle")),
       conns.length ? h("div", { class: "table-scroll" }, h("table", { class: "mon-conns" },
-        h("thead", {}, h("tr", {}, [t("monColDev"), t("monColDst"), t("monColN"), t("monColRule"), t("monColOut"), t("monColBytes")].map((x) => h("th", { scope: "col" }, x)))),
-        h("tbody", {}, conns.slice(0, 60).map((c) => h("tr", {},
+        h("thead", {}, h("tr", {}, [t("monColDev"), t("monColDst"), t("monColN"), t("monColRule"), t("monColOut"), t("monColBytes"), ""].map((x) => h("th", { scope: "col" }, x || h("span", { class: "sr-only" }, t("monWhy")))))),
+        h("tbody", {}, conns.slice(0, 60).map((c) => [h("tr", {},
           h("td", {}, c.device, c.device !== c.src ? h("div", { class: "sub mono" }, c.src) : null),
           h("td", {}, c.host || h("span", { class: "mono" }, c.dst), h("div", { class: "sub mono" }, (c.host ? [...c.dsts].slice(0, 2).join(", ") + (c.dsts.size > 2 ? "…" : "") + " · " : "") + c.proto + "/" + c.port)),
           h("td", { class: "mono" }, String(c.n)),
           h("td", {}, c.rule || h("span", { class: "muted" }, t("monDefault"))),
           h("td", {}, c.out === "direct" ? t("monDirect") : c.out === "drop" ? t("monDrop") : c.out === "vpn" ? t("monVpnOut") : c.out),
-          h("td", { class: "mono" }, f.bytes ? fmtBytes(c.bytes) : "—"))))),
+          h("td", { class: "mono" }, f.bytes ? fmtBytes(c.bytes) : "—"),
+          h("td", {}, whyBtn(c))), whyRow(c)]))),
         conns.length > 60 && h("p", { class: "hint" }, t("monShown", { n: 60, m: conns.length }))) : h("p", { class: "hint" }, t("monNoFlows"))));
 }
 
@@ -2973,7 +3081,7 @@ function pageDevices() {
     h("td", {}, h("input", { type: "text", class: "mono", value: d.addr || "", "aria-label": t("devAddr"), placeholder: "192.168.1.10", spellcheck: "false", oninput: (e) => { d.addr = e.target.value; dirty(); } })),
     h("td", { class: "dev-used" }, d.id && devRefCount(d.id) ? h("span", { class: "pill pill-idle" }, t("devUsed", { n: devRefCount(d.id) })) : ""),
     h("td", { class: "dev-act" }, h("button", { type: "button", class: "icon-btn", "aria-label": t("devRemove", { name: d.name || d.addr || "" }), title: t("delete"),
-      onclick: () => { ed.splice(i, 1); dirty(); renderMain(); } }, icon("trash", 16))));
+      onclick: () => askDelete("device", d.id, d.name || d.addr || "—", () => { const k = ed.indexOf(d); if (k >= 0) ed.splice(k, 1); dirty(); renderMain(); }, { later: true }) }, icon("trash", 16))));
   const have = new Set(ed.map((d) => String(d.addr).trim()));
   const fresh = (S.leases || []).filter((l) => !have.has(l.addr));
   const leaseCard = S.leases && h("div", { class: "card" }, h("h2", {}, t("devLeasesTitle")),
@@ -3163,7 +3271,7 @@ function pageRouter() {
 }
 
 /* ---------- уведомления о событиях ---------- */
-const NT_EVENTS = ["tunnel_down", "tunnel_up", "failover_switch", "no_tunnels", "subscription_error", "geo_error"];
+const NT_EVENTS = ["tunnel_down", "tunnel_up", "failover_switch", "no_tunnels", "subscription_error", "geo_error", "new_version"];
 const ntEditOf = (s) => ({ enabled: !!s.enabled, kind: s.kind || "telegram", chat_id: s.chat_id || "", name: s.name || "", lang: s.lang || lang,
   mute: [...(s.mute || [])], token: "", url: "" });
 

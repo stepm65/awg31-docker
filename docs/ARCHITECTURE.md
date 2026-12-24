@@ -28,6 +28,7 @@ internal/
   failover         монитор резервирования: здоровье туннелей (рукопожатие, проба), выбор основного
   notify           уведомления о событиях: исходящий POST (Telegram sendMessage, JSON, текст), очередь,
                    ограничение частоты, повтор после 5xx, Watcher состояний туннелей и Streak сбоев
+  update           раз в сутки номер последнего выпуска с GitHub; только сообщает, не обновляет
   group            группы туннелей: балансировка (ECMP) и «по порядку», таблицы 150–169, основной выход = группа
   version          версия сборки (ldflags из файла VERSION)
 routeros/          скрипты для роутера (install-container.rsc, router-setup.rsc, uninstall.rsc), app.yaml и store.yaml;

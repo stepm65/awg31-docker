@@ -4,7 +4,7 @@
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.11/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.12/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -19,7 +19,7 @@
 #    :global AWG31DISK "usb1"        диск для образа и данных (слот из /disk/print); "" — внутренняя
 #                                    память. По умолчанию auto: первый диск не tmpfs со 100 МиБ и
 #                                    более свободного места, иначе внутренняя память (NAND изнашивается)
-#    :global AWG31TAR "awg31-0.9.11-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#    :global AWG31TAR "awg31-0.9.12-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
 #                                    уже лежащий на роутере (скачайте его на компьютере со страницы
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
@@ -80,12 +80,12 @@
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.9.11"
+:local ver "0.9.12"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.9.11"
+:local image "ghcr.io/stepm65/awg31-docker:0.9.12"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
@@ -184,6 +184,18 @@
 }
 
 # --- 0. Проверки ---
+# Всё, что можно проверить заранее, проверяется до первого изменения на роутере: при отказе
+# скрипт ничего после себя не оставляет.
+:if (($rmaj > 0) && (($rmaj < 7) || (($rmaj = 7) && ($rmin < 20)))) do={
+  :error ("RouterOS " . $rosv . " is too old: 7.20 or newer is required (/system/package/update/install). Nothing was changed")
+}
+# device-mode fetch: без него роутер не заберёт у контейнера router-setup.rsc. Поля может не быть
+# в этой версии RouterOS, тогда проверка пропускается.
+:local fetchOff false
+:do { :if ([:tostr [/system/device-mode/get fetch]] = "false") do={ :set fetchOff true } } on-error={}
+:if ($fetchOff) do={
+  :put "WARNING: device-mode fetch is off: the router cannot take router-setup.rsc from the container. Either /system/device-mode/update fetch=yes (confirm with the button or a power cycle), or upload router-setup.rsc from the release to Files"
+}
 # Диск auto: первый диск, который не tmpfs и где свободно не меньше 100 МиБ. Свойства читаются
 # осторожно: на разных версиях RouterOS набор полей /disk отличается, и нечитаемый диск пропускается.
 :if ($disk = "auto") do={
@@ -233,6 +245,46 @@
 :if ($arch = "arm64") do={ :set atag "arm64" }
 :if ($arch = "arm") do={ :set atag "arm-v7" }
 :local reltar ("awg31-" . $ver . "-linux-" . $atag . ".tar")
+
+# Место на выбранном диске. При новой установке нужно 60 МиБ (распакованный образ, данные и запас);
+# при обновлении старый образ удаляется первым, поэтому только предупреждаем. Диск, который не
+# сообщает свободное место, пропускаем.
+:if ([:len $disk] > 0) do={
+  :local dfree ""
+  :do { :set dfree [:tonum [/disk/get [find where slot=$disk] free]] } on-error={}
+  :if ([:typeof $dfree] = "num") do={
+    :put ("disk " . $disk . ", free MiB: " . ($dfree / 1048576))
+    :if ($dfree < 62914560) do={
+      :if ([:len [/container/find name="awg31"]] = 0) do={
+        :error ("less than 60 MiB free on disk " . $disk . ": free some space or pick another disk (:global AWG31DISK \"<slot>\", see /disk/print). Nothing was changed")
+      }
+      :put ("WARNING: less than 60 MiB free on disk " . $disk . ": the new image may not fit")
+    }
+  }
+}
+# Подсеть veth не должна пересекаться с адресами на других интерфейсах: иначе роутер отправит ответы
+# контейнеру не туда. Считаем по маске: адрес контейнера попадает в чужую сеть или чужой адрес лежит
+# в нашей /30. Отключённые адреса не мешают. Строку, которую не удалось разобрать, пропускаем.
+:local clash ""
+:foreach a in=[/ip/address/find where disabled=no] do={
+  :do {
+    :local aif [:tostr [/ip/address/get $a interface]]
+    :local adr [:tostr [/ip/address/get $a address]]
+    :local sl [:find $adr "/"]
+    :if (($aif != "veth-awg31") && ([:typeof $sl] = "num")) do={
+      :local aip [:toip [:pick $adr 0 $sl]]
+      :local alen [:tonum [:pick $adr ($sl + 1) [:len $adr]]]
+      :if (($alen > 0) && ($alen <= 32)) do={
+        :if ($alen > 30) do={ :set alen 30 }
+        :local amask (255.255.255.255 << (32 - $alen))
+        :if (($aip & $amask) = ([:toip $cip] & $amask)) do={ :set clash ($adr . " on " . $aif) }
+      }
+    }
+  } on-error={}
+}
+:if ([:len $clash] > 0) do={
+  :error ("the container subnet " . $rip . "/30 overlaps with " . $clash . ": remove or change that address, then run the script again. Nothing was changed")
+}
 
 # --- 1. veth и адрес роутера ---
 :if ([:len [/interface/veth/find name="veth-awg31"]] = 0) do={

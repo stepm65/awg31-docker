@@ -7,7 +7,8 @@
     функции $1/$2) — опечатка в имени иначе молча даёт пустое значение;
   * кириллицы нет в строках, которые попадают на экран или в комментарии объектов роутера
     (терминалы RouterOS часто её не показывают); комментарии скрипта (# ...) могут быть русскими;
-  * версия в install-container.rsc совпадает с файлом VERSION.
+  * версия в install-container.rsc совпадает с файлом VERSION;
+  * предпроверки install-container.rsc стоят до первого изменения на роутере.
 
 usage: scripts/check-rsc.py [файл.rsc ...]   (без аргументов — все routeros/*.rsc)
 """
@@ -110,6 +111,19 @@ def version(text, name):
     return errs
 
 
+def prechecks(text, name):
+    """Предпроверки обязаны стоять до первого изменения на роутере: они обещают «Nothing was changed»."""
+    code = "\n".join(code_lines(text))
+    change = re.search(r"/interface/veth/add |/ip/address/add |/container/(?:envs|mounts)/(?:add|remove) ", code)
+    if not change:
+        return [f"{name}: не найдено ни одного изменения (проверка устарела)"]
+    late = [m for m in re.finditer(r"Nothing was changed", code) if m.start() > change.start()]
+    errs = [f"{name}: предпроверка стоит после первого изменения" for _ in late]
+    if len(re.findall(r"Nothing was changed", code)) < 3:
+        errs.append(f"{name}: пропала предпроверка (версия, место на диске или подсеть)")
+    return errs
+
+
 def main(argv):
     files = argv or sorted(glob.glob(os.path.join(root, "routeros", "*.rsc")))
     fail = []
@@ -123,6 +137,7 @@ def main(argv):
         errs += ascii_strings(strings, name)
         if os.path.basename(path) == "install-container.rsc":
             errs += version(text, name)
+            errs += prechecks(text, name)
         for e in errs:
             print("FAIL", e)
         if not errs:

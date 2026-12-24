@@ -31,6 +31,7 @@ import (
 	"awg31/internal/store"
 	"awg31/internal/subsync"
 	"awg31/internal/tunnel"
+	"awg31/internal/update"
 )
 
 //go:embed static
@@ -49,6 +50,7 @@ type Config struct {
 	Monitor  *monitor.Monitor
 	Journal  *journal.Journal // последние сообщения awgd (страница «Журнал»)
 	Notify   *notify.Notifier // уведомления о событиях (может быть nil)
+	Update   *update.Checker  // проверка новых версий (может быть nil)
 	// Autostart поднимает туннели, отмеченные в настройках (после восстановления копии).
 	Autostart func(ctx context.Context)
 	Sessions  *auth.Sessions
@@ -170,6 +172,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/notify", s.requireAuth(s.handleGetNotify))
 	mux.HandleFunc("PUT /api/notify", s.requireAuth(s.handlePutNotify))
 	mux.HandleFunc("POST /api/notify/test", s.requireAuth(s.handleTestNotify))
+	mux.HandleFunc("GET /api/usage/{kind}/{name}", s.requireAuth(s.handleUsage))
+	mux.HandleFunc("PUT /api/update", s.requireAuth(s.handlePutUpdate))
+	mux.HandleFunc("POST /api/update/check", s.requireAuth(s.handleCheckUpdate))
 	mux.HandleFunc("PUT /api/failover", s.requireAuth(s.handlePutFailover))
 	mux.HandleFunc("POST /api/failover/check", s.requireAuth(s.handleCheckFailover))
 

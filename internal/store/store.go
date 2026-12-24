@@ -263,6 +263,22 @@ func (s State) NotifySettings() Notify {
 	return n
 }
 
+// UpdateState — проверка новых версий: настройка и последний ответ.
+type UpdateState struct {
+	Off       bool      `json:"off,omitempty"`
+	Latest    string    `json:"latest,omitempty"`
+	CheckedAt time.Time `json:"checked_at"`
+	Notified  string    `json:"notified,omitempty"` // версия, о которой уже сообщили
+}
+
+// UpdateSettings возвращает состояние проверки версий (по умолчанию включена).
+func (s State) UpdateSettings() UpdateState {
+	if s.Update == nil {
+		return UpdateState{}
+	}
+	return *s.Update
+}
+
 // State — содержимое state.json.
 type State struct {
 	User     string          `json:"user,omitempty"`
@@ -287,6 +303,8 @@ type State struct {
 	Devices []Device `json:"devices,omitempty"`
 	// Notify — уведомления о событиях; nil — выключены.
 	Notify *Notify `json:"notify,omitempty"`
+	// Update — проверка новых версий; nil — включена, ещё не проверялось.
+	Update *UpdateState `json:"update,omitempty"`
 }
 
 // FailoverSettings возвращает действующие настройки резервирования.
@@ -321,6 +339,10 @@ func (s State) clone() State {
 		n := *s.Notify
 		n.Mute = append([]string(nil), n.Mute...)
 		c.Notify = &n
+	}
+	if s.Update != nil {
+		u := *s.Update
+		c.Update = &u
 	}
 	for k, v := range s.Subs {
 		c.Subs[k] = v

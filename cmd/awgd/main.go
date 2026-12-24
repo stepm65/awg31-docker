@@ -35,6 +35,7 @@ import (
 	"awg31/internal/subsync"
 	"awg31/internal/tlsutil"
 	"awg31/internal/tunnel"
+	"awg31/internal/update"
 	"awg31/internal/version"
 	"awg31/internal/web"
 )
@@ -277,8 +278,13 @@ func run() error {
 	mon := &monitor.Monitor{Store: st, Policy: pol, Tunnels: tm, Runner: runner, Logf: logf,
 		Ifaces: func() []string { n, _ := st.ListProfiles(); return n }}
 
+	upd := &update.Checker{Store: st, Current: version.Version, Off: !envBool("UPDATE_CHECK", true), Logf: logf, OnNew: func(v string) {
+		nt.Notify(notify.Event{Type: notify.NewVersion, From: version.Version, To: v})
+	}}
+
 	srv := web.New(web.Config{
-		Store: st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv),
+		Update: upd,
+		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv),
 		Autostart:      func(ctx context.Context) { autostart(ctx, st, tm, logf) },
 		Sessions:       auth.NewSessions(24*time.Hour, 64),
 		Limiter:        auth.NewLimiter(5, 2*time.Minute, time.Minute, 4096),
@@ -360,6 +366,7 @@ func run() error {
 	go mon.Run(ctx)
 	go rosMgr.Run(ctx)
 	go nt.Run(ctx)
+	go upd.Run(ctx)
 	go geoUpdater(ctx, st, geoStore, pol, nt, logf)
 	if dnsSrv != nil {
 		go func() {

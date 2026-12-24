@@ -40,11 +40,12 @@ const (
 	NoTunnels         = "no_tunnels"         // не осталось исправных туннелей
 	SubscriptionError = "subscription_error" // подписка перестала обновляться
 	GeoError          = "geo_error"          // базы geo не обновились
+	NewVersion        = "new_version"        // вышла новая версия awg31
 	Test              = "test"               // проверка из интерфейса (не отключается)
 )
 
 // Types — типы событий, о которых можно просить или не просить.
-var Types = []string{TunnelDown, TunnelUp, FailoverSwitch, NoTunnels, SubscriptionError, GeoError}
+var Types = []string{TunnelDown, TunnelUp, FailoverSwitch, NoTunnels, SubscriptionError, GeoError, NewVersion}
 
 // Виды получателей.
 const (
@@ -178,6 +179,7 @@ var texts = map[string]map[string]string{
 		NoTunnels:         "🛑 Нет исправных туннелей%s",
 		SubscriptionError: "⚠ Подписка %s: %s",
 		GeoError:          "⚠ Базы geo не обновились: %s",
+		NewVersion:        "⬆ Вышла версия awg31 %s (сейчас %s)",
 		Test:              "Проверка уведомлений: всё работает",
 		"suppressed":      " (ещё %d событий не отправлено: слишком часто)",
 	},
@@ -188,6 +190,7 @@ var texts = map[string]map[string]string{
 		NoTunnels:         "🛑 No healthy tunnels%s",
 		SubscriptionError: "⚠ Subscription %s: %s",
 		GeoError:          "⚠ Geo databases were not updated: %s",
+		NewVersion:        "⬆ awg31 %s is out (running %s)",
 		Test:              "Notification test: everything works",
 		"suppressed":      " (%d more events were not sent: too frequent)",
 	},
@@ -259,6 +262,8 @@ func Format(c store.Notify, ev Event) string {
 		text = fmt.Sprintf(tpl[ev.Type], subj, detail)
 	case GeoError:
 		text = fmt.Sprintf(tpl[ev.Type], detail)
+	case NewVersion:
+		text = fmt.Sprintf(tpl[ev.Type], dash(ev.To), dash(ev.From))
 	case Test:
 		text = tpl[Test]
 	default:
