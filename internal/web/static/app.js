@@ -381,7 +381,7 @@ const I18N = {
     grpMakePrimary: "Сделать основной", grpDeleteGroup: "Удалить группу",
     foNoteGroup: "Основной — группа «{name}»: переключение по списку приоритета не выполняется, участников группа проверяет и выводит из маршрута сама.",
     netTitle: "Сеть", netGateway: "Режим шлюза", netLan: "LAN-интерфейс", netKill: "Kill switch", netIPv6: "IPv6 в туннеле", netTable: "Таблица маршрутов",
-    toolBackupDone: "Копия сохранена", netInbound: "Доступ к домашней сети через туннель", netInHint: "Включите, если заходите через VPN на устройства и подсети дома. Они увидят адрес контейнера, а сервер VPN сможет открывать их и эту консоль. Выключено: из туннеля проходят только ответы на ваши соединения.", netInLocked: "Задано переменной AWG_TUNNEL_INBOUND.", netInOn: "Доступ через туннель открыт.", netInOff: "Доступ через туннель закрыт.", sumInbound: "Соединения из туннеля не закрыты", sumInFail: "Доступ через туннель может не работать",
+    toolBackupDone: "Копия сохранена", netInbound: "Доступ к домашней сети", netInHint: "Включите, если заходите через этот VPN на устройства и подсети дома. Они увидят адрес контейнера, а сервер VPN сможет открывать их и эту консоль. Выключено: из туннеля проходят только ответы на ваши соединения.", netInLocked: "Задано для всех туннелей переменной AWG_TUNNEL_INBOUND.", netInOn: "{name}: доступ к домашней сети открыт.", netInOff: "{name}: доступ к домашней сети закрыт.", netInTitle: "Доступ через туннель", netInNone: "закрыт для всех туннелей", netInAll: "открыт для всех туннелей", sumInbound: "Соединения из туннеля не закрыты", sumInFail: "Доступ через туннель может не работать",
     netKillErr: "не включён", netOn: "включён", netOff: "выключен", netHint: "Задаётся переменными AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH и AWG_ENABLE_IPV6. При kill switch трафик LAN без туннеля отбрасывается.",
     aboutTitle: "О контейнере", aboutUser: "Администратор",
     aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
@@ -667,7 +667,7 @@ const I18N = {
     grpMakePrimary: "Make primary", grpDeleteGroup: "Delete group",
     foNoteGroup: "The primary is the group \"{name}\": the priority list is not used for switching, the group checks its members and drops failed ones from the route itself.",
     netTitle: "Network", netGateway: "Gateway mode", netLan: "LAN interface", netKill: "Kill switch", netIPv6: "IPv6 in the tunnel", netTable: "Routing table",
-    toolBackupDone: "Backup saved", netInbound: "Access to the home network through the tunnel", netInHint: "Turn on if you reach devices and subnets at home through the VPN. They will see the container address, and the VPN server can open them and this console too. Off: only replies to your own connections pass.", netInLocked: "Set by the AWG_TUNNEL_INBOUND variable.", netInOn: "Access through the tunnel is open.", netInOff: "Access through the tunnel is closed.", sumInbound: "Connections from the tunnel are not blocked", sumInFail: "Access through the tunnel may not work",
+    toolBackupDone: "Backup saved", netInbound: "Access to the home network", netInHint: "Turn on if you reach devices and subnets at home through this VPN. They will see the container address, and the VPN server can open them and this console too. Off: only replies to your own connections pass.", netInLocked: "Set for all tunnels by the AWG_TUNNEL_INBOUND variable.", netInOn: "{name}: access to the home network is open.", netInOff: "{name}: access to the home network is closed.", netInTitle: "Access through the tunnel", netInNone: "closed for all tunnels", netInAll: "open for all tunnels", sumInbound: "Connections from the tunnel are not blocked", sumInFail: "Access through the tunnel may not work",
     netKillErr: "not active", netOn: "on", netOff: "off", netHint: "Set by AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH and AWG_ENABLE_IPV6. With the kill switch on, LAN traffic is dropped while no tunnel is up.",
     aboutTitle: "About the container", aboutUser: "Administrator",
     aboutTls: "Connection", tlsOk: "protected by TLS", tlsNo: "no TLS: do not expose this port to a network", 
@@ -1121,7 +1121,8 @@ function summary(list, c) {
   if (!list.length) return { level: "info", icon: "info", head: t("sumEmpty"), detail: t("sumEmptyDetail") };
   if (!up) return { level: "warn", icon: "alert", head: t("sumNoneUp"), detail: t("sumNoneUpDetail", { total: list.length }) };
   if (subErr.length) return { level: "warn", icon: "alert", head: t("sumSubErr"), detail: t("sumErrDetail", { names: nameList(subErr) }) };
-  if (net.inbound_error) return { level: "warn", icon: "alert", head: t(net.inbound_allowed ? "sumInFail" : "sumInbound"), detail: net.inbound_error };
+  const inErr = list.find((p) => p.inbound_error);
+  if (inErr) return { level: "warn", icon: "alert", head: t(inErr.inbound ? "sumInFail" : "sumInbound"), detail: inErr.name + ": " + inErr.inbound_error };
   if (c.wait) return { level: "warn", icon: "alert", head: t("sumWait"), detail: t("sumWaitDetail", { names: nameList(list.filter((p) => liveness(p) === "wait")), min: HS_FRESH / 60 }) };
   return { level: "ok", icon: "shield", head: t("sumOk"), detail: t("sumOkDetail", { up, total: list.length }) };
 }
@@ -1484,6 +1485,7 @@ function tabOverview(p) {
     factStrip([[t("handshake"), a.hs ? fmtAgo(a.hs) : t("never")], [t("rx"), fmtBytes(a.rx)], [t("tx"), fmtBytes(a.tx)], [t("autostartL"), p.autostart ? t("netOn") : t("netOff")]]),
     panel({ title: t("cfgSummary") }, s ? defs([t("cfgAddresses"), (s.addresses || []).join(", ") || "—"], [t("cfgEndpoints"), (s.endpoints || []).join(", ") || "—"],
       [t("cfgObf"), s.obfuscation ? t("on") : t("off")], [t("cfgPsk"), s.has_psk ? t("present") : t("absent")]) : h("p", { class: "hint" }, t("noConfigYet"))),
+    inboundPanel(p),
     a.peers.length ? panel({ title: t("peersT"), cls: "pnl-table" }, h("div", { class: "table-scroll" }, h("table", {},
       h("thead", {}, h("tr", {}, ["peerKey", "peerEndpoint", "peerHandshake", "peerTraffic", "peerAllowed"].map((k) => h("th", { scope: "col" }, t(k))))),
       h("tbody", {}, a.peers.map((x) => h("tr", {},
@@ -1491,6 +1493,16 @@ function tabOverview(p) {
         h("td", { "data-label": t("peerHandshake") }, x.latest_handshake ? fmtAgo(x.latest_handshake) : t("never")),
         h("td", { class: "num", "data-label": t("peerTraffic") }, "↓ " + fmtBytes(x.rx_bytes) + "  ↑ " + fmtBytes(x.tx_bytes)),
         h("td", { class: "mono", "data-label": t("peerAllowed") }, (x.allowed_ips || []).join(", ") || "—"))))))) : null);
+}
+
+// Доступ из туннеля к домашней сети: у каждого клиентского туннеля свой.
+function inboundPanel(p) {
+  const n = (S.data && S.data.network) || {};
+  if (!n.gateway || p.server || !p.summary) return null;
+  const hint = p.inbound_error ? t(p.inbound ? "sumInFail" : "sumInbound") + ": " + p.inbound_error : n.inbound_locked ? t("netInLocked") : t("netInHint");
+  return panel({ title: t("netInTitle") }, rows(null, row("pf-in", t("netInbound"), hint,
+    sw("pf-in", p.inbound, (on) => act(() => api("PUT", "/api/profiles/" + encodeURIComponent(p.name) + "/inbound", { allowed: on }), t(on ? "netInOn" : "netInOff", { name: p.name })),
+      { "data-nodirty": "", disabled: n.inbound_locked || S.busy }))));
 }
 
 function tabConfig(p) {
@@ -1583,9 +1595,8 @@ function pageMaintenance() {
         rt && rt.ct_size ? [t("ovCtSize"), fmtBytes(rt.ct_size)] : null, hs.disk_total ? [t("ovDisk"), t("ovDiskFree", { free: fmtBytes(hs.disk_free), total: fmtBytes(hs.disk_total) })] : null),
       u && rows(null, row("up-on", t("upToggle"), u.locked ? t("upLocked") : t("upToggleHint"), sw("up-on", u.enabled, (on) => act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")), { "data-nodirty": "", disabled: u.locked || S.busy })))),
     panel({ title: t("netTitle"), hint: t("netHint") }, defs([t("netGateway"), onOff(n.gateway)], [t("netLan"), n.lan_iface || "—"], [t("netKill"), n.error ? t("netKillErr") + ": " + n.error : onOff(n.kill_switch)],
-      [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"]),
-      n.gateway && rows(null, row("net-in", t("netInbound"), n.inbound_error ? t(n.inbound_allowed ? "sumInFail" : "sumInbound") + ": " + n.inbound_error : n.inbound_locked ? t("netInLocked") : t("netInHint"),
-        sw("net-in", n.inbound_allowed, (on) => act(() => api("PUT", "/api/network", { tunnel_inbound: on }), t(on ? "netInOn" : "netInOff")), { "data-nodirty": "", disabled: n.inbound_locked || S.busy })))));
+      n.gateway && [t("netInbound"), ((x) => n.inbound_locked ? t(x.length ? "netInAll" : "netInNone") : x.join(", ") || t("netInNone"))(profiles().filter((p) => p.inbound && !p.server).map((p) => p.name))],
+      [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"])));
 }
 function pageAccess() {
   const cur = h("input", { id: "pw-cur", type: "password", autocomplete: "current-password" });

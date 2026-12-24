@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -305,8 +306,8 @@ type State struct {
 	Notify *Notify `json:"notify,omitempty"`
 	// Update — проверка новых версий; nil — включена, ещё не проверялось.
 	Update *UpdateState `json:"update,omitempty"`
-	// TunnelInbound — разрешены новые соединения из клиентских туннелей к домашней сети и консоли.
-	TunnelInbound bool `json:"tunnel_inbound,omitempty"`
+	// Inbound — профили, из туннелей которых разрешены новые соединения к домашней сети и консоли.
+	Inbound map[string]bool `json:"inbound,omitempty"`
 }
 
 // FailoverSettings возвращает действующие настройки резервирования.
@@ -323,7 +324,7 @@ func (s State) Configured() bool { return s.User != "" && s.PassHash != "" }
 func (s State) clone() State {
 	c := State{User: s.User, PassHash: s.PassHash, Subs: map[string]Sub{}, Up: map[string]bool{},
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
-		Devices: append([]Device(nil), s.Devices...), TunnelInbound: s.TunnelInbound}
+		Devices: append([]Device(nil), s.Devices...)}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f
@@ -351,6 +352,9 @@ func (s State) clone() State {
 	}
 	for k, v := range s.Up {
 		c.Up[k] = v
+	}
+	if len(s.Inbound) > 0 {
+		c.Inbound = maps.Clone(s.Inbound)
 	}
 	return c
 }
@@ -492,6 +496,7 @@ func (s *Store) DeleteProfile(name string) error {
 	return s.Update(func(st *State) error {
 		delete(st.Subs, name)
 		delete(st.Up, name)
+		delete(st.Inbound, name)
 		kept := st.Priority[:0]
 		for _, n := range st.Priority {
 			if n != name {

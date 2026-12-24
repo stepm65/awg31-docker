@@ -94,7 +94,7 @@ func TestInboundFromTunnelIsBlocked(t *testing.T) {
 	if len(f.order) == 0 || f.order[0] != "filter" || f.order[len(f.order)-1] != "up" {
 		t.Errorf("фильтр ставится до подъёма туннеля: %v", f.order)
 	}
-	if e := m.InboundError(); e != "" {
+	if e := m.InboundError("wg0"); e != "" {
 		t.Errorf("ошибка: %s", e)
 	}
 	f.interfaces = "wg0"
@@ -117,7 +117,7 @@ func TestInboundAllowedByOptionAndForServer(t *testing.T) {
 	for name, c := range map[string]struct {
 		o    Options
 		conf string
-	}{"настройка allow": {Options{AllowInbound: true}, goodConf}, "профиль-сервер": {Options{}, strings.Join(lines, "\n")}} {
+	}{"настройка allow": {Options{Inbound: func(string) bool { return true }}, goodConf}, "профиль-сервер": {Options{}, strings.Join(lines, "\n")}} {
 		f := &filterRunner{}
 		if err := inboundMgr(t, f, c.o).Up(context.Background(), "wg0", c.conf); err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -138,31 +138,35 @@ func TestInboundWithoutConntrack(t *testing.T) {
 	if got := strings.Join(f.rules["iptables|AWG31IN"], ";"); got != "-p tcp --syn -j DROP" || len(f.rules["iptables|FORWARD"]) != 1 {
 		t.Errorf("%v", f.rules)
 	}
-	if m.InboundError() == "" {
+	if m.InboundError("wg0") == "" {
 		t.Error("неполная защита должна быть видна")
 	}
 	f = &filterRunner{broken: true}
 	m = inboundMgr(t, f, Options{})
-	if err := m.Up(context.Background(), "wg0", goodConf); err != nil || m.InboundError() == "" {
-		t.Errorf("туннель поднимается, ошибка видна: %v, %q", err, m.InboundError())
+	if err := m.Up(context.Background(), "wg0", goodConf); err != nil || m.InboundError("wg0") == "" {
+		t.Errorf("туннель поднимается, ошибка видна: %v, %q", err, m.InboundError("wg0"))
 	}
 }
 
-// Переключатель действует на уже поднятые туннели, без их перезапуска.
-func TestInboundSwitchAppliesToRunningTunnels(t *testing.T) {
+// Переключатель действует на уже поднятый туннель без перезапуска и не трогает остальные.
+func TestInboundSwitchIsPerTunnel(t *testing.T) {
 	ctx, f := context.Background(), &filterRunner{}
-	m := inboundMgr(t, f, Options{})
-	if err := m.Up(ctx, "wg0", goodConf); err != nil {
-		t.Fatal(err)
+	allowed := map[string]bool{}
+	m := inboundMgr(t, f, Options{Inbound: func(n string) bool { return allowed[n] }})
+	for _, n := range []string{"wg0", "wg1"} {
+		if err := m.Up(ctx, n, goodConf); err != nil {
+			t.Fatal(err)
+		}
 	}
-	f.interfaces = "wg0"
-	n := func() int { return len(f.rules["iptables|INPUT"]) + len(f.rules["iptables|FORWARD"]) }
+	rules := func() string { return strings.Join(f.rules["iptables|FORWARD"], ";") }
 	ups := len(f.order)
-	if err := m.SetInboundAllowed(ctx, true); err != nil || n() != 0 || !m.InboundAllowed() {
-		t.Fatalf("разрешить: %v, правил %d", err, n())
+	allowed["wg1"] = true
+	if err := m.ApplyInbound(ctx, "wg1"); err != nil || rules() != "-i wg0 -j AWG31IN" || !m.InboundAllowed("wg1") || m.InboundAllowed("wg0") {
+		t.Fatalf("открыт только wg1: %v, %q", err, rules())
 	}
-	if err := m.SetInboundAllowed(ctx, false); err != nil || n() != 2 || m.InboundAllowed() {
-		t.Fatalf("закрыть: %v, правил %d", err, n())
+	delete(allowed, "wg1")
+	if err := m.ApplyInbound(ctx, "wg1"); err != nil || !strings.Contains(rules(), "-i wg0") || !strings.Contains(rules(), "-i wg1") {
+		t.Fatalf("закрыты оба: %v, %q", err, rules())
 	}
 	for _, o := range f.order[ups:] {
 		if o != "filter" {
@@ -170,12 +174,15 @@ func TestInboundSwitchAppliesToRunningTunnels(t *testing.T) {
 		}
 	}
 	f.broken = true
-	if err := m.SetInboundAllowed(ctx, false); err == nil || m.InboundError() == "" {
-		t.Error("сбой фильтра должен быть виден")
+	if err := m.ApplyInbound(ctx, "wg1"); err == nil || m.InboundError("wg1") == "" || m.InboundError("wg0") != "" {
+		t.Error("сбой виден у своего туннеля")
 	}
-	locked := inboundMgr(t, &filterRunner{}, Options{InboundLocked: true})
-	if _ = locked.SetInboundAllowed(ctx, true); locked.InboundAllowed() {
-		t.Error("значение переменной окружения не меняется")
+	if err := m.ApplyInbound(ctx, "нет"); err != nil {
+		t.Errorf("остановленный туннель: %v", err)
+	}
+	locked := New(&filterRunner{}, Options{InboundLocked: true, Inbound: func(string) bool { return true }})
+	if locked.InboundAllowed("wg0") {
+		t.Error("переменная окружения важнее настройки туннеля")
 	}
 }
 
@@ -183,7 +190,8 @@ func TestInboundSwitchAppliesToRunningTunnels(t *testing.T) {
 // ответ уходит в тот туннель, откуда соединение пришло.
 func TestInboundOpenRoutesRepliesBack(t *testing.T) {
 	ctx, f := context.Background(), &filterRunner{}
-	m := inboundMgr(t, f, Options{LanIface: "eth0", AllowInbound: true})
+	allow := true
+	m := inboundMgr(t, f, Options{LanIface: "eth0", Inbound: func(string) bool { return allow }})
 	if err := m.Up(ctx, "wg0", goodConf); err != nil {
 		t.Fatal(err)
 	}
@@ -216,11 +224,13 @@ func TestInboundOpenRoutesRepliesBack(t *testing.T) {
 	if ipRule("add") != 1 {
 		t.Errorf("правило маршрута: %v", f.calls)
 	}
-	if err := m.SetInboundAllowed(ctx, false); err != nil {
+	allow = false
+	if err := m.ApplyInbound(ctx, "wg0"); err != nil {
 		t.Fatal(err)
 	}
 	check(false)
-	if err := m.SetInboundAllowed(ctx, true); err != nil {
+	allow = true
+	if err := m.ApplyInbound(ctx, "wg0"); err != nil {
 		t.Fatal(err)
 	}
 	check(true)

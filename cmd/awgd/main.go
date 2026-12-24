@@ -198,11 +198,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if !topts.InboundLocked {
-		topts.AllowInbound = st.Snapshot().TunnelInbound
-	}
+	topts.Inbound = func(name string) bool { return st.Snapshot().Inbound[name] }
 	if topts.AutoRoute && topts.AllowInbound {
-		logf("new connections from the tunnels to the console and the LAN are allowed")
+		logf("AWG_TUNNEL_INBOUND=allow: new connections from all tunnels to the console and the LAN are allowed")
 	}
 	tm := tunnel.New(runner, topts)
 	if err := tm.EnsureRouting(context.Background()); err != nil {
@@ -485,7 +483,7 @@ func shutdown(web, health *http.Server, st *store.Store, tm *tunnel.Manager, log
 
 // networkOptions собирает настройки режима шлюза из окружения:
 // AWG_AUTO_ROUTE (on), AWG_LAN_IFACE (по маршруту по умолчанию),
-// AWG_KILLSWITCH (on), AWG_TUNNEL_INBOUND (не задана — переключатель в консоли), AWG_ENABLE_IPV6 (on, если IPv6 есть в контейнере).
+// AWG_KILLSWITCH (on), AWG_TUNNEL_INBOUND (не задана — переключатель у каждого туннеля), AWG_ENABLE_IPV6 (on, если IPv6 есть в контейнере).
 func networkOptions(ctx context.Context, r tunnel.Runner, logf func(string, ...any)) (tunnel.Options, error) {
 	o := tunnel.Options{
 		RunDir:    env("RUN_DIR", "/run/awg31"),

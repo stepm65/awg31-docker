@@ -10,7 +10,7 @@ import (
 // другие его клиенты) могла бы сама открыть соединение к веб-консоли и DNS контейнера, а через
 // пересылку — и к устройствам домашней сети. Поэтому из туннеля принимаются только ответы на
 // соединения, начатые отсюда. Тем, кто ходит в домашнюю сеть через VPN, это выключает
-// переключатель в консоли или AWG_TUNNEL_INBOUND=allow. Серверный профиль (к нему подключаются клиенты) не ограничивается.
+// переключатель на странице туннеля или AWG_TUNNEL_INBOUND=allow. Серверный профиль (к нему подключаются клиенты) не ограничивается.
 const inboundChain = "AWG31IN"
 
 func (m *Manager) filterTools() []string {
@@ -85,11 +85,11 @@ func (m *Manager) unblockInbound(ctx context.Context, name string) {
 	}
 }
 
-// InboundError — почему входящие соединения из туннеля не закрыты ("" — закрыты или разрешены настройкой).
-func (m *Manager) InboundError() string {
+// InboundError — почему доступ через туннель name работает не так, как настроено ("" — всё в порядке).
+func (m *Manager) InboundError(name string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.inboundErr
+	return m.inboundErrs[name]
 }
 
 // inboundMark — метка соединений, пришедших из туннеля с таблицей table. Приоритет правила для неё
@@ -169,8 +169,12 @@ func (m *Manager) noteInbound(err error, format, name string) {
 		m.logf(format, name, msg)
 	}
 	m.mu.Lock()
-	m.inboundErr = msg
-	m.mu.Unlock()
+	defer m.mu.Unlock()
+	if msg == "" {
+		delete(m.inboundErrs, name)
+	} else {
+		m.inboundErrs[name] = msg
+	}
 }
 
 // blockInboundNoted — blockInbound с записью результата в журнал и для интерфейса.
@@ -180,45 +184,32 @@ func (m *Manager) blockInboundNoted(ctx context.Context, name string) error {
 	return err
 }
 
-// InboundAllowed — новые соединения из клиентских туннелей разрешены.
-func (m *Manager) InboundAllowed() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.inbound
+// InboundAllowed — из туннеля name разрешены новые соединения. Переменная окружения решает за все
+// туннели сразу, иначе настройка у каждого своя.
+func (m *Manager) InboundAllowed(name string) bool {
+	if m.opts.InboundLocked || m.opts.Inbound == nil {
+		return m.opts.AllowInbound
+	}
+	return m.opts.Inbound(name)
 }
 
-// SetInboundAllowed меняет настройку сразу для всех поднятых туннелей, не перезапуская их. Если
-// значение задано переменной окружения, оно не меняется. Ошибка — правила поставить не удалось.
-func (m *Manager) SetInboundAllowed(ctx context.Context, allow bool) error {
-	if m.opts.InboundLocked {
-		return nil
-	}
+// ApplyInbound приводит правила поднятого туннеля name к его настройке, не перезапуская туннель.
+// Остановленный туннель получит их при подъёме. Ошибка — правила поставить не удалось.
+func (m *Manager) ApplyInbound(ctx context.Context, name string) error {
 	m.opMu.Lock() // туннели в это время не поднимаются и не опускаются
 	defer m.opMu.Unlock()
 	m.mu.Lock()
-	m.inbound = allow
-	m.inboundErr = ""
-	tables := make(map[string]int, len(m.clients))
-	for n := range m.clients {
-		tables[n] = m.tables[n]
-	}
+	client, table := m.clients[name], m.tables[name]
 	m.mu.Unlock()
-	if !m.opts.AutoRoute {
+	if !client || !m.opts.AutoRoute {
 		return nil
 	}
-	var first error
-	for n, table := range tables {
-		var err error
-		if allow {
-			err = m.openInboundNoted(ctx, n, table)
-			m.unblockInbound(ctx, n)
-		} else {
-			err = m.blockInboundNoted(ctx, n)
-			m.closeInbound(ctx, n, table)
-		}
-		if err != nil && first == nil {
-			first = err
-		}
+	if m.InboundAllowed(name) {
+		err := m.openInboundNoted(ctx, name, table)
+		m.unblockInbound(ctx, name)
+		return err
 	}
-	return first
+	err := m.blockInboundNoted(ctx, name)
+	m.closeInbound(ctx, name, table)
+	return err
 }
