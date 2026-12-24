@@ -29,7 +29,11 @@ func (f *filterRunner) Run(ctx context.Context, name string, args ...string) ([]
 	if f.rules == nil {
 		f.rules = map[string][]string{}
 	}
-	op, chain, rest := args[1], args[2], args[3:]
+	table := ""
+	if args[1] == "-t" {
+		table, args = args[2]+":", append([]string{"-w"}, args[3:]...)
+	}
+	op, chain, rest := args[1], table+args[2], args[3:]
 	key := name + "|" + chain
 	if op == "-I" {
 		rest = rest[1:]
@@ -141,5 +145,91 @@ func TestInboundWithoutConntrack(t *testing.T) {
 	m = inboundMgr(t, f, Options{})
 	if err := m.Up(context.Background(), "wg0", goodConf); err != nil || m.InboundError() == "" {
 		t.Errorf("туннель поднимается, ошибка видна: %v, %q", err, m.InboundError())
+	}
+}
+
+// Переключатель действует на уже поднятые туннели, без их перезапуска.
+func TestInboundSwitchAppliesToRunningTunnels(t *testing.T) {
+	ctx, f := context.Background(), &filterRunner{}
+	m := inboundMgr(t, f, Options{})
+	if err := m.Up(ctx, "wg0", goodConf); err != nil {
+		t.Fatal(err)
+	}
+	f.interfaces = "wg0"
+	n := func() int { return len(f.rules["iptables|INPUT"]) + len(f.rules["iptables|FORWARD"]) }
+	ups := len(f.order)
+	if err := m.SetInboundAllowed(ctx, true); err != nil || n() != 0 || !m.InboundAllowed() {
+		t.Fatalf("разрешить: %v, правил %d", err, n())
+	}
+	if err := m.SetInboundAllowed(ctx, false); err != nil || n() != 2 || m.InboundAllowed() {
+		t.Fatalf("закрыть: %v, правил %d", err, n())
+	}
+	for _, o := range f.order[ups:] {
+		if o != "filter" {
+			t.Errorf("туннель перезапущен: %v", f.order)
+		}
+	}
+	f.broken = true
+	if err := m.SetInboundAllowed(ctx, false); err == nil || m.InboundError() == "" {
+		t.Error("сбой фильтра должен быть виден")
+	}
+	locked := inboundMgr(t, &filterRunner{}, Options{InboundLocked: true})
+	if _ = locked.SetInboundAllowed(ctx, true); locked.InboundAllowed() {
+		t.Error("значение переменной окружения не меняется")
+	}
+}
+
+// Разрешённое соединение должно ещё и получить ответ: домашние устройства видят адрес контейнера,
+// ответ уходит в тот туннель, откуда соединение пришло.
+func TestInboundOpenRoutesRepliesBack(t *testing.T) {
+	ctx, f := context.Background(), &filterRunner{}
+	m := inboundMgr(t, f, Options{LanIface: "eth0", AllowInbound: true})
+	if err := m.Up(ctx, "wg0", goodConf); err != nil {
+		t.Fatal(err)
+	}
+	f.interfaces = "wg0"
+	want := map[string]string{
+		"iptables|mangle:PREROUTING": "-i wg0 -m conntrack --ctstate NEW -j CONNMARK --set-mark 0x3200006e;-i eth0 -m connmark --mark 0x3200006e -j MARK --set-mark 0x3200006e",
+		"iptables|mangle:OUTPUT":     "-m connmark --mark 0x3200006e -j MARK --set-mark 0x3200006e",
+		"iptables|nat:POSTROUTING":   "-o eth0 -m connmark --mark 0x3200006e -j MASQUERADE",
+	}
+	check := func(on bool) {
+		t.Helper()
+		for k, v := range want {
+			if !on {
+				v = ""
+			}
+			if got := strings.Join(f.rules[k], ";"); got != v {
+				t.Errorf("%s (включено %v): %q", k, on, got)
+			}
+		}
+	}
+	ipRule := func(op string) (n int) {
+		for _, c := range f.calls {
+			if c.name == "ip" && strings.HasPrefix(strings.Join(c.args, " "), "-4 rule "+op+" priority 110") {
+				n++
+			}
+		}
+		return n
+	}
+	check(true)
+	if ipRule("add") != 1 {
+		t.Errorf("правило маршрута: %v", f.calls)
+	}
+	if err := m.SetInboundAllowed(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	if err := m.SetInboundAllowed(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	dels := ipRule("del")
+	if err := m.Down(ctx, "wg0"); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	if ipRule("del") != dels+1 {
+		t.Error("правило маршрута осталось после остановки")
 	}
 }

@@ -132,9 +132,11 @@ type Options struct {
 	LanIface   string
 	KillSwitch bool // трафик LAN без туннеля отбрасывается (см. routing.go)
 	IPv6       bool // IPv6 в туннеле: NAT66, правила и маршруты -6
-	// AllowInbound — принимать из клиентских туннелей новые соединения (AWG_TUNNEL_INBOUND=allow).
-	AllowInbound bool
-	Logf         func(format string, args ...any)
+	// AllowInbound — принимать из клиентских туннелей новые соединения. Это начальное значение,
+	// действующее отдаёт InboundAllowed. InboundLocked — задано переменной AWG_TUNNEL_INBOUND.
+	AllowInbound  bool
+	InboundLocked bool
+	Logf          func(format string, args ...any)
 }
 
 // Manager управляет туннелями.
@@ -147,12 +149,14 @@ type Manager struct {
 	opMu sync.Mutex
 	mu   sync.Mutex
 
-	routingErr string         // последняя ошибка EnsureRouting (для UI)
-	inboundErr string         // последняя ошибка blockInbound (для UI)
-	onChange   []func()       // вызываются после подъёма и остановки туннеля
-	tables     map[string]int // собственные таблицы поднятых туннелей (режим шлюза)
-	primary    string         // основной туннель или группа (режим шлюза)
-	groups     GroupRouter    // группы туннелей (nil — нет)
+	routingErr string          // последняя ошибка EnsureRouting (для UI)
+	inboundErr string          // последняя ошибка blockInbound (для UI)
+	inbound    bool            // новые соединения из туннелей разрешены
+	clients    map[string]bool // поднятые клиентские туннели (без профилей-серверов)
+	onChange   []func()        // вызываются после подъёма и остановки туннеля
+	tables     map[string]int  // собственные таблицы поднятых туннелей (режим шлюза)
+	primary    string          // основной туннель или группа (режим шлюза)
+	groups     GroupRouter     // группы туннелей (nil — нет)
 }
 
 // OnChange регистрирует функцию, вызываемую после подъёма или остановки
@@ -190,7 +194,7 @@ func New(r Runner, o Options) *Manager {
 	if o.RunDir == "" {
 		o.RunDir = "/run/awg31"
 	}
-	return &Manager{r: r, opts: o, tables: map[string]int{}}
+	return &Manager{r: r, opts: o, tables: map[string]int{}, clients: map[string]bool{}, inbound: o.AllowInbound}
 }
 
 func (m *Manager) logf(format string, args ...any) {
@@ -275,20 +279,17 @@ func (m *Manager) up(ctx context.Context, name, content string) error {
 		release()
 		return err
 	}
-	filter := m.opts.AutoRoute && !server && !m.opts.AllowInbound
+	allow := m.InboundAllowed()
+	filter := m.opts.AutoRoute && !server && !allow
 	if filter {
-		msg := ""
-		if err := m.blockInbound(ctx, name); err != nil {
-			msg = Redact(err.Error())
-			m.logf("WARNING: tunnel %s: incoming connections from the tunnel are not blocked: %s", name, msg)
-		}
-		m.mu.Lock()
-		m.inboundErr = msg
-		m.mu.Unlock()
+		_ = m.blockInboundNoted(ctx, name)
+	} else if m.opts.AutoRoute && !server {
+		_ = m.openInboundNoted(ctx, name, table)
 	}
 	if _, err := m.r.Run(ctx, m.opts.AwgQuick, "up", path); err != nil {
 		_ = os.Remove(path)
 		release()
+		m.closeInbound(context.WithoutCancel(ctx), name, table)
 		if filter {
 			m.unblockInbound(context.WithoutCancel(ctx), name)
 		}
@@ -296,6 +297,9 @@ func (m *Manager) up(ctx context.Context, name, content string) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !server {
+		m.clients[name] = true
+	}
 	if m.gateway() && m.primary == "" && !server {
 		// первый поднятый туннель становится основным
 		if err := m.setPrimaryLocked(ctx, name); err != nil {
@@ -327,10 +331,15 @@ func (m *Manager) down(ctx context.Context, name string) error {
 	}
 	if err == nil && m.opts.AutoRoute {
 		m.unblockInbound(ctx, name)
+		m.mu.Lock()
+		table := m.tables[name]
+		m.mu.Unlock()
+		m.closeInbound(ctx, name, table)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.tables, name)
+	delete(m.clients, name)
 	if m.primary == name {
 		// Маршрут в RouteTable исчез вместе с интерфейсом. Если работает другой
 		// туннель, трафик LAN переводится на него (с наименьшей таблицей —

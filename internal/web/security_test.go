@@ -126,3 +126,37 @@ func TestRestoreValidatesAllSettings(t *testing.T) {
 		t.Errorf("настройки по умолчанию: %v", err)
 	}
 }
+
+func TestNetworkInboundAPI(t *testing.T) {
+	e := policyEnv(t, true)
+	if code, _, _ := e.do("PUT", "/api/network", map[string]any{"tunnel_inbound": true}, nil); code != http.StatusUnauthorized {
+		t.Fatalf("без входа: %d", code)
+	}
+	e.setup()
+	allowed := func() any {
+		_, m, _ := e.do("GET", "/api/status", nil, nil)
+		return m["network"].(map[string]any)["inbound_allowed"]
+	}
+	if allowed() != false {
+		t.Fatal("по умолчанию закрыто")
+	}
+	if code, _, raw := e.do("PUT", "/api/network", map[string]any{"tunnel_inbound": true}, nil); code != 200 || allowed() != true || !e.st.Snapshot().TunnelInbound {
+		t.Fatalf("включить: %d %s", code, raw)
+	}
+	if code, _, _ := e.do("PUT", "/api/network", map[string]any{}, nil); code != http.StatusBadRequest || allowed() != true {
+		t.Fatalf("пустой запрос: %d", code)
+	}
+	// настройка входит в копию и возвращается вместе с ней
+	resp, err := e.backup("correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if code, _, _ := e.do("PUT", "/api/network", map[string]any{"tunnel_inbound": false}, nil); code != 200 || allowed() != false {
+		t.Fatalf("выключить: %d", code)
+	}
+	if code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(raw)}, nil); code != 200 || allowed() != true {
+		t.Fatalf("из копии: %d %s", code, body)
+	}
+}

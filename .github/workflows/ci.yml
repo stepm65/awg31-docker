@@ -191,6 +191,9 @@ jobs:
             iptables -A INPUT -p icmp -m state --state ESTABLISHED -j ACCEPT
             for t in iptables ip6tables; do # фильтр соединений из туннеля (internal/tunnel/inbound.go)
               $t -w -N AWG31IN; $t -w -A AWG31IN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN; $t -w -A AWG31IN -j DROP
+              $t -w -t mangle -A PREROUTING -i tun9 -m conntrack --ctstate NEW -j CONNMARK --set-mark 0x3200006e
+              $t -w -t mangle -A OUTPUT -m connmark --mark 0x3200006e -j MARK --set-mark 0x3200006e
+              $t -w -t nat -A POSTROUTING -o eth0 -m connmark --mark 0x3200006e -j MASQUERADE
               $t -w -I INPUT 1 -i tun9 -j AWG31IN; $t -w -I FORWARD 1 -i tun9 -j AWG31IN; $t -w -C AWG31IN -j DROP
             done
             iptables -A FORWARD -j REJECT

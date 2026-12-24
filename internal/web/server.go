@@ -175,6 +175,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/notify", s.requireAuth(s.handlePutNotify))
 	mux.HandleFunc("POST /api/notify/test", s.requireAuth(s.handleTestNotify))
 	mux.HandleFunc("GET /api/usage/{kind}/{name}", s.requireAuth(s.handleUsage))
+	mux.HandleFunc("PUT /api/network", s.requireAuth(s.handlePutNetwork))
 	mux.HandleFunc("PUT /api/update", s.requireAuth(s.handlePutUpdate))
 	mux.HandleFunc("POST /api/update/check", s.requireAuth(s.handleCheckUpdate))
 	mux.HandleFunc("PUT /api/failover", s.requireAuth(s.handlePutFailover))

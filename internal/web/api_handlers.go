@@ -56,7 +56,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"table":       tunnel.RouteTable,
 		"error":       s.cfg.Tunnels.RoutingError(),
 		// новые соединения из клиентских туннелей: закрыты ли и почему не удалось закрыть
-		"inbound_blocked": o.AutoRoute && !o.AllowInbound,
+		"inbound_allowed": s.cfg.Tunnels.InboundAllowed(),
+		"inbound_locked":  o.InboundLocked,
 		"inbound_error":   s.cfg.Tunnels.InboundError(),
 	}}
 	if s.cfg.Update != nil {
@@ -310,4 +311,41 @@ func (s *Server) handleSyncSub(w http.ResponseWriter, r *http.Request, _ string)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "changed": changed})
+}
+
+// handlePutNetwork включает и выключает приём новых соединений из клиентских туннелей.
+func (s *Server) handlePutNetwork(w http.ResponseWriter, r *http.Request, _ string) {
+	var body struct {
+		TunnelInbound *bool `json:"tunnel_inbound"`
+	}
+	if !decode(w, r, &body, 256) {
+		return
+	}
+	if body.TunnelInbound == nil {
+		writeErr(w, http.StatusBadRequest, "укажите tunnel_inbound: true или false")
+		return
+	}
+	o := s.cfg.Tunnels.Options()
+	if o.InboundLocked {
+		writeErr(w, http.StatusConflict, "задано переменной AWG_TUNNEL_INBOUND: уберите её, чтобы менять настройку здесь")
+		return
+	}
+	if !o.AutoRoute {
+		writeErr(w, http.StatusConflict, "настройка действует только в режиме шлюза")
+		return
+	}
+	allow := *body.TunnelInbound
+	if err := s.cfg.Store.Update(func(st *store.State) error { st.TunnelInbound = allow; return nil }); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.cfg.Logf("new connections from the tunnels: allowed=%v", allow)
+	// Запрос мог прийти через сам туннель: начатое доводится до конца и при обрыве соединения.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
+	defer cancel()
+	if err := s.cfg.Tunnels.SetInboundAllowed(ctx, allow); err != nil {
+		writeErr(w, http.StatusInternalServerError, "настройка сохранена, но правила поставить не удалось: "+tunnel.Redact(err.Error()))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"tunnel_inbound": allow})
 }

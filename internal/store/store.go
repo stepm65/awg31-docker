@@ -305,6 +305,8 @@ type State struct {
 	Notify *Notify `json:"notify,omitempty"`
 	// Update — проверка новых версий; nil — включена, ещё не проверялось.
 	Update *UpdateState `json:"update,omitempty"`
+	// TunnelInbound — разрешены новые соединения из клиентских туннелей к домашней сети и консоли.
+	TunnelInbound bool `json:"tunnel_inbound,omitempty"`
 }
 
 // FailoverSettings возвращает действующие настройки резервирования.
@@ -321,7 +323,7 @@ func (s State) Configured() bool { return s.User != "" && s.PassHash != "" }
 func (s State) clone() State {
 	c := State{User: s.User, PassHash: s.PassHash, Subs: map[string]Sub{}, Up: map[string]bool{},
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
-		Devices: append([]Device(nil), s.Devices...)}
+		Devices: append([]Device(nil), s.Devices...), TunnelInbound: s.TunnelInbound}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f

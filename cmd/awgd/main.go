@@ -198,6 +198,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if !topts.InboundLocked {
+		topts.AllowInbound = st.Snapshot().TunnelInbound
+	}
+	if topts.AutoRoute && topts.AllowInbound {
+		logf("new connections from the tunnels to the console and the LAN are allowed")
+	}
 	tm := tunnel.New(runner, topts)
 	if err := tm.EnsureRouting(context.Background()); err != nil {
 		logf("WARNING: %v", err)
@@ -479,7 +485,7 @@ func shutdown(web, health *http.Server, st *store.Store, tm *tunnel.Manager, log
 
 // networkOptions собирает настройки режима шлюза из окружения:
 // AWG_AUTO_ROUTE (on), AWG_LAN_IFACE (по маршруту по умолчанию),
-// AWG_KILLSWITCH (on), AWG_TUNNEL_INBOUND (block), AWG_ENABLE_IPV6 (on, если IPv6 есть в контейнере).
+// AWG_KILLSWITCH (on), AWG_TUNNEL_INBOUND (не задана — переключатель в консоли), AWG_ENABLE_IPV6 (on, если IPv6 есть в контейнере).
 func networkOptions(ctx context.Context, r tunnel.Runner, logf func(string, ...any)) (tunnel.Options, error) {
 	o := tunnel.Options{
 		RunDir:    env("RUN_DIR", "/run/awg31"),
@@ -493,11 +499,10 @@ func networkOptions(ctx context.Context, r tunnel.Runner, logf func(string, ...a
 		return o, nil
 	}
 	o.KillSwitch = envBool("AWG_KILLSWITCH", true)
-	switch v := strings.ToLower(env("AWG_TUNNEL_INBOUND", "block")); v {
-	case "block":
-	case "allow":
-		o.AllowInbound = true
-		logf("WARNING: AWG_TUNNEL_INBOUND=allow: the VPN server can open connections to the console and the LAN through the tunnel")
+	switch v := strings.ToLower(env("AWG_TUNNEL_INBOUND", "")); v {
+	case "": // решает переключатель в консоли
+	case "block", "allow":
+		o.InboundLocked, o.AllowInbound = true, v == "allow"
 	default:
 		return o, fmt.Errorf("AWG_TUNNEL_INBOUND: expected block or allow, got %q", v)
 	}
