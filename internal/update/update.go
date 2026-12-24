@@ -149,6 +149,14 @@ func (c *Checker) Check(ctx context.Context) error {
 	return nil
 }
 
+// errBuilding — тег уже поставлен, но образ и файлы ещё собираются (около 15 минут). SHA256SUMS
+// появляется в релизе после публикации образа: без него обновляться рано.
+type errBuilding string
+
+func (v errBuilding) Error() string {
+	return fmt.Sprintf("выпуск %s ещё собирается: проверьте позже", string(v))
+}
+
 func (c *Checker) fetch(ctx context.Context) (string, error) {
 	url, client := c.URL, c.Client
 	if url == "" {
@@ -175,6 +183,10 @@ func (c *Checker) fetch(ctx context.Context) (string, error) {
 		Tag        string `json:"tag_name"`
 		Draft      bool   `json:"draft"`
 		Prerelease bool   `json:"prerelease"`
+		Assets     []struct {
+			Name  string `json:"name"`
+			State string `json:"state"`
+		} `json:"assets"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&rel); err != nil {
 		return "", errors.New("GitHub прислал непонятный ответ о выпусках")
@@ -182,7 +194,13 @@ func (c *Checker) fetch(ctx context.Context) (string, error) {
 	if _, pre, ok := parse(rel.Tag); !ok || pre || rel.Draft || rel.Prerelease {
 		return "", errors.New("GitHub прислал непонятный ответ о выпусках")
 	}
-	return strings.TrimPrefix(rel.Tag, "v"), nil
+	latest := strings.TrimPrefix(rel.Tag, "v")
+	for _, a := range rel.Assets {
+		if a.Name == "SHA256SUMS" && a.State == "uploaded" {
+			return latest, nil
+		}
+	}
+	return "", errBuilding(latest)
 }
 
 // due — пора ли проверять: время последней проверки хранится, и перезапуски лишних запросов
@@ -213,6 +231,10 @@ func (c *Checker) Run(ctx context.Context) {
 		next := time.Hour
 		if c.due() {
 			err := c.Check(ctx)
+			var building errBuilding
+			if errors.As(err, &building) {
+				err = nil // не сбой: спросим через час
+			}
 			if err != nil {
 				next = retry
 				if !failed && ctx.Err() == nil {

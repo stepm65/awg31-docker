@@ -60,7 +60,7 @@ func TestUsageListsWhatDependsOnTheTarget(t *testing.T) {
 
 func TestUpdateEndpoints(t *testing.T) {
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"tag_name":"v0.9.12"}`)
+		_, _ = io.WriteString(w, `{"tag_name":"v0.9.12","assets":[{"name":"SHA256SUMS","state":"uploaded"}]}`)
 	}))
 	defer gh.Close()
 	e := newEnv(t, func(c *Config) { c.Update = &update.Checker{Store: c.Store, Current: "0.9.11", URL: gh.URL} })

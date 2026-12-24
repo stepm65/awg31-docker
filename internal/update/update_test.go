@@ -33,7 +33,7 @@ func TestCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply, code, hits := `{"tag_name":"v0.9.12","html_url":"https://evil.example/"}`, 200, 0
+	reply, code, hits := `{"tag_name":"v0.9.12","html_url":"https://evil.example/","assets":[{"name":"SHA256SUMS","state":"uploaded"}]}`, 200, 0
 	var hdr http.Header
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits++
@@ -71,6 +71,12 @@ func TestCheck(t *testing.T) {
 	// обновились: уведомления больше нет
 	if v := (&Checker{Store: st, Current: "0.9.12"}).View(); v.Available {
 		t.Fatalf("%+v", v)
+	}
+	for _, soon := range []string{`{"tag_name":"v0.9.13"}`, `{"tag_name":"v0.9.13","assets":[{"name":"a.tar","state":"uploaded"},{"name":"SHA256SUMS","state":"starter"}]}`} {
+		reply = soon
+		if err := c.Check(ctx); err == nil || !strings.Contains(err.Error(), "0.9.13 ещё собирается") || c.View().Latest != "0.9.12" || !c.due() {
+			t.Fatalf("выпуск без SHA256SUMS принят: %v %+v", err, c.View())
+		}
 	}
 	for _, bad := range []string{`{"tag_name":"latest"}`, `{"tag_name":"v0.9.13-rc1"}`, `{"tag_name":"v9.9.9","prerelease":true}`, `{"tag_name":"v1.0.0\"><script>"}`, `not json`} {
 		reply = bad

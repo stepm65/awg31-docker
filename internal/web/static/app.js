@@ -2395,7 +2395,7 @@ async function loadPolicy(quiet) {
     // диалог держит ссылку на неё, и добавленное в него пропало бы.
     if (!S.polEdit || !(S.dirty || rtDialogOpen())) { S.polEdit = { ...S.pol.settings }; rtReset(); }
     if (S.importRules != null && S.route.page === "policy") {
-      // правила из файла («Инструменты» → «Импорт»): в редактор, сохраняет человек
+      // правила из файла (меню «⋯» → «Импорт»): в редактор, сохраняет человек
       S.polEdit.rules = S.importRules; S.importRules = null; rtReset(); S.dirty = true;
       say("ok", t("toolImported")); renderMain();
     }
