@@ -875,3 +875,7 @@ table:has(td:last-child :is(.row-actions,.btn,.icon-btn)) th:last-child{text-ali
 @media(max-width:760px){.rt-hits.zero{display:none}}
 /* длинное имя устройства обрезается, а не выезжает на соседний столбец */
 .rt-dev,.rt-devpop{min-width:0}.rt-devpop summary{max-width:100%}.rt-devpop summary .icon{flex:none}.rt-devpop summary>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* вход: форма обычной ширины, пара «текст + форма» по центру на любом экране */
+.auth-wrap{grid-template-columns:minmax(0,540px) minmax(0,420px);justify-content:center;gap:clamp(32px,6vw,120px);padding:40px 24px}
+.auth-hero h1{font-size:clamp(32px,3.6vw,52px)}
+@media(max-width:900px){.auth-wrap{grid-template-columns:minmax(0,440px);align-content:center}}
