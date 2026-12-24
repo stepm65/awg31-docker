@@ -79,36 +79,31 @@ const I18N = {
     console: "AWG CONSOLE", refresh: "Обновить", logout: "Выход", save: "Сохранить", delete: "Удалить",
     up: "Включить", down: "Выключить", running: "Запущен", stopped: "Остановлен", never: "не было",
     ago_s: "{n} с назад", ago_m: "{n} мин назад", ago_h: "{n} ч назад", ago_d: "{n} дн назад",
-    loading: "Загрузка…", yes: "да", no: "нет", back: "К списку",
+    loading: "Загрузка…", back: "К списку",
     version: "Версия", language: "Язык", close: "Закрыть",
-    navInfra: "ИНФРАСТРУКТУРА", navProfiles: "ПРОФИЛИ", navSystem: "СИСТЕМА", navDevices: "Устройства", navMonitor: "Мониторинг", navTools: "Инструменты", navLog: "Журнал",
-    logTitle: "Журнал", logSub: "Последние сообщения контейнера: запуск, туннели, переключения, ошибки. Хранятся в памяти до перезапуска контейнера (до 3000 строк).",
-    logAll: "Все", logWarn: "Предупреждения", logErr: "Ошибки", logSearch: "Поиск по журналу", logFollow: "Следить за новыми", logDownload: "Скачать", logEmpty: "Записей нет.", logNoMatch: "Нет записей под фильтр.", logShown: "Показано {n} из {all}", logLevel_info: "инфо", logLevel_warn: "внимание", logLevel_error: "ошибка", logTime: "Время", logLevel: "Уровень", logText: "Сообщение",
-    toolTitle: "Инструменты", toolSub: "Базы geodata, проверка маршрута, перенос правил и резервная копия.",
-    toolGeoTitle: "Геоданные", toolGeoSources: "Источники", toolLoadedCats: "в правилах: {n}",
+    navInfra: "ИНФРАСТРУКТУРА", navProfiles: "ПРОФИЛИ", navSystem: "СИСТЕМА", navDevices: "Устройства", navMonitor: "Мониторинг", navLog: "Журнал",
+    logSub: "Последние сообщения контейнера: запуск, туннели, переключения, ошибки. Хранятся в памяти до перезапуска контейнера (до 3000 строк).",
+    logAll: "Все", logWarn: "Предупреждения", logErr: "Ошибки", logSearch: "Поиск по журналу", logFollow: "Следить за новыми", logDownload: "Скачать", logEmpty: "Записей нет.", logNoMatch: "Нет записей под фильтр.", logShown: "Показано {n} из {all}", logLevel_info: "инфо", logLevel_warn: "внимание", logLevel_error: "ошибка", logLevel: "Уровень", 
     toolExtraTitle: "Дополнительные наборы", toolExtraSub: "Любой .dat (например geo-slim или russia-blocked) под своим тегом. Не больше 8 наборов.",
-    toolExtraEmpty: "Наборов нет.", toolExtraAdd: "Добавить набор", toolExtraSave: "Сохранить и скачать", toolExtraSaved: "Наборы сохранены и скачаны.",
+    toolExtraEmpty: "Наборов нет.", toolExtraAdd: "Добавить набор", 
     toolExtraHint: "В правилах категория пишется с тегом: {ex}:{tag}:категория.", toolKind: "Тип", toolTag: "тег", toolCats: "{n} кат.", toolNotLoaded: "не скачан",
-    toolTestTitle: "Тест маршрута", toolDevice: "Устройство", toolAnyDevice: "Любое устройство", toolPort: "Порт",
+    toolDevice: "Устройство", toolAnyDevice: "Любое устройство", toolPort: "Порт",
     toolByRule: "по правилу «{name}» ({by})",
-    toolRulesTitle: "Правила маршрутизации", toolRulesSub: "Текст правил файлом: для переноса на другой роутер. Импорт открывает правила в редакторе, сохраняете вы.",
     toolExport: "Экспорт правил", toolImport: "Импорт правил", toolImported: "Правила из файла загружены в редактор. Проверьте и сохраните.", toolTooBig: "Файл больше 64 КБ.",
-    toolBackupTitle: "Резервная копия", toolBackupWarn: "В копии закрытые ключи профилей, ссылки подписок, пароль роутера и токен или адрес уведомлений. Храните её как пароль.",
+    toolBackupWarn: "В копии закрытые ключи профилей, ссылки подписок, пароль роутера и токен или адрес уведомлений. Храните её как пароль.",
     toolBackupGet: "Скачать копию", toolRestoreTitle: "Восстановление", toolRestoreSub: "Заменяет профили и все настройки копией. Логин и пароль администратора остаются текущими. Туннели перезапускаются.",
-    toolRestoreFile: "Файл копии (.json)", toolRestore: "Восстановить", toolRestored: "Копия восстановлена.", toolPickFile: "Выберите файл копии.", toolNotBackup: "Это не файл резервной копии.", ovTunnels: "Туннели и группы", ovRules: "Правила маршрутизации", ovAllRules: "Все правила", ovAllDevices: "Все устройства",
-    ovNoRules: "По правилам сейчас нет соединений.", ovConnsHint: "Соединений клиентов через туннель", ovBalance: "балансировка", ovOrdered: "по порядку", 
-    monTitle: "Мониторинг", monSub: "Трафик, устройства, правила и туннели по соединениям клиентов.",
-    monTraffic: "Трафик", monWin15: "15 минут", monWin60: "1 час", monPeak: "пик", monDown: "загрузка", monUp: "отдача",
+    toolRestoreFile: "Файл копии (.json)", toolRestore: "Восстановить", toolRestored: "Копия восстановлена.", toolPickFile: "Выберите файл копии.", toolNotBackup: "Это не файл резервной копии.", ovTunnels: "Туннели и группы", ovRules: "Правила маршрутизации", ovAllRules: "Все правила", 
+    ovNoRules: "По правилам сейчас нет соединений.", ovBalance: "балансировка", ovOrdered: "по порядку", 
+    monWin15: "15 минут", monWin60: "1 час", monPeak: "пик", 
     ovLoad: "Нагрузка", ovCpu: "CPU", ovMemSys: "ОЗУ системы", ovMemCt: "ОЗУ контейнера", ovLoadHint: "Процессор и память ядра, общего для контейнера и хоста (на MikroTik это роутер).",
-    ovSystem: "Система", ovModel: "Модель", ovArch: "Архитектура", ovRosVer: "RouterOS", ovAppVer: "Версия awg31", ovDisk: "Диск с данными", ovDiskFree: "{free} свободно из {total}", ovCtSize: "Контейнер на диске",
-    ovNoRouter: "Если контейнер работает на MikroTik, модель роутера и версию RouterOS покажет интеграция: настройте подключение на странице «RouterOS».", ovRouterErr: "RouterOS не ответил: {e}",
+    ovModel: "Модель", ovArch: "Архитектура", ovAppVer: "Версия awg31", ovDisk: "Диск с данными", ovDiskFree: "{free} свободно из {total}", ovCtSize: "Контейнер на диске",
     ovRoute: "Основной маршрут", ovRouteHint: "Через какой туннель или группу идёт трафик по умолчанию.", ovRouteNone: "Нет поднятых туннелей и групп.", 
     roleAdmin: "администратор", win5: "5м", win15: "15м", win60: "1ч", heroOk: "Всё работает", heroLive: "Автообновление 5 с", heroStale: "Данные устарели",
     lvOk: "Норма", lvWarn: "Высокая", lvCrit: "Критично", kpiCpu: "Процессор", kpiRouter: "Роутер ", kpiHost: "Нагрузка хоста",
     kpiMemR: "Память роутера", kpiMem: "Память", kpiCt: "Контейнер", kpiOfMem: " памяти", kpiDisk: "Диск", ofWord: " из ",
-    factUptime: "Работает", ebExit: "Сеть / выход", ebRules: "Маршрутизация / нагрузка", ebLan: "Локальная сеть", ebTraffic: "Сеть / трафик", tcTitle: "Скорость трафика",
-    tcRx: "Получение ", tcTx: "Отправка ", tcGot: "Получено через туннели", tcSent: "Отправлено через туннели", tcPeak: "Пик за период", ebConns: "Сеть / соединения",
-    cnFrom: "от устройств локальной сети", cnRoutes: "Маршрутов в таблицах", ebSubs: "Подписки / лимиты", themeToLight: "Включить светлую тему", themeToDark: "Включить тёмную тему",
+    factUptime: "Работает", tcTitle: "Скорость трафика",
+    tcRx: "Получение ", tcTx: "Отправка ", tcGot: "Получено через туннели", tcSent: "Отправлено через туннели", tcPeak: "Пик за период", 
+    cnFrom: "от устройств локальной сети", cnRoutes: "Маршрутов в таблицах", themeToLight: "Включить светлую тему", themeToDark: "Включить тёмную тему",
     trTitle: "Как получилось", trOff: "Маршрутизация по правилам выключена: весь трафик идёт в основной туннель", trName: "Имя из ответов DNS: {v}", trSkipped: "Не подошли по устройству, порту или протоколу: правил {n}",
     trScopeNo: "Правила с условием {scope}: совпадений нет", trScopeYes: "Правило с условием {scope}: {by}", trLearned: "Адрес запомнен из ответа DNS для {by}", trGeneralNo: "Общие правила ({n}): совпадений нет",
     trGeneralYes: "Общее правило: {by}", trDefault: "Сработало действие для остального трафика", trLine: "строка {n}", exDirect: "Выйдет мимо VPN, через роутер",
@@ -121,8 +116,27 @@ const I18N = {
     upTitle: "Вышла версия {v}", upNow: "Сейчас установлена {v}. Обновление ставите вы сами: контейнер себя не обновляет. Данные в /data сохраняются.", upNotes: "Что нового", upHow: "Как обновить",
     upHide: "Скрыть до следующей версии", upMikrotik: "MikroTik, терминал RouterOS", upDocker: "Docker, в каталоге с проектом", upCard: "Обновления",
     upToggle: "Проверять новые версии", upToggleHint: "Раз в сутки один запрос к api.github.com. Версия и сведения об установке в нём не передаются.", upLocked: "Выключено переменной UPDATE_CHECK.", upCheck: "Проверить сейчас",
-    upLatest: "Последняя версия", upChecked: "Проверено", upSaved: "Настройка сохранена.", upDone: "Проверено: последняя версия {v}.",
+    upLatest: "Последняя версия", upSaved: "Настройка сохранена.", upDone: "Проверено: последняя версия {v}.",
     ntEv_new_version: "Вышла новая версия awg31",
+    secTunnels: "Туннели", tabProfiles: "Профили", tabGroups: "Группы", tabRules: "Правила",
+    tabLists: "Списки и DNS", tabTrace: "Проверка маршрута", tabTraffic: "Трафик и нагрузка", tabMap: "Карта соединений",
+    tabState: "Состояние", tabBackup: "Резервные копии", tabAccess: "Доступ", leaveTitle: "Уйти без сохранения?",
+    leaveText: "На этой странице есть несохранённые изменения. Если уйти, они пропадут.", leaveStay: "Остаться", leaveGo: "Уйти", startTitle: "С чего начать",
+    start1: "Добавьте профиль", start1h: "Файл .conf или ссылка подписки из панели AWG Console.", start2: "Настройте роутер", start2h: "Одна команда для терминала RouterOS: маршруты, NAT и выход контейнера в интернет.",
+    start3: "Выберите, что идёт через VPN", start3h: "Правила по сервисам, доменам, странам и устройствам.", startOpen: "Открыть", autostartL: "Включать при старте",
+    cfgSummary: "Параметры", moreSecurity: "Безопасность ссылки", moreTuning: "Тонкая настройка", moreLimits: "Пределы и адреса",
+    subBindShort: "Ссылка привяжется к этому контейнеру при первом запросе.", modeConfH: "Готовый файл от вашего сервера", modeSubH: "Ссылка из AWG Console, обновляется сама", accSession: "Сеанс",
+    foInterval1: "Проверка", foTuneSum: "проверка раз в {a} с, сбой после {b} неудач, пауза {c} с", grpNameHint: "В правилах пишется как PROXY@{name}.", grpHashNow: "Соединения распределяются {v}.",
+    polDefaultHint: "Всё, что не попало ни под одно правило.", dnsHint: "Серверы, у которых контейнер спрашивает адреса доменов.", geoCustom: "Свои ссылки", geoHint: "Списки доменов и сетей для правил geosite: и geoip:.",
+    geoSrcHint: "Новый источник скачивается сразу после сохранения.", geoSrcIpl: "У IPList свои имена тегов: например geoip:telegram.org вместо geoip:telegram.", geoRetag: "Теги в правилах", polGeoEvery1: "Обновлять базы",
+    uHours: "ч", traceHint: "Показывает, по какому правилу и через какой выход пойдёт адрес. Трафик не отправляется.", mapHint: "Кто из устройств куда ходит, по какому правилу и через какой туннель.", mapVpn: "Через VPN",
+    mapIdle: "Показывать без трафика", mapSummary: "Сейчас", mapPick: "Нажмите на карточку, чтобы увидеть её путь и соединения.", mapLegend: "Толщина линии — число соединений, цвет — выход: янтарный через VPN, зелёный напрямую, красный заблокировано.",
+    mapGroup: "группа туннелей", mapFiltered: "Только: {name}", mapName: "Дать имя устройству",
+    rosNotLinked: "Роутер не подключён", rosNotLinkedHint: "Контейнер не передаёт роутеру списки адресов. Укажите доступ к REST API и способ синхронизации.", rosGoConnect: "Подключить роутер", rosConnect: "Подключение",
+    rosConnectHint: "Доступ контейнера к REST API роутера.", rosSyncT: "Синхронизация", rosSetupT: "Установка на роутере", rosLimSum: "сетей {a}, доменов {b}, срок адресов {c} мин",
+    ntWhere: "Куда отправлять", ntCounts: "Отправлено / ошибок / пропущено", devNone: "Устройств пока нет", 
+    mapEmpty: "Карта пока пуста", mapEmptyHint: "Здесь появятся устройства, правила и туннели, как только через контейнер пойдёт трафик.",
+    peersT: "Пиры", bkMake: "Создать копию",
     ovChAll: "Весь трафик", ovChVpn: "Через туннели", ovChannel: "Канал", ovPeriod: "Период", ovWin5: "5 минут", ovWin30: "30 минут",
     ovConns: "Соединения", ovConnsNone: "conntrack недоступен", ovRulesT: "Правила", 
     ovLearned: "Адреса по доменам", ovRos: "Адреса в RouterOS", ovRosOff: "интеграция выключена",
@@ -130,19 +144,17 @@ const I18N = {
     ovSubExpired: "срок истёк", ovSubQuota: "лимит исчерпан", ovSubOf: "{used} из {total}", ovSubUnlim: "{used} · без лимита", ovSubUpDown: "↑ {up} · ↓ {down}",
     ovSubAt: "по данным сервера подписки на {at}",
     monVpn: "через VPN", monNoData: "Замеров пока нет: первые точки появятся через несколько секунд.",
-    monTopo: "Топология соединений", monDevices: "Устройства", monRules: "Правила", monOuts: "Выход",
-    monConns: "соединений", monByConns: "По соединениям", monByBytes: "По объёму", monSearch: "Устройство, домен, правило или туннель",
+    monDevices: "Устройства", monRules: "Правила", monOuts: "Выход",
+    monSearch: "Устройство, домен, правило или туннель",
     monDefault: "по умолчанию", monDirect: "Напрямую", monDrop: "Блок", monVpnOut: "VPN", monMore: "ещё {n}",
-    monStatDev: "устройств", monStatRules: "правил", monStatOuts: "выходов", monStatConns: "соединений",
+    monStatConns: "соединений",
     monNoConntrack: "Таблица соединений (conntrack) недоступна: ядро не отдаёт /proc/net/nf_conntrack, и утилиты conntrack нет. Трафик по-прежнему считается.",
     monNoFlows: "Соединений клиентов сейчас нет. Здесь видно только то, что проходит через контейнер.",
     monConnTitle: "Соединения", monColDev: "Устройство", monColDst: "Назначение", monColRule: "Правило", monColOut: "Выход", monColBytes: "Объём", monColN: "Соед.", monShown: "Показаны {n} крупнейших из {m}: уточните поиск.",
-    monSelHint: "Нажмите на устройство, правило или выход, чтобы подсветить его путь. Повторное нажатие снимает выбор.",
     monNoBytes: "Учёт объёма в conntrack выключен, видно только число соединений.",
-    devTitle: "Устройства", devSub: "Имена и адреса устройств LAN: для правил по устройствам и мониторинга.",
-    devListTitle: "Список устройств", devName: "Имя", devAddr: "IP или сеть", devKind: "Тип", devAdd: "Добавить устройство",
-    devFromDhcp: "Из DHCP роутера", devSave: "Сохранить", devSaved: "Устройства сохранены.", devRemove: "Удалить {name}",
-    devEmpty: "Устройств пока нет. Добавьте их вручную или из аренд DHCP роутера.",
+    devSub: "Имена и адреса устройств LAN: для правил по устройствам и мониторинга.",
+    devName: "Имя", devAddr: "IP или сеть", devKind: "Тип", devAdd: "Добавить устройство",
+    devFromDhcp: "Из DHCP роутера", devSaved: "Устройства сохранены.", devRemove: "Удалить {name}",
     devHint: "Адрес закрепите на роутере (статическая аренда DHCP): правило по устройству действует, пока у него этот IP. Сеть, например 192.168.1.64/28, объединяет несколько устройств.",
     devLeasesTitle: "Аренды DHCP роутера", devLeasesHint: "Отметьте устройства и нажмите «Добавить выбранные». Уже добавленные адреса скрыты.",
     devLeasesAdd: "Добавить выбранные", devLeasesNone: "Новых аренд нет: все адреса уже в списке.", devLeasesStatic: "статическая",
@@ -152,8 +164,7 @@ const I18N = {
     devKind_router: "Роутер", devKind_wifi: "Точка доступа", devKind_iot: "Умный дом", devKind_other: "Другое",
     navOverview: "Обзор", navAll: "Все профили", navMaint: "Обслуживание",
     // уведомления
-    navNotify: "Уведомления", ntTitle: "Уведомления о событиях",
-    ntSub: "Контейнер сам пишет вам, когда что-то случилось: туннель упал или вернулся, переключился основной, не осталось исправных туннелей, не обновилась подписка или базы geo. Только исходящие сообщения: команд бот не принимает.",
+    navNotify: "Уведомления", 
     ntEnabled: "Отправлять уведомления", ntKind: "Куда отправлять", ntKind_telegram: "Telegram", ntKind_json: "Webhook (JSON)", ntKind_text: "Webhook (простой текст)",
     ntToken: "Токен бота", ntTokenHint: "Создайте бота у @BotFather и вставьте его токен. Хранится в контейнере и в резервной копии, обратно не показывается.",
     ntTokenKept: "сохранён — оставьте пустым",
@@ -169,7 +180,6 @@ const I18N = {
     ntLimit: "Не больше 10 сообщений подряд, потом по одному в 30 секунд: сбойный туннель не засыплет чат. Пропущенные события считаются и указываются в следующем сообщении.",
     ntSaved: "Настройки уведомлений сохранены.", ntTest: "Отправить проверку", ntTestOk: "Проверочное сообщение отправлено.",
     ntStatus: "Состояние отправки", ntLastOk: "Последняя удачная отправка", ntLastErr: "Последняя ошибка", ntLastEvent: "Последнее событие",
-    ntSent: "Отправлено", ntFailed: "Неудачных попыток", ntDropped: "Потеряно (очередь переполнена)", ntSuppressed: "Пропущено из-за частоты", ntNoneYet: "пока ничего не отправлялось",
     // вход и настройка
     loginTitle: "Вход администратора", loginLead: "Управляйте профилями AmneziaWG 3.1, подпиской панели и автозапуском туннелей в одной консоли.",
     f1: "Профили .conf и автозапуск после перезагрузки", f2: "Подписка с вашей панели по HTTPS", f3: "Строгая проверка конфигов и TLS",
@@ -180,10 +190,9 @@ const I18N = {
     passwordRepeat: "Повторите пароль", createAdmin: "Создать администратора", passwordsDiffer: "Пароли не совпадают.",
     // обзор
     overviewTitle: "Обзор", statTunnels: "Туннели", 
-    statHandshake: "Рукопожатие", profilesTitle: "Профили AWG",
-    manageAll: "Все профили", manage: "Управление", rx: "Получение", tx: "Отправка", handshake: "Рукопожатие",
+    statHandshake: "Рукопожатие", 
+    manage: "Управление", rx: "Получение", tx: "Отправка", handshake: "Рукопожатие",
     noProfiles: "Профилей пока нет", noProfilesHint: "Добавьте .conf или подключите подписку вашей панели.", addProfile: "Добавить профиль",
-    tunnelError: "Не удалось получить состояние туннелей: {err}",
     statusTitle: "Состояние системы", level_ok: "В норме", level_warn: "Внимание", level_crit: "Сбой", level_info: "Нет данных",
     sumOk: "Все запущенные туннели работают", sumOkDetail: "Запущено {up} из {total}, у каждого свежее рукопожатие.",
     sumEmpty: "Профилей пока нет", sumEmptyDetail: "Добавьте профиль, и здесь появится состояние туннелей.",
@@ -192,19 +201,17 @@ const I18N = {
     sumErr: "Есть профили с ошибкой", sumErrDetail: "Проверьте: {names}.", sumSubErr: "Подписка не обновилась",
     sumTunnelErr: "Не удалось получить состояние туннелей", sumNetErr: "Ошибка маршрутизации",
     sumLost: "Нет связи с демоном", sumLostDetail: "Данные не обновлялись {s} с. Повторяю каждые 5 с.",
-    stWaiting: "Ждёт рукопожатия", stError: "Ошибка", perSec: "/с",
+    stWaiting: "Ждёт рукопожатия", stError: "Ошибка", 
     fltLabel: "Фильтр по состоянию", fltAll: "Все", fltLive: "Работают", fltWait: "Ждут рукопожатия", fltStopped: "Остановлены", fltBad: "С ошибкой",
     noMatch: "В этом фильтре профилей нет", showAll: "Показать все", shownOf: "Показано {n} из {m}", moreActions: "Ещё действия",
     // профили
-    profilesHeading: "Профили", profilesSub: "Конфигурации AmneziaWG 3.1 и их подписки.",
     colName: "Имя", colAddress: "Адрес", colState: "Состояние", colTraffic: "Трафик", colSub: "Подписка", colActions: "Действия",
-    subOn: "каждые {n}", subOff: "вручную", subNone: "нет", autostart: "Автозапуск", profileMissing: "Профиль не найден",
+    subOff: "вручную", subNone: "нет", profileMissing: "Профиль не найден",
     tabOverview: "Обзор", tabConfig: "Конфигурация", tabSub: "Подписка",
-    profileEyebrow: "ПРОФИЛИ / {name}", profileTitle: "Профиль {name}", noConfigYet: "Конфигурации ещё нет: она придёт по подписке или вставьте .conf.",
+    noConfigYet: "Конфигурации ещё нет: она придёт по подписке или вставьте .conf.",
     peerEndpoint: "Endpoint", peerHandshake: "Рукопожатие", peerTraffic: "Трафик", peerAllowed: "AllowedIPs", peerKey: "Ключ пира",
-    cfgAddresses: "Адреса", cfgEndpoints: "Endpoints", cfgObf: "Обфускация", cfgPsk: "PresharedKey", cfgPeers: "Пиров",
-    on: "включена", off: "нет", present: "есть", absent: "нет", autostartInfo: "После перезапуска контейнера туннель {state}.",
-    autostartYes: "включится сам", autostartNo: "останется выключенным",
+    cfgAddresses: "Адреса", cfgEndpoints: "Endpoints", cfgObf: "Обфускация", cfgPsk: "PresharedKey", 
+    on: "включена", off: "нет", present: "есть", absent: "нет", 
     // конфиг
     cfgTitle: "Заменить конфигурацию", cfgHint: "Приватные ключи нигде не показываются, поэтому конфиг заменяется целиком: вставьте новый .conf.",
     cfgHooks: "Строки PreUp/PostUp/PreDown/PostDown запрещены: NAT и подгонку MSS контейнер настраивает сам.",
@@ -219,7 +226,7 @@ const I18N = {
     subInterval: "Автообновление", subIntervalOff: "Выключено (только вручную)", subInsecure: "Не проверять сертификат TLS (небезопасно)",
     subInsecureHint: "Только если нет пина. Подмена сервера станет возможной.", subSave: "Сохранить подписку", subSync: "Обновить сейчас", subRemove: "Удалить подписку",
     subSaved: "Подписка сохранена.", subSynced: "Профиль обновлён из подписки.", subSyncedSame: "Подписка проверена: изменений нет.", subRemoved: "Подписка удалена.",
-    subLast: "Последняя проверка", subLastError: "Ошибка", subNotice: "Замечание", subPinState: "Пин", subTlsInsecure: "проверка отключена", subTlsOk: "проверка включена",
+    subLast: "Последняя проверка", subLastError: "Ошибка", 
     minutes: "{n} мин", hours: "{n} ч", days: "{n} сут",
     // новый профиль
     newTitle: "Новый профиль", newSub: "Вставьте готовый .conf или подключите подписку панели.", profileName: "Имя профиля",
@@ -228,11 +235,10 @@ const I18N = {
     // действия
     upDone: "Туннель {name} включён.", downDone: "Туннель {name} выключен.", deleted: "Профиль {name} удалён.",
     // обслуживание
-    maintTitle: "Обслуживание", maintSub: "Пароль, версия и состояние защиты.", pwTitle: "Пароль администратора",
+    pwTitle: "Пароль администратора",
     pwCurrent: "Текущий пароль", pwNew: "Новый пароль", pwRepeat: "Повторите новый пароль", pwChange: "Сменить пароль",
     pwChanged: "Пароль изменён, остальные сессии завершены.", navFailover: "Резервирование", primary: "Основной", primaryHint: "Туннель, в который сейчас идёт трафик LAN", makePrimary: "Сделать основным",
     primaryDone: "Трафик LAN переведён в туннель {name}.",
-    foTitle: "Резервирование", foSub: "Несколько туннелей одновременно и автоматическое переключение при сбое.",
     foCheckNow: "Проверить сейчас", foChecked: "Проверка выполнена.", foSaved: "Настройки резервирования сохранены.",
     foNoGateway: "Резервирование работает только в режиме шлюза: включите AWG_AUTO_ROUTE и проверьте LAN-интерфейс на странице «Обслуживание».",
     foMode: "Режим", fo_mode_off: "Вручную", fo_mode_standby: "Горячий резерв", fo_mode_switch: "Переключение",
@@ -247,24 +253,23 @@ const I18N = {
     foSave: "Сохранить", foSettings: "Настройки", foPriority: "Порядок и состояние",
     foPrioritySub: "Первый — самый приоритетный. Исключённые туннели монитор не трогает.",
     foColRank: "№", foColCheck: "Проверка", foUp: "Выше", foDown: "Ниже", foExclude: "Исключить", foInclude: "Добавить",
-    foSwitches: "Переключений", foNoSwitches: "с момента запуска не было", foLastCheck: "Последняя проверка", foEvery: "каждые {n} с",
+    foSwitches: "Переключений", foLastCheck: "Последняя проверка", foEvery: "каждые {n} с",
     foCooldownLeft: "пауза ещё {n} с", foProbeOk: "проба {ms} мс · {via}", foProbeFail: "проба не прошла",
     foState_healthy: "Исправен", foState_starting: "Запускается", foState_failing: "Сбои", foState_unhealthy: "Неисправен",
     foState_cooldown: "Пауза", foState_down: "Не включён", foState_excluded: "Не участвует",
-    navPolicy: "Маршрутизация", polTitle: "Маршрутизация и DNS", polSub: "Правила по доменам, geosite, geoip и сетям: что идёт через VPN, что мимо, что блокируется.",
+    navPolicy: "Маршрутизация", polSub: "Правила по доменам, geosite, geoip и сетям: что идёт через VPN, что мимо, что блокируется.",
     polNoGateway: "Правила работают только в режиме шлюза: включите AWG_AUTO_ROUTE и проверьте LAN-интерфейс на странице «Обслуживание».",
-    polState: "Маршрутизация", polDefault: "Остальной трафик", polRules: "Правил", polRoutes: "маршрутов в таблице 210: {n}",
-    polLearned: "Выучено адресов", polLearnedNote: "из ответов DNS для доменных правил", polQueries: "DNS-запросов",
-    polDnsNote: "VPN {p} · мимо {d} · блок {x}", polCached: " · из кэша {c}", polDnsOff: "DNS-форвардер выключен",
+    polDefault: "Остальной трафик", 
+    polLearned: "Выучено адресов", polQueries: "DNS-запросов",
+    polDnsOff: "DNS-форвардер выключен",
     polAct_proxy: "через VPN", polAct_direct: "мимо VPN", polAct_drop: "блокировать",
-    polRulesTitle: "Правила", polEnable: "Включить маршрутизацию по правилам", polEnableHint: "Без неё весь трафик LAN идёт в основной туннель.",
+    polEnable: "Включить маршрутизацию по правилам", polEnableHint: "Без неё весь трафик LAN идёт в основной туннель.",
     polDefaultHint: "Для всего, что не совпало ни с одним правилом.", polGeoKeepFull: "Хранить базы целиком", polGeoKeepFullHint: "По умолчанию при скачивании на диск попадают только категории из правил (у runetfreedom ~1,5 МБ вместо 90 МБ); список всех категорий для каталога хранится отдельно, а новая категория в правилах докачивается сама при сохранении. Включите, если места на диске достаточно.", polGeoCompactOf: "хранится {kept} из {total} категорий",
-    polGeoEvery: "Обновлять базы geo, часов", polGeoEveryHint: "0 — только вручную.",
-    polRulesLabel: "Правила (по одному на строку)",
+    polGeoEveryHint: "0 — только вручную.",
     polRulesHint: "ДЕЙСТВИЕ УСЛОВИЕ. Действия: PROXY, PROXY@туннель или PROXY@группа, DIRECT, DROP. Условия: domain:, full:, keyword:, geosite:, geoip:, сеть или IP. Для доменов — первое совпавшее правило, для адресов — самый точный префикс. # — комментарий.",
     polProxyDNS: "DNS через VPN", polDirectDNS: "DNS мимо VPN", polDnsHint: "IP, IP:порт или https://…/dns-query (DoH), через запятую.",
     polSaved: "Правила сохранены.", polSavedWarn: "Правила сохранены, но:",
-    polTestTitle: "Проверить", polTestLabel: "Домен или IP-адрес", polTestBtn: "Проверить", polBy: "правило",
+    polTestLabel: "Домен или IP-адрес", polTestBtn: "Проверить", polBy: "правило",
     // редактор маршрутов
     rtAdd: "Добавить сервис", rtSearch: "Поиск по правилам", rtFltAll: "Все", rtFltProxy: "Через VPN", rtFltDirect: "Напрямую", rtFltDrop: "Блок", rtFltOff: "Выключены", rtFltDevs: "С устройствами", rtFltExtra: "С портами", rtHits: "Соединений по этому правилу сейчас: {n}",
     rtColDevices: "Устройства", rtAllDevices: "Все устройства", rtNDevices: "{n} устр.", rtDevicesOf: "Устройства правила «{name}»",
@@ -287,9 +292,8 @@ const I18N = {
     rtBadLines: "Движок не понимает строк: {n}. Пока они есть, правила не сохранятся: исправьте их в тексте или удалите.", rtBadShow: "Показать текст", rtBadDrop: "Удалить эти строки",
     rtOffCond: "выключено", rtMissing: "категории нет в загруженных базах",
     rtUnsaved: "Есть несохранённые изменения", rtRevert: "Отменить", rtReverted: "Изменения отменены.",
-    rtAdv: "Текст правил", rtAdvShow: "показать", rtAdvHide: "скрыть", rtAdvHint: "То же самое в виде текста. «#@ Имя | значок» — заголовок блока, «#~ ПРАВИЛО» — выключенная строка; движок видит их как комментарии.",
-    rtSettings: "Списки и DNS", rtPresetLabel: "Источник списков", rtPresetLoyal: "Loyalsoldier (по умолчанию)", rtPresetIplist: "IPList (opencck.org)", rtPresetRunet: "runetfreedom (блокировки в РФ)",
-    rtPresetHint: "Подставляет ссылки на geosite.dat и geoip.dat. После сохранения нажмите «Обновить базы». У IPList свои имена тегов: например geoip:telegram.org вместо geoip:telegram, каталог сервисов подставляет их сам. IPList распространяется под лицензией MIT. runetfreedom: теги как у Loyalsoldier плюс geosite:ru-blocked и geoip:ru-blocked (заблокированное в РФ, обновляется каждые 6 часов), geosite:ru-available-only-inside; база большая (~110 МБ целиком), но на диск попадают только категории из правил, если не включено «Хранить базы целиком». Лицензия GPL-3.0.",
+    rtAdv: "Текст правил", rtAdvHint: "То же самое в виде текста. «#@ Имя | значок» — заголовок блока, «#~ ПРАВИЛО» — выключенная строка; движок видит их как комментарии.",
+    rtPresetLabel: "Источник списков", rtPresetLoyal: "Loyalsoldier (по умолчанию)", rtPresetIplist: "IPList (opencck.org)", rtPresetRunet: "runetfreedom (блокировки в РФ)",
     svcRu: "Россия (IP)", svcPrivate: "Локальные сети", rtDlgAdd: "Добавить сервис", rtDlgEdit: "Изменить: {name}", rtCatalog: "Каталог сервисов", rtCatalogHint: "Выбор подставляет название, значок и условия.",
     rtCatalogSearch: "Найти в каталоге", rtRetagToIpl: "В правилах {n} усл. записаны тегами Loyalsoldier (например geoip:telegram), у IPList они называются иначе.", rtRetagToLoyal: "В правилах {n} усл. записаны тегами IPList (например geoip:telegram.org), у Loyalsoldier они называются иначе.", rtRetagBtn: "Заменить теги", rtRetagDone: "Заменено условий: {n}. Сохраните правила.",
     rtSec_groups: "Группы", rtSec_sites: "Сайты", rtSec_svc: "Сервисы", rtSec_cats: "Категории", rtSec_countries: "Страны и сети",
@@ -305,7 +309,7 @@ const I18N = {
     polGeoTitle: "Базы geosite и geoip", polGeoUpdate: "Обновить базы", polGeoUpdated: "Базы geo обновлены.",
     polGeoFile: "Файл", polGeoSize: "Размер", polGeoDate: "Обновлён", polGeoLoaded: "Загружено категорий",
     polGeoHave: "Есть", polGeoNone: "Нет", polGeoMissing: "Нет в базе",
-    navRouter: "RouterOS", rosTitle: "Интеграция с RouterOS", rosSub: "Контейнер сам сообщает роутеру, какой трафик отправлять в VPN: списком адресов или маршрутами BGP, и перенаправляет DNS нужных доменов на себя.",
+    navRouter: "RouterOS", rosSub: "Контейнер сам сообщает роутеру, какой трафик отправлять в VPN: списком адресов или маршрутами BGP, и перенаправляет DNS нужных доменов на себя.",
     rosNoGateway: "Интеграция работает только в режиме шлюза: включите AWG_AUTO_ROUTE и проверьте LAN-интерфейс.",
     rosSyncNow: "Синхронизировать", rosSynced: "Синхронизация выполнена.", rosSaved: "Настройки RouterOS сохранены.", rosTest: "Проверить подключение", rosTestOk: "Подключение работает: {who}.",
     rosModeLabel: "Режим", rosMode_off: "Выключено", rosMode_address_list: "Address-List", rosMode_bgp: "BGP",
@@ -315,7 +319,7 @@ const I18N = {
     rosNoRouter: "роутер ещё не опрошен", rosStatic: "Сетей из правил", rosStaticNote: "PROXY: сети и geoip", rosDropped: "{n} не вошли в предел",
     rosDynamic: "Адресов из DNS", rosDynamicNote: "с ограниченным сроком", rosDomains: "Доменов в DNS FWD", rosFwdTo: "пересылаются на {ip}", rosDnsOff: "перенаправление выключено",
     rosAnnounced: "Анонсировано сетей", rosBgpErr: "Последняя ошибка", rosBgp_idle: "Не запущен", rosBgp_connecting: "Подключение", rosBgp_established: "Установлен", rosBgp_error: "Ошибка",
-    rosSettings: "Подключение и синхронизация", rosURL: "Адрес роутера", rosURLHint: "https://IP; http — только для частного IP на veth.",
+    rosURL: "Адрес роутера", rosURLHint: "https://IP; http — только для частного IP на veth.",
     rosUser: "Пользователь", rosPass: "Пароль", rosPassKept: "сохранён — оставьте пустым", rosPassHint: "Хранится в state.json (0600) и никогда не отдаётся обратно.",
     rosPin: "Пин сертификата", rosPinHint: "sha256//… (SPKI) или SHA-256 сертификата: для самоподписанного сертификата роутера.",
     rosList: "Имя address-list", rosListHint: "Любой список, в том числе уже существующий (по умолчанию awg31). Тот же — в :global AWG31LIST для router-setup.rsc. Чужие записи не трогаются.",
@@ -335,14 +339,14 @@ const I18N = {
     rosSetupBad: "Имя списка может содержать латинские буквы, цифры и _ . - (в списке интерфейсов допустим «!» в начале), до 63 символов.",
     rosSetupCopy: "Копировать", rosSetupCopied: "Команда скопирована.", rosSetupCopyFail: "Не удалось скопировать: выделите команду и скопируйте вручную.",
     rosSetupNote: "В скрипте нет секретов, а контейнер отдаёт его только запросам из частных сетей. Сертификат консоли самоподписанный, поэтому в команде check-certificate=no: запрос идёт напрямую на адрес контейнера.",
-    navGroups: "Группы туннелей", grpTitle: "Группы туннелей", grpSub: "Несколько VPS как один выход: соединения распределяются между участниками, упавший выводится из группы сам.",
+    navGroups: "Группы туннелей", grpSub: "Несколько VPS как один выход: соединения распределяются между участниками, упавший выводится из группы сам.",
     grpAdd: "Добавить группу", grpNone: "Групп пока нет", grpNoneHint: "Создайте группу, добавьте в неё туннели и используйте её основным выходом или в правилах: PROXY@имя_группы.",
     grpName: "Имя группы", grpMode: "Режим", grp_mode_balance: "Балансировка", grp_mode_ordered: "По порядку",
     grpModeNote_balance: "Новые соединения распределяются между исправными участниками по весам; один поток остаётся в одном туннеле.",
     grpModeNote_ordered: "Трафик идёт через первого исправного участника; если он упал, то через следующего.",
     grpMembers: "Участники", grpColMember: "Туннель", grpColWeight: "Вес", grpAddMember: "Туннель для добавления", grpAddBtn: "Добавить",
     grpNoMembers: "В группе нет туннелей.", grpNoFree: "Свободных профилей клиента нет.", grpInRoute: "В маршруте", grpNotSaved: "Не сохранён",
-    grpRemove: "Убрать", grpRoute: "Маршрут", grpTable: "таблица {n}", grpActiveOf: "в маршруте {a} из {n}",
+    grpRemove: "Убрать", grpTable: "таблица {n}", grpActiveOf: "в маршруте {a} из {n}",
     grpEmpty: "Нет исправных участников: через группу сейчас ничего не передаётся (при включённом kill switch трафик блокируется).",
     grpSaved: "Группы сохранены.", grpSavedWarn: "Сохранено, но не всё поднялось",
     grpNoGateway: "Группы работают только в режиме шлюза: включите AWG_AUTO_ROUTE и проверьте LAN-интерфейс на странице «Обслуживание».",
@@ -351,52 +355,45 @@ const I18N = {
     grpAffinityNote_client: "Хеш по адресу клиента: у сайта один адрес выхода на клиента, пока туннель исправен. Настройка ядра одна на контейнер: если она включена хотя бы у одной группы, действует для всех.",
     grpHashClient: "по клиенту", grpHashClientPair: "по паре клиент–сервер",
     grpV6Fallback: "Ядро не приняло IPv6-маршрут с несколькими участниками (AWG_GROUP_IPV6_BALANCE=on): IPv6 идёт через одного участника группы. IPv4 делится как обычно.",
-    grpV6Balance: "IPv6 делится между участниками группы (AWG_GROUP_IPV6_BALANCE=on).",
     grpHashPairNote: "Ядро без fib_multipath_hash_fields (нужен Linux 6.0+): соединения клиента к одному серверу идут через один туннель, к разным серверам — через разные.",
     grpHashWarn: "fib_multipath_hash_policy сейчас «{v}»: ядро делит потоки по адресам, а не по портам, и весь трафик одного клиента пойдёт через один туннель. Нужно net.ipv4.fib_multipath_hash_policy=1 (sysctls контейнера).",
-    grpStatCount: "Групп", grpStatCountNote: "настроено", grpStatHash: "Хэш потоков", grpHashPorts: "по портам", grpHashAddr: "по адресам", grpHashUnknown: "неизвестно",
-    grpUsage: "Как использовать", grpMakePrimary: "Сделать основной", grpDeleteGroup: "Удалить группу",
-    grpUsageText: "В правилах маршрутизации пишите PROXY@имя_группы (например, PROXY@vps domain:example.com). Кнопка «Сделать основной» направляет через группу весь трафик LAN. По умолчанию IPv6 идёт через одного участника группы; деление включает переменная AWG_GROUP_IPV6_BALANCE=on.",
+    grpHashPorts: "по портам", grpHashAddr: "по адресам", grpHashUnknown: "неизвестно",
+    grpMakePrimary: "Сделать основной", grpDeleteGroup: "Удалить группу",
     foNoteGroup: "Основной — группа «{name}»: переключение по списку приоритета не выполняется, участников группа проверяет и выводит из маршрута сама.",
     netTitle: "Сеть", netGateway: "Режим шлюза", netLan: "LAN-интерфейс", netKill: "Kill switch", netIPv6: "IPv6 в туннеле", netTable: "Таблица маршрутов",
     netKillErr: "не включён", netOn: "включён", netOff: "выключен", netHint: "Задаётся переменными AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH и AWG_ENABLE_IPV6. При kill switch трафик LAN без туннеля отбрасывается.",
     aboutTitle: "О контейнере", aboutUser: "Администратор",
-    aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", aboutServerErr: "Сообщения об ошибках приходят с сервера на русском.",
+    aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
   },
   en: {
     console: "AWG CONSOLE", refresh: "Refresh", logout: "Sign out", save: "Save", delete: "Delete",
     up: "Turn on", down: "Turn off", running: "Running", stopped: "Stopped", never: "never",
     ago_s: "{n}s ago", ago_m: "{n}m ago", ago_h: "{n}h ago", ago_d: "{n}d ago",
-    loading: "Loading…", yes: "yes", no: "no", back: "Back to list",
+    loading: "Loading…", back: "Back to list",
     version: "Version", language: "Language", close: "Close",
-    navInfra: "INFRASTRUCTURE", navProfiles: "PROFILES", navSystem: "SYSTEM", navDevices: "Devices", navMonitor: "Monitoring", navTools: "Tools", navLog: "Log",
-    logTitle: "Log", logSub: "Recent container messages: startup, tunnels, failover, errors. Kept in memory until the container restarts (up to 3000 lines).",
-    logAll: "All", logWarn: "Warnings", logErr: "Errors", logSearch: "Search the log", logFollow: "Follow new lines", logDownload: "Download", logEmpty: "No entries.", logNoMatch: "No entries match the filter.", logShown: "Showing {n} of {all}", logLevel_info: "info", logLevel_warn: "warning", logLevel_error: "error", logTime: "Time", logLevel: "Level", logText: "Message",
-    toolTitle: "Tools", toolSub: "Geodata, route test, moving rules and backup.",
-    toolGeoTitle: "Geodata", toolGeoSources: "Sources", toolLoadedCats: "in rules: {n}",
+    navInfra: "INFRASTRUCTURE", navProfiles: "PROFILES", navSystem: "SYSTEM", navDevices: "Devices", navMonitor: "Monitoring", navLog: "Log",
+    logSub: "Recent container messages: startup, tunnels, failover, errors. Kept in memory until the container restarts (up to 3000 lines).",
+    logAll: "All", logWarn: "Warnings", logErr: "Errors", logSearch: "Search the log", logFollow: "Follow new lines", logDownload: "Download", logEmpty: "No entries.", logNoMatch: "No entries match the filter.", logShown: "Showing {n} of {all}", logLevel_info: "info", logLevel_warn: "warning", logLevel_error: "error", logLevel: "Level", 
     toolExtraTitle: "Extra sets", toolExtraSub: "Any .dat (for example geo-slim or russia-blocked) under its own tag. Up to 8 sets.",
-    toolExtraEmpty: "No sets.", toolExtraAdd: "Add set", toolExtraSave: "Save and download", toolExtraSaved: "Sets saved and downloaded.",
+    toolExtraEmpty: "No sets.", toolExtraAdd: "Add set", 
     toolExtraHint: "In rules write the category with the tag: {ex}:{tag}:category.", toolKind: "Type", toolTag: "tag", toolCats: "{n} cat.", toolNotLoaded: "not downloaded",
-    toolTestTitle: "Route test", toolDevice: "Device", toolAnyDevice: "Any device", toolPort: "Port",
+    toolDevice: "Device", toolAnyDevice: "Any device", toolPort: "Port",
     toolByRule: "by rule \"{name}\" ({by})",
-    toolRulesTitle: "Routing rules", toolRulesSub: "The rules text as a file: to move it to another router. Import opens the rules in the editor; you save them.",
     toolExport: "Export rules", toolImport: "Import rules", toolImported: "Rules from the file are loaded into the editor. Check and save them.", toolTooBig: "The file is larger than 64 KB.",
-    toolBackupTitle: "Backup", toolBackupWarn: "The backup holds profile private keys, subscription links, the router password and the notification token or address. Keep it like a password.",
+    toolBackupWarn: "The backup holds profile private keys, subscription links, the router password and the notification token or address. Keep it like a password.",
     toolBackupGet: "Download backup", toolRestoreTitle: "Restore", toolRestoreSub: "Replaces profiles and all settings with the backup. The administrator login and password stay as they are. Tunnels restart.",
-    toolRestoreFile: "Backup file (.json)", toolRestore: "Restore", toolRestored: "Backup restored.", toolPickFile: "Choose a backup file.", toolNotBackup: "This is not a backup file.", ovTunnels: "Tunnels and groups", ovRules: "Routing rules", ovAllRules: "All rules", ovAllDevices: "All devices",
-    ovNoRules: "No connections by rules right now.", ovConnsHint: "Client connections through the tunnel", ovBalance: "balance", ovOrdered: "ordered", 
-    monTitle: "Monitoring", monSub: "Traffic, devices, rules and tunnels by client connections.",
-    monTraffic: "Traffic", monWin15: "15 minutes", monWin60: "1 hour", monPeak: "peak", monDown: "download", monUp: "upload",
+    toolRestoreFile: "Backup file (.json)", toolRestore: "Restore", toolRestored: "Backup restored.", toolPickFile: "Choose a backup file.", toolNotBackup: "This is not a backup file.", ovTunnels: "Tunnels and groups", ovRules: "Routing rules", ovAllRules: "All rules", 
+    ovNoRules: "No connections by rules right now.", ovBalance: "balance", ovOrdered: "ordered", 
+    monWin15: "15 minutes", monWin60: "1 hour", monPeak: "peak", 
     ovLoad: "Load", ovCpu: "CPU", ovMemSys: "System RAM", ovMemCt: "Container RAM", ovLoadHint: "CPU and memory of the kernel shared by the container and the host (on MikroTik, the router).",
-    ovSystem: "System", ovModel: "Model", ovArch: "Architecture", ovRosVer: "RouterOS", ovAppVer: "awg31 version", ovDisk: "Data disk", ovDiskFree: "{free} free of {total}", ovCtSize: "Container on disk",
-    ovNoRouter: "If the container runs on MikroTik, the integration shows the router model and RouterOS version: set up the connection on the RouterOS page.", ovRouterErr: "RouterOS did not answer: {e}",
+    ovModel: "Model", ovArch: "Architecture", ovAppVer: "awg31 version", ovDisk: "Data disk", ovDiskFree: "{free} free of {total}", ovCtSize: "Container on disk",
     ovRoute: "Primary route", ovRouteHint: "The tunnel or group that carries traffic by default.", ovRouteNone: "No tunnels or groups are up.", 
     roleAdmin: "administrator", win5: "5m", win15: "15m", win60: "1h", heroOk: "All good", heroLive: "Refresh every 5 s", heroStale: "Data is stale",
     lvOk: "Normal", lvWarn: "High", lvCrit: "Critical", kpiCpu: "CPU", kpiRouter: "Router ", kpiHost: "Host load",
     kpiMemR: "Router memory", kpiMem: "Memory", kpiCt: "Container", kpiOfMem: " of memory", kpiDisk: "Disk", ofWord: " of ",
-    factUptime: "Uptime", ebExit: "Network / exit", ebRules: "Routing / load", ebLan: "Local network", ebTraffic: "Network / traffic", tcTitle: "Traffic rate",
-    tcRx: "Receive ", tcTx: "Send ", tcGot: "Received via tunnels", tcSent: "Sent via tunnels", tcPeak: "Peak in period", ebConns: "Network / connections",
-    cnFrom: "from local devices", cnRoutes: "Routes in tables", ebSubs: "Subscriptions / limits", themeToLight: "Switch to the light theme", themeToDark: "Switch to the dark theme",
+    factUptime: "Uptime", tcTitle: "Traffic rate",
+    tcRx: "Receive ", tcTx: "Send ", tcGot: "Received via tunnels", tcSent: "Sent via tunnels", tcPeak: "Peak in period", 
+    cnFrom: "from local devices", cnRoutes: "Routes in tables", themeToLight: "Switch to the light theme", themeToDark: "Switch to the dark theme",
     trTitle: "How it was decided", trOff: "Rule-based routing is off: all traffic goes to the primary tunnel", trName: "Name from DNS answers: {v}", trSkipped: "Did not match by device, port or protocol: {n} rules",
     trScopeNo: "Rules limited to {scope}: no match", trScopeYes: "Rule limited to {scope}: {by}", trLearned: "The address was learned from a DNS answer for {by}", trGeneralNo: "General rules ({n}): no match",
     trGeneralYes: "General rule: {by}", trDefault: "The action for everything else applied", trLine: "line {n}", exDirect: "Leaves past the VPN, through the router",
@@ -409,8 +406,27 @@ const I18N = {
     upTitle: "Version {v} is out", upNow: "You are running {v}. You install the update yourself: the container does not update itself. Data in /data is kept.", upNotes: "What's new", upHow: "How to update",
     upHide: "Hide until the next version", upMikrotik: "MikroTik, RouterOS terminal", upDocker: "Docker, in the project directory", upCard: "Updates",
     upToggle: "Check for new versions", upToggleHint: "One request to api.github.com a day. It carries neither the version nor any details of this installation.", upLocked: "Turned off by the UPDATE_CHECK variable.", upCheck: "Check now",
-    upLatest: "Latest version", upChecked: "Checked", upSaved: "Setting saved.", upDone: "Checked: the latest version is {v}.",
+    upLatest: "Latest version", upSaved: "Setting saved.", upDone: "Checked: the latest version is {v}.",
     ntEv_new_version: "A new awg31 version is out",
+    secTunnels: "Tunnels", tabProfiles: "Profiles", tabGroups: "Groups", tabRules: "Rules",
+    tabLists: "Lists and DNS", tabTrace: "Route check", tabTraffic: "Traffic and load", tabMap: "Connection map",
+    tabState: "Status", tabBackup: "Backups", tabAccess: "Access", leaveTitle: "Leave without saving?",
+    leaveText: "This page has unsaved changes. They will be lost if you leave.", leaveStay: "Stay", leaveGo: "Leave", startTitle: "Getting started",
+    start1: "Add a profile", start1h: "A .conf file or a subscription link from AWG Console.", start2: "Set up the router", start2h: "One RouterOS terminal command: routes, NAT and internet access for the container.",
+    start3: "Choose what goes through the VPN", start3h: "Rules by service, domain, country and device.", startOpen: "Open", autostartL: "Start with the container",
+    cfgSummary: "Parameters", moreSecurity: "Link security", moreTuning: "Fine tuning", moreLimits: "Limits and addresses",
+    subBindShort: "The link binds to this container on the first request.", modeConfH: "A ready file from your server", modeSubH: "A link from AWG Console, updates itself", accSession: "Session",
+    foInterval1: "Check", foTuneSum: "check every {a} s, failure after {b} misses, pause {c} s", grpNameHint: "Used in rules as PROXY@{name}.", grpHashNow: "Connections are distributed {v}.",
+    polDefaultHint: "Everything no rule matched.", dnsHint: "Servers the container asks for domain addresses.", geoCustom: "Custom links", geoHint: "Domain and network lists for geosite: and geoip: rules.",
+    geoSrcHint: "A new source is downloaded right after saving.", geoSrcIpl: "IPList has its own tag names, for example geoip:telegram.org instead of geoip:telegram.", geoRetag: "Tags in rules", polGeoEvery1: "Update the databases",
+    uHours: "h", traceHint: "Shows which rule and which exit an address takes. No traffic is sent.", mapHint: "Which device goes where, by which rule and through which tunnel.", mapVpn: "Through VPN",
+    mapIdle: "Show idle", mapSummary: "Now", mapPick: "Select a card to see its path and connections.", mapLegend: "Line width is the number of connections; colour is the exit: amber through the VPN, green direct, red blocked.",
+    mapGroup: "tunnel group", mapFiltered: "Only: {name}", mapName: "Name this device",
+    rosNotLinked: "The router is not connected", rosNotLinkedHint: "The container does not send address lists to the router. Set the REST API access and the sync mode.", rosGoConnect: "Connect the router", rosConnect: "Connection",
+    rosConnectHint: "The container's access to the router REST API.", rosSyncT: "Sync", rosSetupT: "Router setup", rosLimSum: "{a} networks, {b} domains, addresses kept {c} min",
+    ntWhere: "Where to send", ntCounts: "Sent / failed / skipped", devNone: "No devices yet", 
+    mapEmpty: "The map is empty", mapEmptyHint: "Devices, rules and tunnels appear here once traffic goes through the container.",
+    peersT: "Peers", bkMake: "Make a backup",
     ovChAll: "All traffic", ovChVpn: "Through tunnels", ovChannel: "Channel", ovPeriod: "Period", ovWin5: "5 minutes", ovWin30: "30 minutes",
     ovConns: "Connections", ovConnsNone: "conntrack is not available", ovRulesT: "Rules", 
     ovLearned: "Addresses from domains", ovRos: "Addresses in RouterOS", ovRosOff: "integration is off",
@@ -418,19 +434,17 @@ const I18N = {
     ovSubExpired: "expired", ovSubQuota: "limit reached", ovSubOf: "{used} of {total}", ovSubUnlim: "{used} · no limit", ovSubUpDown: "↑ {up} · ↓ {down}",
     ovSubAt: "as reported by the subscription server at {at}",
     monVpn: "via VPN", monNoData: "No samples yet: the first points appear in a few seconds.",
-    monTopo: "Connection topology", monDevices: "Devices", monRules: "Rules", monOuts: "Outbound",
-    monConns: "connections", monByConns: "By connections", monByBytes: "By volume", monSearch: "Device, domain, rule or tunnel",
+    monDevices: "Devices", monRules: "Rules", monOuts: "Outbound",
+    monSearch: "Device, domain, rule or tunnel",
     monDefault: "default", monDirect: "Direct", monDrop: "Blocked", monVpnOut: "VPN", monMore: "{n} more",
-    monStatDev: "devices", monStatRules: "rules", monStatOuts: "outbounds", monStatConns: "connections",
+    monStatConns: "connections",
     monNoConntrack: "The connection table (conntrack) is not available: the kernel has no /proc/net/nf_conntrack and there is no conntrack tool. Traffic is still counted.",
     monNoFlows: "No client connections right now. Only traffic that goes through the container is visible here.",
     monConnTitle: "Connections", monColDev: "Device", monColDst: "Destination", monColRule: "Rule", monColOut: "Outbound", monColBytes: "Volume", monColN: "Conn.", monShown: "Showing the {n} largest of {m}: refine the search.",
-    monSelHint: "Click a device, rule or outbound to highlight its path. Click again to clear.",
     monNoBytes: "Byte accounting in conntrack is off, only connection counts are shown.",
-    devTitle: "Devices", devSub: "Names and addresses of LAN devices: for per-device rules and monitoring.",
-    devListTitle: "Device list", devName: "Name", devAddr: "IP or network", devKind: "Type", devAdd: "Add device",
-    devFromDhcp: "From router DHCP", devSave: "Save", devSaved: "Devices saved.", devRemove: "Remove {name}",
-    devEmpty: "No devices yet. Add them by hand or from the router's DHCP leases.",
+    devSub: "Names and addresses of LAN devices: for per-device rules and monitoring.",
+    devName: "Name", devAddr: "IP or network", devKind: "Type", devAdd: "Add device",
+    devFromDhcp: "From router DHCP", devSaved: "Devices saved.", devRemove: "Remove {name}",
     devHint: "Pin the address on the router (static DHCP lease): a per-device rule works while the device has this IP. A network such as 192.168.1.64/28 groups several devices.",
     devLeasesTitle: "Router DHCP leases", devLeasesHint: "Tick devices and press \"Add selected\". Addresses already in the list are hidden.",
     devLeasesAdd: "Add selected", devLeasesNone: "No new leases: every address is already in the list.", devLeasesStatic: "static",
@@ -440,8 +454,7 @@ const I18N = {
     devKind_router: "Router", devKind_wifi: "Access point", devKind_iot: "Smart home", devKind_other: "Other",
     navOverview: "Overview", navAll: "All profiles", navMaint: "Maintenance",
     // notifications
-    navNotify: "Notifications", ntTitle: "Event notifications",
-    ntSub: "The container messages you when something happens: a tunnel goes down or comes back, the primary is switched, no healthy tunnels are left, or a subscription or the geo databases fail to update. Outgoing messages only: it does not accept commands.",
+    navNotify: "Notifications", 
     ntEnabled: "Send notifications", ntKind: "Send to", ntKind_telegram: "Telegram", ntKind_json: "Webhook (JSON)", ntKind_text: "Webhook (plain text)",
     ntToken: "Bot token", ntTokenHint: "Create a bot with @BotFather and paste its token. It is stored in the container and in the backup and is never shown again.",
     ntTokenKept: "saved — leave empty",
@@ -457,7 +470,6 @@ const I18N = {
     ntLimit: "At most 10 messages in a row, then one per 30 seconds, so a failing tunnel cannot flood the chat. Skipped events are counted and reported in the next message.",
     ntSaved: "Notification settings saved.", ntTest: "Send a test", ntTestOk: "Test message sent.",
     ntStatus: "Delivery status", ntLastOk: "Last successful send", ntLastErr: "Last error", ntLastEvent: "Last event",
-    ntSent: "Sent", ntFailed: "Failed attempts", ntDropped: "Lost (queue full)", ntSuppressed: "Skipped (too frequent)", ntNoneYet: "nothing sent yet",
     loginTitle: "Administrator login", loginLead: "Manage AmneziaWG 3.1 profiles, the panel subscription and tunnel autostart from one console.",
     f1: "Profiles from .conf and autostart after a reboot", f2: "Subscription from your panel over HTTPS", f3: "Strict config and TLS validation",
     accessEyebrow: "AMNEZIAWG 3.1 / ACCESS", accessTitle: "Console access", accessLead: "Enter the administrator login and password.",
@@ -466,10 +478,9 @@ const I18N = {
     setupEyebrow: "AMNEZIAWG 3.1 / SETUP", setupToken: "Setup token", passwordNew: "New password (at least 10 characters)",
     passwordRepeat: "Repeat the password", createAdmin: "Create administrator", passwordsDiffer: "The passwords do not match.",
     overviewTitle: "Overview", statTunnels: "Tunnels", 
-    statHandshake: "Handshake", profilesTitle: "AWG profiles",
-    manageAll: "All profiles", manage: "Manage", rx: "Received", tx: "Sent", handshake: "Handshake",
+    statHandshake: "Handshake", 
+    manage: "Manage", rx: "Received", tx: "Sent", handshake: "Handshake",
     noProfiles: "No profiles yet", noProfilesHint: "Add a .conf or connect your panel's subscription.", addProfile: "Add profile",
-    tunnelError: "Could not read the tunnel state: {err}",
     statusTitle: "System status", level_ok: "Healthy", level_warn: "Attention", level_crit: "Failure", level_info: "No data",
     sumOk: "All running tunnels are working", sumOkDetail: "{up} of {total} running, each with a fresh handshake.",
     sumEmpty: "No profiles yet", sumEmptyDetail: "Add a profile and the tunnel state will appear here.",
@@ -478,18 +489,16 @@ const I18N = {
     sumErr: "Some profiles have an error", sumErrDetail: "Check: {names}.", sumSubErr: "A subscription failed to update",
     sumTunnelErr: "Could not read the tunnel state", sumNetErr: "Routing error",
     sumLost: "No connection to the daemon", sumLostDetail: "No update for {s} s. Retrying every 5 s.",
-    stWaiting: "Waiting for handshake", stError: "Error", perSec: "/s",
+    stWaiting: "Waiting for handshake", stError: "Error", 
     fltLabel: "Filter by state", fltAll: "All", fltLive: "Working", fltWait: "Waiting for handshake", fltStopped: "Stopped", fltBad: "With errors",
     noMatch: "No profiles match this filter", showAll: "Show all", shownOf: "Showing {n} of {m}", moreActions: "More actions",
-    profilesHeading: "Profiles", profilesSub: "AmneziaWG 3.1 configurations and their subscriptions.",
     colName: "Name", colAddress: "Address", colState: "State", colTraffic: "Traffic", colSub: "Subscription", colActions: "Actions",
-    subOn: "every {n}", subOff: "manual", subNone: "none", autostart: "Autostart", profileMissing: "Profile not found",
+    subOff: "manual", subNone: "none", profileMissing: "Profile not found",
     tabOverview: "Overview", tabConfig: "Configuration", tabSub: "Subscription",
-    profileEyebrow: "PROFILES / {name}", profileTitle: "Profile {name}", noConfigYet: "No configuration yet: it arrives via the subscription, or paste a .conf.",
+    noConfigYet: "No configuration yet: it arrives via the subscription, or paste a .conf.",
     peerEndpoint: "Endpoint", peerHandshake: "Handshake", peerTraffic: "Traffic", peerAllowed: "AllowedIPs", peerKey: "Peer key",
-    cfgAddresses: "Addresses", cfgEndpoints: "Endpoints", cfgObf: "Obfuscation", cfgPsk: "PresharedKey", cfgPeers: "Peers",
-    on: "on", off: "off", present: "set", absent: "none", autostartInfo: "After the container restarts the tunnel {state}.",
-    autostartYes: "comes up by itself", autostartNo: "stays down",
+    cfgAddresses: "Addresses", cfgEndpoints: "Endpoints", cfgObf: "Obfuscation", cfgPsk: "PresharedKey", 
+    on: "on", off: "off", present: "set", absent: "none", 
     cfgTitle: "Replace the configuration", cfgHint: "Private keys are never shown, so the config is replaced as a whole: paste a new .conf.",
     cfgHooks: "PreUp/PostUp/PreDown/PostDown lines are not allowed: the container sets up NAT and MSS clamping itself.",
     cfgPlaceholder: "[Interface]\nPrivateKey = …\nAddress = …\n\n[Peer]\nPublicKey = …\nEndpoint = …\nAllowedIPs = …", cfgSaved: "Configuration saved.",
@@ -502,17 +511,16 @@ const I18N = {
     subInterval: "Auto-refresh", subIntervalOff: "Off (manual only)", subInsecure: "Do not verify the TLS certificate (insecure)",
     subInsecureHint: "Only when there is no pin. The server can then be impersonated.", subSave: "Save subscription", subSync: "Refresh now", subRemove: "Remove subscription",
     subSaved: "Subscription saved.", subSynced: "Profile updated from the subscription.", subSyncedSame: "Subscription checked: nothing changed.", subRemoved: "Subscription removed.",
-    subLast: "Last check", subLastError: "Error", subNotice: "Notice", subPinState: "Pin", subTlsInsecure: "verification off", subTlsOk: "verification on",
+    subLast: "Last check", subLastError: "Error", 
     minutes: "{n} min", hours: "{n} h", days: "{n} d",
     newTitle: "New profile", newSub: "Paste a ready .conf or connect the panel subscription.", profileName: "Profile name",
     nameHint: "Latin letters, digits, _ and -, up to 15 characters: it is also the interface name.", modeConf: "Paste .conf", modeSub: "Panel subscription", create: "Create profile",
     created: "Profile created.", needName: "Enter a profile name.",
     upDone: "Tunnel {name} is up.", downDone: "Tunnel {name} is down.", deleted: "Profile {name} deleted.",
-    maintTitle: "Maintenance", maintSub: "Password, version and protection status.", pwTitle: "Administrator password",
+    pwTitle: "Administrator password",
     pwCurrent: "Current password", pwNew: "New password", pwRepeat: "Repeat the new password", pwChange: "Change password",
     pwChanged: "Password changed, other sessions were signed out.", navFailover: "Failover", primary: "Primary", primaryHint: "The tunnel LAN traffic currently goes through", makePrimary: "Make primary",
     primaryDone: "LAN traffic now goes through {name}.",
-    foTitle: "Failover", foSub: "Several tunnels at once and automatic switching on failure.",
     foCheckNow: "Check now", foChecked: "Check done.", foSaved: "Failover settings saved.",
     foNoGateway: "Failover works only in gateway mode: turn on AWG_AUTO_ROUTE and check the LAN interface on the Maintenance page.",
     foMode: "Mode", fo_mode_off: "Manual", fo_mode_standby: "Hot standby", fo_mode_switch: "Switch over",
@@ -527,24 +535,23 @@ const I18N = {
     foSave: "Save", foSettings: "Settings", foPriority: "Order and health",
     foPrioritySub: "The first one has the highest priority. Excluded tunnels are left alone.",
     foColRank: "#", foColCheck: "Check", foUp: "Up", foDown: "Down", foExclude: "Exclude", foInclude: "Add",
-    foSwitches: "Switches", foNoSwitches: "none since start", foLastCheck: "Last check", foEvery: "every {n} s",
+    foSwitches: "Switches", foLastCheck: "Last check", foEvery: "every {n} s",
     foCooldownLeft: "paused for {n} s", foProbeOk: "probe {ms} ms · {via}", foProbeFail: "probe failed",
     foState_healthy: "Healthy", foState_starting: "Starting", foState_failing: "Failing", foState_unhealthy: "Unhealthy",
     foState_cooldown: "Paused", foState_down: "Not up", foState_excluded: "Excluded",
-    navPolicy: "Routing", polTitle: "Routing and DNS", polSub: "Rules by domain, geosite, geoip and network: what goes through the VPN, what bypasses it, what is blocked.",
+    navPolicy: "Routing", polSub: "Rules by domain, geosite, geoip and network: what goes through the VPN, what bypasses it, what is blocked.",
     polNoGateway: "Rules work only in gateway mode: turn on AWG_AUTO_ROUTE and check the LAN interface on the Maintenance page.",
-    polState: "Routing", polDefault: "Everything else", polRules: "Rules", polRoutes: "routes in table 210: {n}",
-    polLearned: "Learned addresses", polLearnedNote: "from DNS answers for domain rules", polQueries: "DNS queries",
-    polDnsNote: "VPN {p} · direct {d} · blocked {x}", polCached: " · from cache {c}", polDnsOff: "DNS forwarder is off",
+    polDefault: "Everything else", 
+    polLearned: "Learned addresses", polQueries: "DNS queries",
+    polDnsOff: "DNS forwarder is off",
     polAct_proxy: "through VPN", polAct_direct: "bypass VPN", polAct_drop: "block",
-    polRulesTitle: "Rules", polEnable: "Turn on rule-based routing", polEnableHint: "Without it all LAN traffic goes to the primary tunnel.",
+    polEnable: "Turn on rule-based routing", polEnableHint: "Without it all LAN traffic goes to the primary tunnel.",
     polDefaultHint: "For everything that matches no rule.", polGeoKeepFull: "Keep whole databases", polGeoKeepFullHint: "By default only the categories used by the rules are written to disk (about 1.5 MB instead of 90 MB for runetfreedom); the list of all categories for the catalog is kept separately, and a new category in the rules is fetched automatically on save. Turn on if disk space is not a concern.", polGeoCompactOf: "{kept} of {total} categories stored",
-    polGeoEvery: "Update geo databases, hours", polGeoEveryHint: "0 — manual only.",
-    polRulesLabel: "Rules (one per line)",
+    polGeoEveryHint: "0 — manual only.",
     polRulesHint: "ACTION CONDITION. Actions: PROXY, PROXY@tunnel or PROXY@group, DIRECT, DROP. Conditions: domain:, full:, keyword:, geosite:, geoip:, a network or an IP. Domains use the first matching rule, addresses the most specific prefix. # starts a comment.",
     polProxyDNS: "DNS through VPN", polDirectDNS: "DNS bypassing VPN", polDnsHint: "IP, IP:port or https://…/dns-query (DoH), comma-separated.",
     polSaved: "Rules saved.", polSavedWarn: "Rules saved, but:",
-    polTestTitle: "Test", polTestLabel: "Domain or IP address", polTestBtn: "Test", polBy: "rule",
+    polTestLabel: "Domain or IP address", polTestBtn: "Test", polBy: "rule",
     // routing editor
     rtAdd: "Add service", rtSearch: "Search rules", rtFltAll: "All", rtFltProxy: "Via VPN", rtFltDirect: "Direct", rtFltDrop: "Blocked", rtFltOff: "Off", rtFltDevs: "With devices", rtFltExtra: "With ports", rtHits: "Connections by this rule right now: {n}",
     rtColDevices: "Devices", rtAllDevices: "All devices", rtNDevices: "{n} dev.", rtDevicesOf: "Devices of rule \"{name}\"",
@@ -567,9 +574,8 @@ const I18N = {
     rtBadLines: "The engine does not understand {n} lines. The rules will not save while they are there: fix them in the text or delete them.", rtBadShow: "Show the text", rtBadDrop: "Delete these lines",
     rtOffCond: "off", rtMissing: "category is not in the loaded databases",
     rtUnsaved: "You have unsaved changes", rtRevert: "Discard", rtReverted: "Changes discarded.",
-    rtAdv: "Rules text", rtAdvShow: "show", rtAdvHide: "hide", rtAdvHint: "The same rules as text. \"#@ Name | icon\" is a block header and \"#~ RULE\" a turned-off line; the engine sees both as comments.",
-    rtSettings: "Lists and DNS", rtPresetLabel: "List source", rtPresetLoyal: "Loyalsoldier (default)", rtPresetIplist: "IPList (opencck.org)", rtPresetRunet: "runetfreedom (blocked in Russia)",
-    rtPresetHint: "Fills in the geosite.dat and geoip.dat links. After saving, press \"Update databases\". IPList names its tags differently, for example geoip:telegram.org instead of geoip:telegram; the service catalog fills them in for you. IPList is released under the MIT license. runetfreedom uses the Loyalsoldier tags plus geosite:ru-blocked and geoip:ru-blocked (blocked in Russia, updated every 6 hours) and geosite:ru-available-only-inside; the databases are large (~110 MB in full), but only the categories used by the rules are written to disk unless \"Keep whole databases\" is on. GPL-3.0 license.",
+    rtAdv: "Rules text", rtAdvHint: "The same rules as text. \"#@ Name | icon\" is a block header and \"#~ RULE\" a turned-off line; the engine sees both as comments.",
+    rtPresetLabel: "List source", rtPresetLoyal: "Loyalsoldier (default)", rtPresetIplist: "IPList (opencck.org)", rtPresetRunet: "runetfreedom (blocked in Russia)",
     svcRu: "Russia (IP)", svcPrivate: "Local networks", rtDlgAdd: "Add service", rtDlgEdit: "Edit: {name}", rtCatalog: "Service catalog", rtCatalogHint: "Picking one fills in the name, icon and conditions.",
     rtCatalogSearch: "Search the catalog", rtRetagToIpl: "{n} conditions use Loyalsoldier tags (e.g. geoip:telegram); IPList names them differently.", rtRetagToLoyal: "{n} conditions use IPList tags (e.g. geoip:telegram.org); Loyalsoldier names them differently.", rtRetagBtn: "Replace tags", rtRetagDone: "Conditions replaced: {n}. Save the rules.",
     rtSec_groups: "Groups", rtSec_sites: "Sites", rtSec_svc: "Services", rtSec_cats: "Categories", rtSec_countries: "Countries and networks",
@@ -585,7 +591,7 @@ const I18N = {
     polGeoTitle: "geosite and geoip databases", polGeoUpdate: "Update databases", polGeoUpdated: "Geo databases updated.",
     polGeoFile: "File", polGeoSize: "Size", polGeoDate: "Updated", polGeoLoaded: "Loaded categories",
     polGeoHave: "Present", polGeoNone: "Missing", polGeoMissing: "Not in the database",
-    navRouter: "RouterOS", rosTitle: "RouterOS integration", rosSub: "The container tells the router which traffic goes to the VPN, as an address list or BGP routes, and forwards DNS for the needed domains to itself.",
+    navRouter: "RouterOS", rosSub: "The container tells the router which traffic goes to the VPN, as an address list or BGP routes, and forwards DNS for the needed domains to itself.",
     rosNoGateway: "The integration works only in gateway mode: turn on AWG_AUTO_ROUTE and check the LAN interface.",
     rosSyncNow: "Sync now", rosSynced: "Sync done.", rosSaved: "RouterOS settings saved.", rosTest: "Test connection", rosTestOk: "Connection works: {who}.",
     rosModeLabel: "Mode", rosMode_off: "Off", rosMode_address_list: "Address-List", rosMode_bgp: "BGP",
@@ -595,7 +601,7 @@ const I18N = {
     rosNoRouter: "router not queried yet", rosStatic: "Networks from rules", rosStaticNote: "PROXY: networks and geoip", rosDropped: "{n} over the limit",
     rosDynamic: "Addresses from DNS", rosDynamicNote: "with a limited lifetime", rosDomains: "Domains in DNS FWD", rosFwdTo: "forwarded to {ip}", rosDnsOff: "forwarding is off",
     rosAnnounced: "Announced networks", rosBgpErr: "Last error", rosBgp_idle: "Not running", rosBgp_connecting: "Connecting", rosBgp_established: "Established", rosBgp_error: "Error",
-    rosSettings: "Connection and sync", rosURL: "Router address", rosURLHint: "https://IP; http only for a private IP on the veth.",
+    rosURL: "Router address", rosURLHint: "https://IP; http only for a private IP on the veth.",
     rosUser: "User", rosPass: "Password", rosPassKept: "saved — leave empty", rosPassHint: "Stored in state.json (0600) and never returned.",
     rosPin: "Certificate pin", rosPinHint: "sha256//… (SPKI) or the certificate's SHA-256: for the router's self-signed certificate.",
     rosList: "Address-list name", rosListHint: "Any list, including one you already have (awg31 by default). Use the same name in :global AWG31LIST for router-setup.rsc. Other entries are left alone.",
@@ -615,14 +621,14 @@ const I18N = {
     rosSetupBad: "A list name may contain latin letters, digits and _ . - (an interface list may start with \"!\"), up to 63 characters.",
     rosSetupCopy: "Copy", rosSetupCopied: "Command copied.", rosSetupCopyFail: "Could not copy: select the command and copy it by hand.",
     rosSetupNote: "The script holds no secrets, and the container serves it to private networks only. The console certificate is self-signed, hence check-certificate=no in the command: the request goes straight to the container address.",
-    navGroups: "Tunnel groups", grpTitle: "Tunnel groups", grpSub: "Several VPS servers as one exit: connections are spread across the members and a failed one leaves the group on its own.",
+    navGroups: "Tunnel groups", grpSub: "Several VPS servers as one exit: connections are spread across the members and a failed one leaves the group on its own.",
     grpAdd: "Add group", grpNone: "No groups yet", grpNoneHint: "Create a group, add tunnels to it and use it as the primary exit or in rules: PROXY@group_name.",
     grpName: "Group name", grpMode: "Mode", grp_mode_balance: "Balancing", grp_mode_ordered: "In order",
     grpModeNote_balance: "New connections are spread across the healthy members by weight; one flow stays in one tunnel.",
     grpModeNote_ordered: "Traffic goes through the first healthy member; if it fails, through the next one.",
     grpMembers: "Members", grpColMember: "Tunnel", grpColWeight: "Weight", grpAddMember: "Tunnel to add", grpAddBtn: "Add",
     grpNoMembers: "The group has no tunnels.", grpNoFree: "No free client profiles.", grpInRoute: "In the route", grpNotSaved: "Not saved",
-    grpRemove: "Remove", grpRoute: "Route", grpTable: "table {n}", grpActiveOf: "{a} of {n} in the route",
+    grpRemove: "Remove", grpTable: "table {n}", grpActiveOf: "{a} of {n} in the route",
     grpEmpty: "No healthy members: nothing goes through the group right now (with the kill switch on, traffic is blocked).",
     grpSaved: "Groups saved.", grpSavedWarn: "Saved, but not everything came up",
     grpNoGateway: "Groups work only in gateway mode: turn on AWG_AUTO_ROUTE and check the LAN interface on the Maintenance page.",
@@ -631,17 +637,15 @@ const I18N = {
     grpAffinityNote_client: "Hash by the client address: a site sees one exit address per client while the tunnel is healthy. The kernel setting is one per container: if any group turns it on, it applies to all.",
     grpHashClient: "by client", grpHashClientPair: "by client–server pair",
     grpV6Fallback: "The kernel did not accept an IPv6 route with several members (AWG_GROUP_IPV6_BALANCE=on): IPv6 goes through one member of the group. IPv4 is balanced as usual.",
-    grpV6Balance: "IPv6 is balanced between the members of a group (AWG_GROUP_IPV6_BALANCE=on).",
     grpHashPairNote: "The kernel has no fib_multipath_hash_fields (Linux 6.0+ needed): connections of a client to one server use one tunnel, to different servers different tunnels.",
     grpHashWarn: "fib_multipath_hash_policy is \"{v}\" now: the kernel spreads flows by address, not by port, so all traffic of one client will use one tunnel. Set net.ipv4.fib_multipath_hash_policy=1 (container sysctls).",
-    grpStatCount: "Groups", grpStatCountNote: "configured", grpStatHash: "Flow hash", grpHashPorts: "by ports", grpHashAddr: "by addresses", grpHashUnknown: "unknown",
-    grpUsage: "How to use", grpMakePrimary: "Make primary", grpDeleteGroup: "Delete group",
-    grpUsageText: "Write PROXY@group_name in the routing rules (for example, PROXY@vps domain:example.com). The Make primary button sends all LAN traffic through the group. By default IPv6 goes through one member of the group; the AWG_GROUP_IPV6_BALANCE=on variable turns balancing on.",
+    grpHashPorts: "by ports", grpHashAddr: "by addresses", grpHashUnknown: "unknown",
+    grpMakePrimary: "Make primary", grpDeleteGroup: "Delete group",
     foNoteGroup: "The primary is the group \"{name}\": the priority list is not used for switching, the group checks its members and drops failed ones from the route itself.",
     netTitle: "Network", netGateway: "Gateway mode", netLan: "LAN interface", netKill: "Kill switch", netIPv6: "IPv6 in the tunnel", netTable: "Routing table",
     netKillErr: "not active", netOn: "on", netOff: "off", netHint: "Set by AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH and AWG_ENABLE_IPV6. With the kill switch on, LAN traffic is dropped while no tunnel is up.",
     aboutTitle: "About the container", aboutUser: "Administrator",
-    aboutTls: "Connection", tlsOk: "protected by TLS", tlsNo: "no TLS: do not expose this port to a network", aboutServerErr: "Error messages come from the server in Russian.",
+    aboutTls: "Connection", tlsOk: "protected by TLS", tlsNo: "no TLS: do not expose this port to a network", 
   },
 };
 const LANG_KEY = "awg31_lang";
@@ -774,6 +778,9 @@ const S = {
   okAt: 0,           // когда данные обновлялись в последний раз
   pfFilter: "all",   // фильтр списка профилей
 };
+// Пометка «есть несохранённое» видна всей странице: по ней показывается панель сохранения.
+let dirtyFlag = false;
+Object.defineProperty(S, "dirty", { get: () => dirtyFlag, set: (v) => { dirtyFlag = !!v; document.body.classList.toggle("is-dirty", dirtyFlag); } });
 const root = document.getElementById("app");
 let sideEl = null, mainEl = null;
 // Один постоянный регион для озвучивания: его текст меняется только при смене смысла,
@@ -784,38 +791,38 @@ function announce(text) { if (live.textContent !== text) live.textContent = text
 
 function say(kind, text) { S.flash = { kind, text }; }
 
-function parseRoute() {
-  const parts = (location.hash || "#/").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
-  if (parts[0] === "profiles") return { page: "profiles" };
-  if (parts[0] === "new") return { page: "new" };
-  if (parts[0] === "maintenance") return { page: "maintenance" };
-  if (parts[0] === "failover") return { page: "failover" };
-  if (parts[0] === "policy") return { page: "policy" };
-  if (parts[0] === "groups") return { page: "groups" };
-  if (parts[0] === "router") return { page: "router" };
-  if (parts[0] === "notify") return { page: "notify" };
-  if (parts[0] === "devices") return { page: "devices" };
-  if (parts[0] === "monitor") return { page: "monitor" };
-  if (parts[0] === "tools") return { page: "tools" };
-  if (parts[0] === "log") return { page: "log" };
+const PAGES = ["profiles", "new", "failover", "groups", "policy", "devices", "lists", "trace", "monitor", "map", "router", "maintenance", "backup", "notify", "log", "access"];
+const SUBS = { lists: ["geo", "extra", "dns"], router: ["state", "connect", "sync", "setup"] };
+function parseRoute(hash) {
+  const parts = (hash || location.hash || "#/").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "tools") return { page: "lists", tab: "geo" }; // прежний адрес «Инструментов»
   if (parts[0] === "p" && parts[1]) return { page: "profile", name: parts[1], tab: ["config", "sub"].includes(parts[2]) ? parts[2] : "overview" };
-  return { page: "overview" };
+  if (!PAGES.includes(parts[0])) return { page: "overview" };
+  const subs = SUBS[parts[0]];
+  return { page: parts[0], tab: subs ? (subs.includes(parts[1]) ? parts[1] : subs[0]) : "" };
 }
 function go(path) {
   S.flash = null; S.dirty = false;
   if (location.hash === "#" + path) { S.route = parseRoute(); renderSide(); renderMain(); } else location.hash = path;
 }
+// Данные страницы при входе на неё. Переход между группами одной страницы правки не сбрасывает.
+function enterPage(page) {
+  S.why = null;
+  if (page === "failover") { S.foEdit = null; loadFailover(true); }
+  if (page === "groups") { S.grpEdit = null; S.grpWarn = null; loadGroups(true); }
+  if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; S.geoCustom = false; loadPolicy(true); }
+  if (page === "router") { S.rosEdit = null; loadRouter(true); }
+  if (page === "notify") { S.ntEdit = null; loadNotify(true); }
+  if (page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
+  if (page === "trace") { S.toolTest = null; loadDevices(true); }
+  if (page === "monitor") loadMonitor(true);
+  if (page === "map") { loadFlows(true); loadDevices(true); loadGroups(true); }
+  if (page === "log") loadLog(true);
+}
 window.addEventListener("hashchange", () => {
-  S.route = parseRoute(); S.flash = null; S.dirty = false;
-  if (S.route.page === "failover") { S.foEdit = null; loadFailover(true); }
-  if (S.route.page === "groups") { S.grpEdit = null; S.grpWarn = null; loadGroups(true); }
-  if (S.route.page === "policy") { S.polEdit = null; S.polTest = null; loadPolicy(true); }
-  if (S.route.page === "router") { S.rosEdit = null; loadRouter(true); }
-  if (S.route.page === "notify") { S.ntEdit = null; loadNotify(true); }
-  if (S.route.page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
-  if (S.route.page === "monitor") { loadMonitor(true); loadFlows(true); }
-  if (S.route.page === "tools") { S.toolTest = null; S.extraEdit = null; loadPolicy(true); loadDevices(true); }
-  if (S.route.page === "log") loadLog(true);
+  const was = routeKey(S.route);
+  S.route = parseRoute(); S.flash = null;
+  if (routeKey(S.route) !== was) { S.dirty = false; enterPage(S.route.page); }
   if (S.auth && S.auth.authenticated) { renderSide(); renderMain(); }
 });
 document.addEventListener("input", (e) => { if (e.target.closest && e.target.closest("#main form") && !e.target.closest("[data-nodirty]")) S.dirty = true; });
@@ -857,7 +864,7 @@ async function refresh(quiet) {
     if (!quiet) say("error", e.message);
   }
   // Открытое меню строки не закрываем перерисовкой по таймеру.
-  if (quiet) { renderSide(); if (!S.dirty && !S.busy && !document.querySelector(".row-menu[open]") && !rtTyping() && S.route.page !== "log") renderMain(); } else { renderSide(); renderMain(); }
+  if (quiet) { renderSide(); if (!S.dirty && !S.busy && !document.querySelector(".row-menu[open]") && !rtTyping() && !onPage("log")) renderMain(); } else { renderSide(); renderMain(); }
 }
 
 async function boot() {
@@ -917,30 +924,19 @@ function addrOf(p) { return (p.summary && p.summary.addresses && p.summary.addre
 
 function renderSide() {
   if (!sideEl) return;
-  const r = S.route, list = profiles();
-  const link = (page, ico, label, path) => h("a", { class: "side-link", href: "#" + path, "aria-current": r.page === page ? "page" : null, title: label }, icon(ico, 20), h("span", { class: "lbl" }, label));
+  const r = S.route, list = profiles(), sec = sectionOf(r.page);
+  const link = (cur, ico, label, path) => h("a", { class: "side-link", href: "#" + path, "aria-current": cur ? "page" : null, title: label }, icon(ico, 20), h("span", { class: "lbl" }, label));
+  const secLink = (k) => link(sec === k && r.page !== "profile", SECTIONS[k].icon, t(SECTIONS[k].label), "/" + SECTIONS[k].tabs[0][0]);
   sideEl.replaceChildren(...[
-    h("div", { class: "eyebrow side-eyebrow" }, t("console")),
     h("div", { class: "side-title" }, h("span", {}, t("navInfra"))),
-    link("overview", "home", t("navOverview"), "/"),
-    link("profiles", "server", t("navAll"), "/profiles"),
-    link("failover", "layers", t("navFailover"), "/failover"),
-    link("groups", "merge", t("navGroups"), "/groups"),
-    link("policy", "route", t("navPolicy"), "/policy"),
-    link("monitor", "activity", t("navMonitor"), "/monitor"),
-    link("devices", "devices", t("navDevices"), "/devices"),
-    h("div", { class: "side-title side-group" }, h("span", {}, t("navProfiles")), h("span", { class: "badge" }, String(list.length))),
-    list.map((p) => h("a", { class: "side-inst", href: "#/p/" + encodeURIComponent(p.name), "aria-current": r.page === "profile" && r.name === p.name ? "page" : null, title: p.name },
-      sideDot(p),
-      h("span", { class: "names" }, h("span", { class: "n" }, p.name), h("span", { class: "a" }, addrOf(p))), h("span", { class: "side-chev" }, icon("chevron", 15)))),
+    link(r.page === "overview", "home", t("navOverview"), "/"), secLink("tunnels"), secLink("routing"), secLink("monitor"),
+    list.length > 0 && [h("div", { class: "side-title side-group" }, h("span", {}, t("navProfiles")), h("span", { class: "badge" }, String(list.length))),
+      list.map((p) => h("a", { class: "side-inst", href: "#/p/" + encodeURIComponent(p.name), "aria-current": r.page === "profile" && r.name === p.name ? "page" : null, title: p.name },
+        sideDot(p), h("span", { class: "names" }, h("span", { class: "n" }, p.name), h("span", { class: "a" }, addrOf(p))), h("span", { class: "side-chev" }, icon("chevron", 15))))],
     h("div", { class: "side-title" }, h("span", {}, t("navSystem"))),
-    link("router", "link", t("navRouter"), "/router"),
-    link("notify", "bell", t("navNotify"), "/notify"),
-    link("tools", "wrench", t("navTools"), "/tools"),
-    link("log", "logs", t("navLog"), "/log"),
-    link("maintenance", "settings", t("navMaint"), "/maintenance"),
+    link(r.page === "router", "link", t("navRouter"), "/router"), secLink("service"),
     h("div", { class: "side-foot" }, icon("tag", 16), h("span", { class: "ver" }, "v" + ((S.data && S.data.version) || "…"))),
-  ].flat(Infinity));
+  ].flat(Infinity).filter(Boolean));
   // телефон: меню — прокручиваемая строка значков, текущий раздел должен быть виден
   const cur = sideEl.querySelector('.side-link[aria-current="page"]');
   if (cur && sideEl.scrollWidth > sideEl.clientWidth) sideEl.scrollLeft = cur.offsetLeft - (sideEl.clientWidth - cur.offsetWidth) / 2;
@@ -949,10 +945,14 @@ function renderSide() {
 function renderMain() {
   if (!mainEl) return;
   const r = S.route;
-  const page = r.page === "profiles" ? pageProfiles() : r.page === "profile" ? pageProfile(r)
-    : r.page === "new" ? pageNew() : r.page === "maintenance" ? pageMaintenance()
-    : r.page === "failover" ? pageFailover() : r.page === "groups" ? pageGroups() : r.page === "policy" ? pagePolicy() : r.page === "router" ? pageRouter() : r.page === "notify" ? pageNotify() : r.page === "devices" ? pageDevices() : r.page === "monitor" ? pageMonitor() : r.page === "tools" ? pageTools() : r.page === "log" ? pageLog() : pageOverview();
-  mainEl.replaceChildren(h("div", { id: "flash-slot" }, flashBox()), page);
+  const pages = { overview: pageOverview, profiles: pageProfiles, profile: pageProfile, new: pageNew, failover: pageFailover, groups: pageGroups, policy: pagePolicy, devices: pageDevices, lists: pageLists, trace: pageTrace,
+    monitor: pageMonitor, map: pageMap, router: pageRouter, maintenance: pageMaintenance, backup: pageBackup, notify: pageNotify, log: pageLog, access: pageAccess };
+  mainEl.replaceChildren(h("div", { id: "flash-slot" }, flashBox()), pages[r.page](r));
+  // Вкладки на узком экране прокручиваются: активная должна быть видна.
+  for (const a of mainEl.querySelectorAll('.tabs [aria-current="page"], .rail [aria-current="page"]')) {
+    const box = a.parentElement;
+    if (box.scrollWidth > box.clientWidth) box.scrollLeft = a.offsetLeft - box.offsetLeft - 24;
+  }
 }
 
 // Обновляет только блок сообщения: введённое в форме при этом сохраняется.
@@ -977,6 +977,84 @@ function heading(eyebrow, title, sub, actions) {
     h("div", {}, h("div", { class: "eyebrow" }, eyebrow), h("h1", {}, title), sub && h("p", { class: "heading-sub" }, sub)),
     actions && h("div", { class: "actions" }, actions)));
 }
+/* ---------- разделы, вкладки и общие блоки страниц ---------- */
+// Раздел = пункт меню. Внутри — вкладки (адреса страниц). Одна вкладка — одна задача и одна область во всю ширину.
+const SECTIONS = {
+  tunnels: { icon: "layers", label: "secTunnels", tabs: [["profiles", "tabProfiles"], ["groups", "tabGroups"], ["failover", "navFailover"]] },
+  routing: { icon: "route", label: "navPolicy", tabs: [["policy", "tabRules"], ["devices", "navDevices"], ["lists", "tabLists"], ["trace", "tabTrace"]] },
+  monitor: { icon: "activity", label: "navMonitor", tabs: [["monitor", "tabTraffic"], ["map", "tabMap"]] },
+  service: { icon: "settings", label: "navMaint", tabs: [["maintenance", "tabState"], ["backup", "tabBackup"], ["notify", "navNotify"], ["log", "navLog"], ["access", "tabAccess"]] },
+};
+const sectionOf = (page) => (page === "profile" || page === "new" ? "tunnels" : Object.keys(SECTIONS).find((k) => SECTIONS[k].tabs.some(([p]) => p === page)));
+const onPage = (...names) => names.includes(S.route.page);
+
+function tabBar(items, label) {
+  return h("nav", { class: "tabs", "aria-label": label }, items.map(([href, text, cur]) => h("a", { class: "tab", href, "aria-current": cur ? "page" : null }, text)));
+}
+// Заголовок страницы раздела: надзаголовок — раздел, h1 — вкладка, под ним вкладки.
+function sectionHead(page, title) {
+  const sec = SECTIONS[sectionOf(page)];
+  return [heading(t("console") + " / " + t(sec.label), title || t(sec.tabs.find(([p]) => p === page)[1])),
+    tabBar(sec.tabs.map(([p, l]) => ["#/" + p, t(l), p === page]), t(sec.label))];
+}
+const loadingPage = (page) => h("div", {}, sectionHead(page), h("div", { class: "loading" }, t("loading")));
+// Рабочая область: заголовок и пояснение слева, действия справа.
+function panel(o, ...body) {
+  return h("section", { class: "card pnl" + (o.cls ? " " + o.cls : ""), id: o.id || null },
+    (o.title || o.hint || o.actions) && h("div", { class: "pnl-head" }, h("div", { class: "pnl-t" }, o.title && h("h2", {}, o.title), o.hint && h("p", { class: "hint" }, o.hint)),
+      o.actions && h("div", { class: "actions" }, o.actions)), body);
+}
+// Строка настройки: слева название и пояснение, справа значение. Одинакова на всех страницах.
+function row(id, label, hint, control) {
+  return h("div", { class: "row" }, h("div", { class: "row-l" }, h(id ? "label" : "span", { class: "row-t", for: id || null }, label), hint && h("p", { class: "hint" }, hint)),
+    h("div", { class: "row-c" }, control));
+}
+function rows(title, ...items) { return h("div", { class: "rows" }, title && h("h3", {}, title), items); }
+function sw(id, on, onchange, o) {
+  return h("input", { type: "checkbox", role: "switch", class: "sw", id, checked: !!on, onchange: (e) => onchange(e.target.checked, e), ...(o || {}) });
+}
+const unit = (control, text) => h("span", { class: "unit" }, control, h("span", {}, text));
+// Сведения только для чтения: название над значением, в несколько колонок.
+function defs(...items) {
+  return h("dl", { class: "defs" }, items.filter(Boolean).map(([l, v, n]) => h("div", {}, h("dt", {}, l), h("dd", {}, v), n && h("dd", { class: "hint" }, n))));
+}
+// Настройки большого раздела: меню групп слева, одна группа справа.
+function railed(label, items, body) {
+  return h("div", { class: "with-rail" }, h("nav", { class: "rail", "aria-label": label }, items.map(([href, ico, text, cur, mark]) => h("a", { class: "rail-a", href, "aria-current": cur ? "page" : null }, icon(ico, 17), h("span", {}, text), mark && h("i", { class: "dot " + mark })))),
+    h("div", { class: "rail-body" }, body));
+}
+// Одна панель сохранения на все страницы: появляется, как только что-то изменили.
+function savebar(save, revert) {
+  return h("div", { class: "save-bar", role: "region", "aria-label": t("rtUnsaved") }, h("span", { class: "save-msg" }, icon("info", 16), t("rtUnsaved")),
+    h("div", { class: "actions" }, h("button", { class: "btn btn-secondary", type: "button", onclick: revert }, t("rtRevert")),
+      h("button", { class: "btn btn-primary", type: "button", onclick: save }, icon("check", 16), t("foSave"))));
+}
+const revertPage = (reset) => () => { S.dirty = false; reset(); renderMain(); announce(t("rtReverted")); };
+function note(kind, text) { return h("div", { class: "flash " + kind, role: kind === "error" ? "alert" : "status" }, icon(kind === "warn" || kind === "error" ? "alert" : "info", 18), h("div", { class: "msg" }, text)); }
+function more(key, title, summary, ...body) {
+  S.open = S.open || {};
+  return h("details", { class: "more", open: !!S.open[key], ontoggle: (e) => { S.open[key] = e.target.open; } }, h("summary", {}, icon("chevron", 16), h("b", {}, title), h("span", {}, summary)), body);
+}
+// Меню «⋯» для редких действий.
+function dots(label, items) {
+  return h("details", { class: "row-menu" }, h("summary", { class: "icon-btn", title: label, "aria-label": label }, icon("more", 18)), h("div", { class: "row-menu-list" }, items));
+}
+// Уход со страницы с несохранёнными правками.
+function askLeave(go2) {
+  const dlg = h("dialog", { class: "rt-dialog del-dialog", "aria-labelledby": "lv-title" });
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.append(h("form", { onsubmit: (e) => { e.preventDefault(); dlg.close(); S.dirty = false; go2(); } }, h("h2", { id: "lv-title" }, t("leaveTitle")), h("p", { class: "hint" }, t("leaveText")),
+    h("div", { class: "actions form-actions" }, h("button", { type: "button", class: "btn btn-secondary", autofocus: true, onclick: () => dlg.close() }, t("leaveStay")), h("button", { type: "submit", class: "btn btn-danger" }, t("leaveGo")))));
+  document.body.append(dlg); dlg.showModal();
+}
+const routeKey = (r) => [r.page, r.name || "", r.page === "profile" ? r.tab : ""].join("|");
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest('a[href^="#/"]');
+  if (!a || !S.dirty || e.defaultPrevented || e.ctrlKey || e.metaKey || e.button) return;
+  if (routeKey(parseRoute(a.getAttribute("href"))) === routeKey(S.route)) return;
+  e.preventDefault(); askLeave(() => { location.hash = a.getAttribute("href"); });
+}, true);
+
 /* ---------- состояние туннелей ---------- */
 // Рукопожатие моложе этого срока (с) считаем свежим. WireGuard обновляет сессию примерно раз в 2 минуты
 // при трафике; запас до 3 минут — рабочая граница интерфейса, а не требование протокола.
@@ -1072,12 +1150,6 @@ function deleteBtn(p, small) {
 }
 
 /* ---------- страницы ---------- */
-function statCard(label, value, note, o) {
-  o = o || {};
-  return h("div", { class: "stat" + (o.tone ? " " + o.tone : ""), "data-level": o.level || null },
-    h("div", { class: "stat-label" }, label), h("div", { class: "stat-value" }, value), h("div", { class: "stat-note" }, note));
-}
-
 function segWin(pfx) {
   const win = String(S.monWin || 900);
   return h("div", { class: "period", role: "group", "aria-label": t("ovPeriod") }, [["300", t("win5")], ["900", t("win15")], ["3600", t("win60")]]
@@ -1129,89 +1201,82 @@ function updateBanner() {
         h("button", { class: "icon-btn", type: "button", title: t("upHide"), "aria-label": t("upHide"), onclick: () => { S.upHidden = u.latest; try { localStorage.setItem(UP_HIDE, u.latest); } catch (_) { /* хранилище закрыто */ } renderMain(); } }, icon("x", 16)))),
     h("details", { open: !!S.upOpen, ontoggle: (e) => { S.upOpen = e.target.open; } }, h("summary", {}, t("upHow")), cmd(t("upMikrotik"), ros), cmd(t("upDocker"), "git pull\ndocker compose up -d --build")));
 }
-function updateCard() {
-  const u = S.data && S.data.update;
-  if (!u) return null;
-  return h("div", { class: "card" }, h("h2", {}, t("upCard")),
-    h("label", { class: "check" }, h("input", { type: "checkbox", id: "up-on", "data-nodirty": "", checked: u.enabled, disabled: u.locked || S.busy,
-      onchange: (e) => { const on = e.target.checked; act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")); } }),
-    h("span", {}, t("upToggle"), h("div", { class: "sub" }, u.locked ? t("upLocked") : t("upToggleHint")))),
-    kv([[t("version"), "v" + u.current], [t("upLatest"), u.latest ? "v" + u.latest : "—"], [t("upChecked"), u.checked_at ? fmtDate(u.checked_at) : t("never")]]),
-    h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || !u.enabled,
-      onclick: () => act(() => api("POST", "/api/update/check"), (x) => t("upDone", { v: x.latest })) }, icon("restart", 16), t("upCheck"))));
-}
-
 function pageOverview() {
+  if (!S.mon) loadMonitor(true); // и без профилей: нагрузка и сведения о роутере нужны сразу
   const list = profiles(), c = fleet(list), up = c.live + c.wait;
   const hs = list.reduce((q, p) => Math.max(q, agg(p).hs || 0), 0);
   const sum = summary(list, c);
   announce(t("level_" + sum.level) + ": " + sum.head);
   const sysm = (S.mon && S.mon.host) || {}, rt = sysm.router, net0 = (S.data && S.data.network) || {};
   const upt = (S.mon && S.mon.system && S.mon.system.uptime) || 0;
-  return h("div", {},
+  return h("div", { class: "stack" },
     heading(t("console"), t("overviewTitle")),
     updateBanner(),
     statusStrip(sum, [[t("statTunnels"), up + t("ofWord") + list.length], [t("primary"), (S.data && S.data.primary) || "—"], ["Kill switch", net0.gateway && net0.kill_switch ? t("netOn") : t("netOff")], [t("statHandshake"), hs ? fmtAgo(hs) : "—"]]),
-    h("div", { class: "section-title" }, h("h2", {}, t("ovSystem"))),
+    !list.length && startPanel(),
     kpiRow(),
     factStrip([rt ? [t("ovModel"), rt.model || "—"] : [t("ovArch"), sysm.goarch || "—"], ["RouterOS", rt ? String(rt.version || "—").split(" ")[0] : t("ovRosOff")], [t("ovAppVer"), sysm.version || "—"], [t("factUptime"), fmtDur(upt)]]),
-    list.length ? overviewCards(list) : null,
-    h("div", { class: "section-title" }, h("h2", {}, t("profilesTitle")),
-      h("a", { href: "#/profiles" }, t("manageAll") + " →")),
-    list.length ? h("div", { class: "inst-grid" }, list.map(profileCard)) : emptyState());
+    list.length ? overviewCards(list) : null);
+}
+// Пустой контейнер: три шага вместо пустых карточек. Кнопка «Добавить профиль» на странице одна.
+function startPanel() {
+  const net = (S.data && S.data.network) || {};
+  const step = (n, title, hint, action) => h("li", {}, h("span", { class: "step-n" }, n), h("div", {}, h("b", {}, title), h("p", { class: "hint" }, hint)), action);
+  return panel({ title: t("startTitle") }, h("ol", { class: "steps" },
+    step("1", t("start1"), t("start1h"), h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus", 16), t("addProfile"))),
+    net.gateway && step("2", t("start2"), t("start2h"), h("a", { class: "btn btn-secondary", href: "#/router/setup" }, t("startOpen"))),
+    step(net.gateway ? "3" : "2", t("start3"), t("start3h"), h("a", { class: "btn btn-secondary", href: "#/policy" }, t("startOpen")))));
 }
 
 // «Обзор»: трафик, туннели и группы, правила и устройства по соединениям.
 function overviewCards(list) {
-  if (!S.mon) loadMonitor(true);
   if (!S.flows) loadFlows(true);
   if (!S.grp) loadGroups(true);
-  const f = S.flows, m = S.mon;
-  const outConns = {};
+  const f = S.flows, m = S.mon, outConns = {};
   for (const o of (f && f.outs) || []) outConns[o.id] = o.conns;
-  const more = (href, label) => h("a", { class: "card-link", href }, label + " →");
+  const link = (href, label) => h("a", { class: "card-link", href }, label + " →");
+  const groups = (S.grp && S.grp.groups) || [], gst = (n) => ((S.grp && S.grp.status) || []).find((x) => x.name === n);
+  const conns = (n) => (f && f.source !== "none" ? String(outConns["out:" + n] || 0) : "—");
+  const anySub = list.some((p) => p.subscription && p.subscription.usage);
   const tunRow = (p) => {
-    const a = agg(p), s2 = tunnelState(p);
-    return h("a", { class: "ov-row" + (p.primary ? " is-primary" : ""), href: "#/p/" + encodeURIComponent(p.name) },
-      h("span", { class: "dot" + ({ live: " on", wait: " warn", error: " crit" }[s2.key] || "") }),
-      h("span", { class: "ov-name" }, p.name, p.primary ? h("span", { class: "pill pill-warn" }, t("primary")) : null),
-      h("span", { class: "ov-chip", title: t("ovConnsHint") }, icon("link", 13), outConns["out:" + p.name] != null ? String(outConns["out:" + p.name]) : "—"),
-      h("span", { class: "ov-chip", title: t("handshake") }, icon("clock", 13), a.hs ? fmtAgo(a.hs) : "—"));
+    const a = agg(p), u = p.subscription && p.subscription.usage, i = u && subUsageInfo(u);
+    return h("tr", {},
+      h("td", {}, h("a", { class: "name", href: "#/p/" + encodeURIComponent(p.name) }, icon("server", 18), p.name)),
+      h("td", { "data-label": t("colState") }, h("div", { class: "actions" }, pill(p), primaryBadge(p))),
+      h("td", { "data-label": t("handshake") }, a.hs ? fmtAgo(a.hs) : t("never")),
+      h("td", { class: "num", "data-label": t("colTraffic") }, "↓ " + fmtBytes(a.rx) + "  ↑ " + fmtBytes(a.tx)),
+      h("td", { class: "num", "data-label": t("monStatConns") }, conns(p.name)),
+      anySub && h("td", { "data-label": t("ovSubs") }, i ? h("a", { class: "lim", href: "#/p/" + encodeURIComponent(p.name) + "/sub", title: i.left }, h("span", { class: i.state === "ok" ? null : "bad" }, i.traffic), i.pct != null && h("span", { class: "sub-bar" }, h("span", { class: "sub-bar-fill w-" + Math.round(i.pct / 5) * 5 })), h("small", {}, i.left)) : "—"),
+      h("td", {}, h("div", { class: "row-actions" }, toggleBtn(p, true))));
   };
-  const groups = (S.grp && S.grp.groups) || [];
-  const grpRow = (g) => h("a", { class: "ov-row", href: "#/groups" },
-    h("span", { class: "ov-ic" }, icon("merge", 15)),
-    h("span", { class: "ov-name ov-inline" }, g.name, h("span", { class: "muted" }, "· " + g.members.length)),
-    h("span", { class: "ov-chip" }, icon("link", 13), outConns["out:" + g.name] != null ? String(outConns["out:" + g.name]) : "—"),
-    h("span", { class: "ov-chip" }, t(g.mode === "balance" ? "ovBalance" : "ovOrdered")));
+  const grpRow = (g) => {
+    const s2 = gst(g.name);
+    return h("tr", {}, h("td", {}, h("a", { class: "name", href: "#/groups" }, icon("merge", 18), g.name)),
+      h("td", { "data-label": t("colState") }, h("div", { class: "actions" }, s2 && h("span", { class: "pill " + (s2.active ? "pill-on" : "pill-off") }, t("grpActiveOf", { a: s2.active, n: (s2.members || []).length })), s2 && s2.primary && h("span", { class: "pill pill-warn" }, t("primary")))),
+      h("td", { class: "muted", colspan: "2" }, t(g.mode === "balance" ? "ovBalance" : "ovOrdered") + ": " + g.members.map((x) => x.name).join(", ")),
+      h("td", { class: "num", "data-label": t("monStatConns") }, conns(g.name)), anySub && h("td", {}), h("td", {}));
+  };
+  const sorted = list.slice().sort((a, b) => (b.primary ? 1 : 0) - (a.primary ? 1 : 0) || (b.up ? 1 : 0) - (a.up ? 1 : 0));
   // правила: самые нагруженные и куда идут
   const ruleOut = {};
   for (const p of (f && f.paths) || []) { const r = ruleOut[p.rule] || (ruleOut[p.rule] = {}); r[p.out] = (r[p.out] || 0) + p.conns; }
   const outLabel = (id) => { const o = ((f && f.outs) || []).find((x) => x.id === id) || {}; return o.kind === "direct" ? [t("monDirect"), "direct"] : o.kind === "drop" ? [t("monDrop"), "drop"] : [o.name === "vpn" ? t("monVpnOut") : (o.name || "—"), "proxy"]; };
-  const rules = ((f && f.rules) || []).filter((r) => r.id !== "rule:default").slice(0, 6);
-  const devs = ((f && f.devices) || []).slice(0, 6);
+  const rules = ((f && f.rules) || []).filter((r) => r.id !== "rule:default").slice(0, 5), devs = ((f && f.devices) || []).slice(0, 5);
   return [
-    h("div", { class: "ov-grid" },
-      h("div", { class: "card" }, m ? ovTraffic(m) : h("div", { class: "loading" }, t("loading"))),
-      ovConnCard()),
-    h("div", { class: "ov-grid ov-even" },
-      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("div", {}, h("div", { class: "eb" }, t("ebExit")), h("h2", {}, t("ovTunnels"))), more("#/profiles", t("navAll"))),
-        ovRoute(),
-        h("div", { class: "ov-list" }, groups.map(grpRow), list.slice().sort((a, b) => (b.primary ? 1 : 0) - (a.primary ? 1 : 0) || (b.up ? 1 : 0) - (a.up ? 1 : 0)).slice(0, 8).map(tunRow))),
-      ovSubs() || ovSystem(m)),
-    f && f.source !== "none" && h("div", { class: "ov-grid" },
-      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("div", {}, h("div", { class: "eb" }, t("ebRules")), h("h2", {}, t("ovRules"))), more("#/policy", t("ovAllRules"))),
-        rules.length ? h("div", { class: "ov-list" }, rules.map((r) => {
-          const info = monNodeInfo(r), outs = Object.entries(ruleOut[r.id] || {}).sort((a, b) => b[1] - a[1]), [ol, oc] = outs.length ? outLabel(outs[0][0]) : ["—", ""];
-          return h("a", { class: "ov-row ov-rule", href: "#/policy" }, info.tile || h("span", { class: "ov-ic" }, info.ico),
-            h("span", { class: "ov-name" }, info.label, h("span", { class: "sub mono" }, r.sub || "")),
-            h("span", { class: "rt-hits" }, String(r.conns)),
-            h("span", { class: "ov-dest d-" + oc }, ol));
-        })) : h("p", { class: "hint" }, t("ovNoRules"))),
-      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("div", {}, h("div", { class: "eb" }, t("ebLan")), h("h2", {}, t("navDevices"))), more("#/devices", t("ovAllDevices"))),
-        devs.length ? h("div", { class: "ov-list" }, devs.map((d) => h("a", { class: "ov-row", href: "#/monitor", onclick: () => { S.monSel = d.id; } },
-          h("span", { class: "ov-ic" }, devIcon(d.kind, 15)), h("span", { class: "ov-name" }, d.name, h("span", { class: "sub mono" }, d.sub || "")),
-          h("span", { class: "rt-hits" }, String(d.conns)), f.bytes ? h("span", { class: "ov-chip" }, fmtBytes(d.bytes)) : null))) : h("p", { class: "hint" }, t("monNoFlows")))),
+    h("div", { class: "ov-grid" }, h("div", { class: "card" }, m ? ovTraffic(m) : h("div", { class: "loading" }, t("loading"))), ovConnCard()),
+    panel({ title: t("ovTunnels"), actions: ovRoute(), cls: "pnl-table" }, h("div", { class: "table-scroll" }, h("table", { class: "ov-tun" },
+      h("thead", {}, h("tr", {}, [t("colName"), t("colState"), t("handshake"), t("colTraffic"), t("ovConns"), anySub && t("ovSubs"), ""].filter((x) => x !== false).map((x) => h("th", { scope: "col" }, x)))),
+      h("tbody", {}, groups.map(grpRow), sorted.slice(0, 8).map(tunRow)))),
+      sorted.length > 8 && h("p", { class: "hint" }, link("#/profiles", t("navAll") + " · " + sorted.length))),
+    f && f.source !== "none" && (rules.length > 0 || devs.length > 0) && h("div", { class: "ov-grid ov-half" },
+      panel({ title: t("ovRules"), actions: link("#/policy", t("ovAllRules")) }, rules.length ? h("div", { class: "ov-list" }, rules.map((r) => {
+        const info = monNodeInfo(r), outs = Object.entries(ruleOut[r.id] || {}).sort((a, b) => b[1] - a[1]), [ol, oc] = outs.length ? outLabel(outs[0][0]) : ["—", ""];
+        return h("a", { class: "ov-row ov-rule", href: "#/map", onclick: () => { S.monSel = r.id; } }, info.tile || h("span", { class: "ov-ic" }, info.ico),
+          h("span", { class: "ov-name" }, info.label, h("span", { class: "sub mono" }, r.sub || "")), h("span", { class: "rt-hits" }, String(r.conns)), h("span", { class: "ov-dest d-" + oc }, ol));
+      })) : h("p", { class: "hint" }, t("ovNoRules"))),
+      panel({ title: t("navDevices"), actions: link("#/map", t("tabMap")) }, devs.length ? h("div", { class: "ov-list" }, devs.map((d) => h("a", { class: "ov-row", href: "#/map", onclick: () => { S.monSel = d.id; } },
+        h("span", { class: "ov-ic" }, devIcon(d.kind, 15)), h("span", { class: "ov-name" }, d.name, d.sub && d.sub !== d.name && h("span", { class: "sub mono" }, d.sub)),
+        h("span", { class: "rt-hits" }, String(d.conns)), f.bytes ? h("span", { class: "ov-chip" }, fmtBytes(d.bytes)) : null))) : h("p", { class: "hint" }, t("monNoFlows")))),
   ];
 }
 
@@ -1223,7 +1288,7 @@ function ovSeries(pts, ch) {
   if (ch === "vpn") return pts.map((p) => ({ t: p.t, down: p.vdown, up: p.vup }));
   return pts.map((p) => { const v = (p.tun && p.tun[ch]) || [0, 0]; return { t: p.t, down: v[0], up: v[1] }; });
 }
-function ovTraffic(m) {
+function ovTraffic(m, full) {
   const names = new Set();
   for (const p of m.traffic || []) for (const k of Object.keys(p.tun || {})) names.add(k);
   for (const p of profiles()) if (p.up) names.add(p.name);
@@ -1232,16 +1297,16 @@ function ovTraffic(m) {
   const last = pts[pts.length - 1] || { down: 0, up: 0 }, a2 = profiles().filter((p) => !names.has(ch) || p.name === ch).map(agg), rx = a2.reduce((q, x) => q + x.rx, 0), tx = a2.reduce((q, x) => q + x.tx, 0);
   const peak = pts.length ? Math.max(...pts.map((p) => Math.max(p.down, p.up))) : 0;
   return [
-    h("div", { class: "tc-head" }, h("div", {}, h("div", { class: "eb" }, t("ebTraffic")), h("h2", {}, t("tcTitle"))),
-      h("div", { class: "tc-now" }, h("span", {}, h("i", { class: "legend rx" }), t("tcRx"), h("b", {}, fmtRate(last.down))), h("span", {}, h("i", { class: "legend tx" }), t("tcTx"), h("b", {}, fmtRate(last.up))))),
+    h("div", { class: "tc-head" }, h("h2", {}, t("tcTitle")),
+      h("div", { class: "tc-now" }, h("span", {}, h("i", { class: "legend rx" }), t("tcRx"), h("b", {}, fmtRate(last.down))), h("span", {}, h("i", { class: "legend tx" }), t("tcTx"), h("b", {}, fmtRate(last.up))), full && segWin("mw"))),
     h("div", { class: "tc-ch", role: "group", "aria-label": t("ovChannel") }, [["all", t("ovChAll")], ["vpn", t("ovChVpn")], ...[...names].sort().map((n) => [n, n])].map(([v, l]) => h("button", { type: "button", "aria-pressed": String(v === ch), onclick: () => { S.ovCh = v; renderMain(); } }, l))),
-    trafficChart(pts, { compact: true, vpn: ch === "all" }),
+    trafficChart(pts, { compact: !full, vpn: ch === "all" }),
     h("div", { class: "tc-foot" }, [[t("tcGot"), fmtBytes(rx)], [t("tcSent"), fmtBytes(tx)], [t("tcPeak"), fmtRate(peak)]].map(([l, v]) => h("div", {}, h("span", {}, l), h("b", {}, v))))];
 }
 function ovConnCard() {
   const f = S.flows, bp = (f && f.by_proto) || {}, c = (S.mon && S.mon.counts) || {}, pol = c.policy || {}, ros = c.ros || {}, tot = (bp.tcp || 0) + (bp.udp || 0) || 1;
   const row = (l, v) => h("div", {}, h("span", {}, l), h("b", {}, v));
-  return h("div", { class: "card cn" }, h("div", { class: "eb" }, t("ebConns")), h("h2", {}, t("ovConns")),
+  return h("div", { class: "card cn" }, h("h2", {}, t("ovConns")),
     h("div", { class: "cn-v" }, f && f.source !== "none" ? String(f.total) : "—"), h("div", { class: "kpi-n" }, f && f.source === "none" ? t("ovConnsNone") : t("cnFrom")),
     h("div", { class: "cn-leg" }, h("span", {}, h("i", { class: "legend tx" }), "TCP ", h("b", {}, String(bp.tcp || 0))), h("span", {}, h("i", { class: "legend rx" }), "UDP ", h("b", {}, String(bp.udp || 0)))),
     h("div", { class: "cn-bar" + (bp.tcp || bp.udp ? "" : " none") }, h("span", { class: "sub-bar-fill w-" + Math.round((100 * (bp.tcp || 0)) / tot / 5) * 5 })),
@@ -1255,27 +1320,19 @@ function ovRoute() {
   if (!net.gateway || !net.lan_iface) return null;
   const ups = profiles().filter((p) => p.up).map((p) => p.name);
   const groups = ((S.grp && S.grp.groups) || []).map((g) => g.name);
-  if (!ups.length && !groups.length) return h("p", { class: "hint ov-route-none" }, t("ovRouteNone"));
+  if (!ups.length && !groups.length) return h("span", { class: "hint" }, t("ovRouteNone"));
   const cur = (S.data && S.data.primary) || "";
   const known = groups.includes(cur) || ups.includes(cur);
-  const sel = h("select", { id: "ov-route", class: "cell-input", "data-nodirty": "", disabled: S.busy, onchange: (e) => {
+  const sel = h("select", { id: "ov-route", "data-nodirty": "", disabled: S.busy, onchange: (e) => {
     const v = e.target.value, name = v.slice(2);
     if (v.startsWith("g:")) doGroupPrimary(name); else doPrimary(name);
   } },
   known ? null : h("option", { value: "", selected: true, disabled: true }, cur || "—"),
   groups.length ? h("optgroup", { label: t("navGroups") }, groups.map((n) => h("option", { value: "g:" + n, selected: n === cur }, n))) : null,
-  ups.length ? h("optgroup", { label: t("ovTunnels") }, ups.map((n) => h("option", { value: "p:" + n, selected: n === cur }, n))) : null);
-  return h("div", { class: "field ov-route" }, h("label", { for: "ov-route" }, t("ovRoute")), sel, h("p", { class: "hint" }, t("ovRouteHint")));
+  ups.length ? h("optgroup", { label: t("tabProfiles") }, ups.map((n) => h("option", { value: "p:" + n, selected: n === cur }, n))) : null);
+  return h("label", { class: "inline-field", title: t("ovRouteHint") }, h("span", {}, t("ovRoute")), sel);
 }
 
-// «Мониторинг»: нагрузка (CPU, ОЗУ системы и контейнера) и строка «Система».
-function ovLoadSystem() {
-  const m = S.mon;
-  return h("div", { class: "ov-grid" },
-    h("div", { class: "card" }, h("h2", {}, icon("activity", 18), " ", t("ovLoad")),
-      m ? [loadHead(m.load || []), loadChart(m.load || []), h("p", { class: "hint" }, t("ovLoadHint"))] : h("div", { class: "loading" }, t("loading"))),
-    ovSystem(m));
-}
 const memPct = (p, k) => (p.mem_total ? (100 * p[k]) / p.mem_total : 0);
 function loadHead(pts) {
   const p = pts.length ? pts[pts.length - 1] : null;
@@ -1313,23 +1370,6 @@ function loadChart(pts) {
   box.append(wrap, h("div", { class: "tchart-x" }, ticks));
   return box;
 }
-function ovSystem(m) {
-  const hs = (m && m.host) || {}, r = hs.router;
-  const arch = { amd64: "x86_64", arm64: "arm64", arm: "arm" };
-  const item = (l, v) => h("div", { class: "sys-item" }, h("div", { class: "sys-l" }, l), h("div", { class: "sys-v" }, v || "—"));
-  return h("div", { class: "card ov-sys" }, h("h2", {}, icon("server", 18), " ", t("ovSystem")),
-    !m ? h("div", { class: "loading" }, t("loading")) : [
-      h("div", { class: "sys-grid" },
-        r ? item(t("ovModel"), r.model) : null,
-        item(t("ovArch"), (r && r.arch) || arch[hs.goarch] || hs.goarch),
-        r ? item(t("ovRosVer"), r.version) : null,
-        item(t("ovAppVer"), hs.version),
-        hs.disk_total ? item(t("ovDisk"), t("ovDiskFree", { free: fmtBytes(hs.disk_free), total: fmtBytes(hs.disk_total) })) : null,
-        r && r.ct_size ? item(t("ovCtSize"), fmtBytes(r.ct_size)) : null),
-      !r ? h("p", { class: "hint" }, t("ovNoRouter"), " ", h("a", { href: "#/router" }, "RouterOS →"))
-        : r.error ? h("p", { class: "hint" }, t("ovRouterErr", { e: r.error })) : null]);
-}
-
 // Подписки (панель 1.3+, Subscription-Userinfo): трафик за период, лимит и срок.
 function subUsageInfo(u) {
   const used = (u.upload || 0) + (u.download || 0), now = Date.now() / 1000;
@@ -1351,31 +1391,9 @@ function subUsageBlock(name, u) {
     h("div", { class: "sub-usage-row" }, h("span", { class: "sys-l" }, t("ovSubLeft")), h("span", { class: "sys-v" }, i.left)),
     h("div", { class: "sub-usage-note" }, t("ovSubUpDown", { up: fmtBytes(u.upload || 0), down: fmtBytes(u.download || 0) })));
 }
-function ovSubs() {
-  const list = profiles().filter((p) => p.subscription && p.subscription.usage);
-  if (!list.length) return null;
-  return h("div", { class: "card ov-subs" }, h("div", { class: "heading-row" }, h("div", {}, h("div", { class: "eb" }, t("ebSubs")), h("h2", {}, t("ovSubs")))),
-    h("div", { class: "sub-usage-grid" }, list.map((p) => h("a", { class: "sub-usage-link", href: "#/p/" + encodeURIComponent(p.name) + "/sub" }, subUsageBlock(p.name, p.subscription.usage)))));
-}
-
 function emptyState() {
-  return h("div", { class: "card empty" }, icon("server", 32), h("strong", {}, t("noProfiles")), h("p", {}, t("noProfilesHint")),
+  return h("div", { class: "empty" }, icon("server", 32), h("strong", {}, t("noProfiles")), h("p", {}, t("noProfilesHint")),
     h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus", 16), t("addProfile")));
-}
-
-function profileCard(p) {
-  const a = agg(p);
-  const ep = (a.peers[0] && a.peers[0].endpoint) || (p.summary && p.summary.endpoints && p.summary.endpoints[0]) || "";
-  return h("article", { class: "inst" },
-    h("div", { class: "inst-head" }, h("span", { class: "inst-icon" }, icon("server", 22)),
-      h("div", { class: "t" }, h("h3", {}, p.name), h("div", { class: "s" }, [addrOf(p), ep].filter((x) => x && x !== "—").join(" · ") || "—")), primaryBadge(p), pill(p)),
-    p.error && h("div", { class: "flash error", role: "alert" }, icon("alert", 18), h("div", { class: "msg" }, p.error)),
-    h("div", { class: "metrics" },
-      h("div", { class: "metric" }, h("div", { class: "l" }, h("span", { class: "legend rx" }), t("rx")), h("div", { class: "v" }, fmtBytes(a.rx))),
-      h("div", { class: "metric" }, h("div", { class: "l" }, h("span", { class: "legend tx" }), t("tx")), h("div", { class: "v" }, fmtBytes(a.tx))),
-      h("div", { class: "metric" }, h("div", { class: "l" }, t("handshake")), h("div", { class: "v" }, a.hs ? fmtAgo(a.hs) : "—"))),
-    h("div", { class: "actions" },
-      h("a", { class: "btn btn-primary btn-small", href: "#/p/" + encodeURIComponent(p.name) }, t("manage")), toggleBtn(p, true)));
 }
 
 // Меню строки: «⋯» открывает второстепенные действия. Удаление спрашивает подтверждение.
@@ -1395,18 +1413,16 @@ function pageProfiles() {
   const list = profiles(), c = fleet(list), flt = S.pfFilter;
   const tests = { all: () => true, live: (p) => liveness(p) === "live", wait: (p) => liveness(p) === "wait", stopped: (p) => !p.up, bad: hasProblem };
   const shown = list.filter(tests[flt] || tests.all);
-  const chip = (key, n) => h("button", { class: "filter-chip", type: "button", "aria-pressed": String(flt === key),
+  const chip = (key, n) => (n || key === "all" || flt === key) && h("button", { class: "filter-chip", type: "button", "aria-pressed": String(flt === key),
     onclick: () => { S.pfFilter = key; renderMain(); announce(t("shownOf", { n: list.filter(tests[key]).length, m: list.length }) + (key === "all" ? "" : " · " + t("flt" + key[0].toUpperCase() + key.slice(1)))); } },
     t("flt" + key[0].toUpperCase() + key.slice(1)), h("b", {}, String(n)));
   const cols = ["colName", "colAddress", "colState", "colTraffic", "colSub", "colActions"];
-  return h("div", {},
-    heading(t("navProfiles"), t("profilesHeading"), t("profilesSub"),
-      h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus", 16), t("addProfile"))),
-    !list.length ? emptyState() : [
-      h("div", { class: "filter-chips", role: "group", "aria-label": t("fltLabel") },
-        chip("all", c.all), chip("live", c.live), chip("wait", c.wait), chip("stopped", c.stopped), chip("bad", c.bad)),
-      !shown.length ? h("div", { class: "card empty" }, icon("server", 32), h("strong", {}, t("noMatch")),
-        h("button", { class: "btn btn-secondary", type: "button", onclick: () => { S.pfFilter = "all"; renderMain(); } }, t("showAll")))
+  if (!list.length) return h("div", {}, sectionHead("profiles"), panel({}, emptyState()));
+  return h("div", {}, sectionHead("profiles"),
+    panel({ cls: "pnl-table" },
+      h("div", { class: "toolbar" }, h("div", { class: "filter-chips", role: "group", "aria-label": t("fltLabel") }, chip("all", c.all), chip("live", c.live), chip("wait", c.wait), chip("stopped", c.stopped), chip("bad", c.bad)),
+        h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus", 16), t("addProfile"))),
+      !shown.length ? h("div", { class: "empty" }, h("strong", {}, t("noMatch")), h("button", { class: "btn btn-secondary", type: "button", onclick: () => { S.pfFilter = "all"; renderMain(); } }, t("showAll")))
         : h("div", { class: "table-scroll has-menu" }, h("table", {},
           h("thead", {}, h("tr", {}, cols.map((k) => h("th", { scope: "col" }, t(k))))),
           h("tbody", {}, shown.map((p) => {
@@ -1415,61 +1431,51 @@ function pageProfiles() {
               h("td", {}, h("a", { class: "name", href: "#/p/" + encodeURIComponent(p.name) }, icon("server", 18), p.name)),
               h("td", { "data-label": t("colAddress") }, h("span", { class: "ip-pill" }, addrOf(p))),
               h("td", { "data-label": t("colState") }, h("div", {}, h("div", { class: "actions" }, pill(p), primaryBadge(p)), h("div", { class: "sub" }, t("handshake") + ": " + (a.hs ? fmtAgo(a.hs) : t("never"))))),
-              h("td", { class: "mono", "data-label": t("colTraffic") }, h("span", {}, "↓ " + fmtBytes(a.rx), h("br"), "↑ " + fmtBytes(a.tx))),
+              h("td", { class: "num", "data-label": t("colTraffic") }, h("span", {}, "↓ " + fmtBytes(a.rx), h("br"), "↑ " + fmtBytes(a.tx))),
               h("td", { "data-label": t("colSub") }, h("span", {}, sub ? fmtInterval(sub.interval_min) : t("subNone"),
                 sub && sub.last_error && h("div", { class: "sub" }, h("span", { class: "pill pill-off" }, t("subLastError"))))),
               h("td", {}, h("div", { class: "row-actions" }, toggleBtn(p, true), rowMenu(p))));
-          }))))]);
+          }))))));
 }
 
 function pageProfile(r) {
   const p = profiles().find((x) => x.name === r.name);
-  if (!p) return h("div", {}, heading(t("navProfiles"), t("profileMissing")), h("a", { class: "btn btn-secondary", href: "#/profiles" }, t("back")));
-  const tab = (id, label) => h("button", { class: "tab", role: "tab", type: "button", "aria-selected": String(r.tab === id),
-    onclick: () => go("/p/" + encodeURIComponent(p.name) + (id === "overview" ? "" : "/" + id)) }, label);
+  if (!p) return h("div", {}, heading(t("console") + " / " + t("secTunnels"), t("profileMissing")), h("a", { class: "btn btn-secondary", href: "#/profiles" }, t("back")));
+  const base = "#/p/" + encodeURIComponent(p.name);
   const sub = (p.summary && [addrOf(p), (p.summary.endpoints || [])[0]].filter((x) => x && x !== "—").join(" · ")) || "";
   return h("div", {},
-    heading(t("profileEyebrow", { name: p.name.toUpperCase() }), t("profileTitle", { name: p.name }), sub || t("noConfigYet"), [primaryBadge(p), pill(p), primaryBtn(p), toggleBtn(p), deleteBtn(p)]),
-    h("div", { class: "tabs", role: "tablist" }, tab("overview", t("tabOverview")), tab("config", t("tabConfig")), tab("sub", t("tabSub"))),
+    heading(t("secTunnels") + " / " + p.name, p.name, sub || t("noConfigYet"), [pill(p), primaryBadge(p), primaryBtn(p), toggleBtn(p),
+      dots(t("moreActions"), h("button", { type: "button", class: "is-danger", disabled: S.busy, onclick: (e) => { e.currentTarget.closest("details").open = false; askDeleteProfile(p); } }, icon("trash", 16), t("delete")))]),
+    tabBar([[base, t("tabOverview"), r.tab === "overview"], [base + "/config", t("tabConfig"), r.tab === "config"], [base + "/sub", t("tabSub"), r.tab === "sub"]], p.name),
     r.tab === "config" ? tabConfig(p) : r.tab === "sub" ? tabSub(p) : tabOverview(p));
-}
-
-function kv(rows) {
-  return h("dl", { class: "kv" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
 }
 
 function tabOverview(p) {
   const a = agg(p), s = p.summary, sub = p.subscription;
   return h("div", { class: "stack" },
-    sub && sub.notice && h("div", { class: "flash warn" }, icon("info", 18), h("div", { class: "msg" }, sub.notice)),
-    p.error && h("div", { class: "flash error", role: "alert" }, icon("alert", 18), h("div", { class: "msg" }, p.error)),
-    h("div", { class: "card" }, h("h2", {}, t("tabOverview")),
-      s ? kv([
-        [t("cfgAddresses"), (s.addresses || []).join(", ") || "—"], [t("cfgEndpoints"), (s.endpoints || []).join(", ") || "—"],
-        [t("cfgPeers"), String(s.peers)], [t("cfgObf"), s.obfuscation ? t("on") : t("off")], [t("cfgPsk"), s.has_psk ? t("present") : t("absent")],
-      ]) : h("p", { class: "card-hint" }, t("noConfigYet")),
-      h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("autostartInfo", { state: p.autostart ? t("autostartYes") : t("autostartNo") })))),
-    a.peers.length ? h("div", { class: "table-scroll" }, h("table", {},
+    sub && sub.notice && note("warn", sub.notice), p.error && note("error", p.error),
+    factStrip([[t("handshake"), a.hs ? fmtAgo(a.hs) : t("never")], [t("rx"), fmtBytes(a.rx)], [t("tx"), fmtBytes(a.tx)], [t("autostartL"), p.autostart ? t("netOn") : t("netOff")]]),
+    panel({ title: t("cfgSummary") }, s ? defs([t("cfgAddresses"), (s.addresses || []).join(", ") || "—"], [t("cfgEndpoints"), (s.endpoints || []).join(", ") || "—"],
+      [t("cfgObf"), s.obfuscation ? t("on") : t("off")], [t("cfgPsk"), s.has_psk ? t("present") : t("absent")]) : h("p", { class: "hint" }, t("noConfigYet"))),
+    a.peers.length ? panel({ title: t("peersT"), cls: "pnl-table" }, h("div", { class: "table-scroll" }, h("table", {},
       h("thead", {}, h("tr", {}, ["peerKey", "peerEndpoint", "peerHandshake", "peerTraffic", "peerAllowed"].map((k) => h("th", { scope: "col" }, t(k))))),
       h("tbody", {}, a.peers.map((x) => h("tr", {},
-        h("td", { class: "mono" }, shortKey(x.public_key)), h("td", { class: "mono" }, x.endpoint || "—"),
-        h("td", {}, x.latest_handshake ? fmtAgo(x.latest_handshake) : t("never")),
-        h("td", { class: "mono" }, "↓ " + fmtBytes(x.rx_bytes) + "  ↑ " + fmtBytes(x.tx_bytes)),
-        h("td", { class: "mono" }, (x.allowed_ips || []).join(", ") || "—")))))) : null);
+        h("td", { class: "mono", "data-label": t("peerKey") }, shortKey(x.public_key)), h("td", { class: "mono", "data-label": t("peerEndpoint") }, x.endpoint || "—"),
+        h("td", { "data-label": t("peerHandshake") }, x.latest_handshake ? fmtAgo(x.latest_handshake) : t("never")),
+        h("td", { class: "num", "data-label": t("peerTraffic") }, "↓ " + fmtBytes(x.rx_bytes) + "  ↑ " + fmtBytes(x.tx_bytes)),
+        h("td", { class: "mono", "data-label": t("peerAllowed") }, (x.allowed_ips || []).join(", ") || "—"))))))) : null);
 }
 
 function tabConfig(p) {
   const ta = h("textarea", { id: "cfg", name: "content", spellcheck: "false", autocomplete: "off", placeholder: t("cfgPlaceholder") });
-  return h("div", { class: "card" }, h("h2", {}, t("cfgTitle")), h("p", { class: "card-hint" }, t("cfgHint")),
-    h("form", { onsubmit: (e) => {
-      e.preventDefault();
-      if (!ta.value.trim()) { say("error", t("cfgEmpty")); renderFlash(); return; }
-      act(() => api("PUT", "/api/profiles/" + encodeURIComponent(p.name), { content: ta.value }).then((r) => { ta.value = ""; return r; }),
-        (r) => (r.restart_required ? t("cfgSavedRestart") : t("cfgSaved")));
-    } },
-      h("div", { class: "field", }, h("label", { for: "cfg" }, ".conf"), ta),
-      h("p", { class: "info-line" }, icon("shield", 16), h("span", {}, t("cfgHooks"))),
-      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("save")))));
+  return h("form", { onsubmit: (e) => {
+    e.preventDefault();
+    if (!ta.value.trim()) { say("error", t("cfgEmpty")); renderFlash(); return; }
+    act(() => api("PUT", "/api/profiles/" + encodeURIComponent(p.name), { content: ta.value }).then((r) => { ta.value = ""; return r; }),
+      (r) => (r.restart_required ? t("cfgSavedRestart") : t("cfgSaved")));
+  } }, panel({ title: t("cfgTitle"), hint: t("cfgHint") },
+    h("div", { class: "field" }, h("label", { for: "cfg" }, ".conf"), ta, h("span", { class: "hint" }, t("cfgHooks"))),
+    h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("save")))));
 }
 
 function intervalSelect(current) {
@@ -1482,40 +1488,28 @@ function tabSub(p) {
   const sub = p.subscription;
   const url = h("input", { id: "sub-url", name: "url", type: "url", autocomplete: "off", spellcheck: "false", placeholder: sub && sub.url ? sub.url : t("subUrlNew") });
   const token = h("input", { id: "sub-token", name: "token", type: "password", autocomplete: "off", placeholder: sub && sub.token_set ? t("subTokenSet") : "" });
-  const clear = h("input", { type: "checkbox", id: "sub-clear" });
+  const clear = sw("sub-clear", false, () => {});
   const pin = h("input", { id: "sub-pin", name: "pin", type: "text", autocomplete: "off", spellcheck: "false", class: "mono", value: (sub && sub.pin_sha256) || "", placeholder: "sha256//…" });
-  const insecure = h("input", { type: "checkbox", id: "sub-insecure", checked: !!(sub && sub.insecure_tls) });
+  const insecure = sw("sub-insecure", !!(sub && sub.insecure_tls), () => {});
   const interval = intervalSelect(sub ? sub.interval_min : 15);
-  const save = (e) => {
-    e.preventDefault();
-    act(() => api("PUT", "/api/subscriptions/" + encodeURIComponent(p.name), {
-      url: url.value.trim(), token: token.value.trim(), clear_token: clear.checked, pin_sha256: pin.value.trim(),
-      insecure_tls: insecure.checked, interval_min: parseInt(interval.value, 10) || 0 }), t("subSaved"));
-  };
-  const sync = () => act(async () => {
-    try { return await api("POST", "/api/subscriptions/" + encodeURIComponent(p.name) + "/sync"); }
-    catch (e) { throw e; }
-  }, (r) => (r.changed ? t("subSynced") : t("subSyncedSame")));
-  return h("div", { class: "stack" },
-    sub && sub.notice && h("div", { class: "flash warn" }, icon("info", 18), h("div", { class: "msg" }, sub.notice)),
-    sub && sub.last_error && h("div", { class: "flash error", role: "alert" }, icon("alert", 18), h("div", { class: "msg" }, sub.last_error)),
-    h("div", { class: "card" }, h("h2", {}, t("subTitle")), h("p", { class: "card-hint" }, t("subHint")),
-      h("p", { class: "info-line" }, icon("lock", 16), h("span", {}, t("subBind"))),
-      sub && kv([[t("subLast"), fmtDate(sub.last_sync)], [t("subPinState"), sub.pin_sha256 ? shortKey(sub.pin_sha256) : (sub.insecure_tls ? t("subTlsInsecure") : t("subTlsOk"))]]),
-      sub && sub.usage && [subUsageBlock(p.name, sub.usage), h("p", { class: "hint" }, t("ovSubAt", { at: fmtDate(sub.usage.at) }))],
-      h("form", { onsubmit: save },
-        h("div", { class: "field" }, h("label", { for: "sub-url" }, t("subUrl")), url, sub && h("span", { class: "hint" }, t("subUrlKeep"))),
-        h("div", { class: "fields-grid" },
-          h("div", { class: "field" }, h("label", { for: "sub-token" }, t("subToken")), token),
-          h("div", { class: "field" }, h("label", { for: "sub-int" }, t("subInterval")), interval)),
-        sub && sub.token_set && h("label", { class: "check", for: "sub-clear" }, clear, h("span", {}, t("subClearToken"))),
-        h("div", { class: "field" }, h("label", { for: "sub-pin" }, t("subPin")), pin, h("span", { class: "hint" }, t("subPinHint"))),
-        h("label", { class: "check", for: "sub-insecure" }, insecure, h("span", {}, t("subInsecure"), h("br"), t("subInsecureHint"))),
-        h("div", { class: "actions form-actions" },
-          h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("subSave")),
-          sub && h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: sync }, icon("restart", 16), t("subSync")),
-          sub && h("button", { class: "btn btn-danger", type: "button", disabled: S.busy,
-            onclick: () => act(() => api("DELETE", "/api/subscriptions/" + encodeURIComponent(p.name)), t("subRemoved")) }, icon("trash", 16), t("subRemove"))))));
+  const save = () => act(() => api("PUT", "/api/subscriptions/" + encodeURIComponent(p.name), {
+    url: url.value.trim(), token: token.value.trim(), clear_token: clear.checked, pin_sha256: pin.value.trim(),
+    insecure_tls: insecure.checked, interval_min: parseInt(interval.value, 10) || 0 }), t("subSaved"));
+  const sync = () => act(() => api("POST", "/api/subscriptions/" + encodeURIComponent(p.name) + "/sync"), (r) => (r.changed ? t("subSynced") : t("subSyncedSame")));
+  const u = sub && sub.usage;
+  return h("form", { class: "stack", onsubmit: (e) => { e.preventDefault(); save(); } },
+    sub && sub.notice && note("warn", sub.notice), sub && sub.last_error && note("error", sub.last_error),
+    u && panel({ title: t("ovSubTraffic"), hint: t("ovSubAt", { at: fmtDate(u.at) }) }, subUsageBlock(p.name, u)),
+    panel({ title: t("subTitle"), hint: sub ? t("subLast") + ": " + fmtDate(sub.last_sync) : t("subHint"), actions: sub && [h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: sync }, icon("restart", 16), t("subSync")),
+      dots(t("moreActions"), h("button", { type: "button", class: "is-danger", disabled: S.busy, onclick: () => act(() => api("DELETE", "/api/subscriptions/" + encodeURIComponent(p.name)), t("subRemoved")) }, icon("trash", 16), t("subRemove")))] },
+      rows(null, row("sub-url", t("subUrl"), sub ? t("subUrlKeep") : t("subBindShort"), url),
+        row("sub-int", t("subInterval"), null, interval)),
+      more("sub", t("moreSecurity"), t("subPin") + ", " + t("subToken").toLowerCase(), rows(null,
+        row("sub-token", t("subToken"), null, token), sub && sub.token_set && row("sub-clear", t("subClearToken"), null, clear),
+        row("sub-pin", t("subPin"), t("subPinHint"), pin), row("sub-insecure", t("subInsecure"), t("subInsecureHint"), insecure)),
+      h("p", { class: "info-line" }, icon("lock", 16), h("span", {}, t("subBind")))),
+      !sub && h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("subSave")))),
+    sub && savebar(save, revertPage(() => {})));
 }
 
 function pageNew() {
@@ -1541,53 +1535,57 @@ function pageNew() {
       go("/p/" + enc);
     }, t("created"));
   };
-  const mode = (id, label) => h("button", { type: "button", "aria-pressed": String(S.newMode === id), onclick: () => { S.newMode = id; renderMain(); } }, label);
-  return h("div", {}, heading(t("navProfiles"), t("newTitle"), t("newSub")),
-    h("div", { class: "card" }, h("form", { onsubmit: submit },
-      h("div", { class: "field" }, h("label", { for: "new-name" }, t("profileName")), name, h("span", { class: "hint" }, t("nameHint"))),
-      h("div", { class: "seg", role: "group" }, mode("conf", t("modeConf")), mode("sub", t("modeSub"))),
-      S.newMode === "conf"
-        ? [h("div", { class: "field" }, h("label", { for: "new-conf" }, ".conf"), conf), h("p", { class: "info-line" }, icon("shield", 16), h("span", {}, t("cfgHooks")))]
-        : [h("div", { class: "field" }, h("label", { for: "new-url" }, t("subUrl")), url),
-           h("div", { class: "field" }, h("label", { for: "new-pin" }, t("subPin")), pin, h("span", { class: "hint" }, t("subPinHint")))],
-      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("plus", 16), t("create"))))));
+  const mode = (id, ico, label, hint) => h("button", { type: "button", class: "pick", "aria-pressed": String(S.newMode === id), onclick: () => { S.newMode = id; S.dirty = false; renderMain(); } }, icon(ico, 20), h("span", {}, h("b", {}, label), h("small", {}, hint)));
+  return h("div", {}, heading(t("console") + " / " + t("secTunnels"), t("newTitle")),
+    h("form", { onsubmit: submit }, panel({},
+      h("div", { class: "picks", role: "group", "aria-label": t("newSub") }, mode("conf", "file", t("modeConf"), t("modeConfH")), mode("sub", "link", t("modeSub"), t("modeSubH"))),
+      rows(null, row("new-name", t("profileName"), t("nameHint"), name),
+        S.newMode === "sub" && [row("new-url", t("subUrl"), null, url), row("new-pin", t("subPin"), t("subPinHint"), pin)]),
+      S.newMode === "conf" && h("div", { class: "field" }, h("label", { for: "new-conf" }, ".conf"), conf, h("span", { class: "hint" }, t("cfgHooks"))),
+      h("div", { class: "actions form-actions" }, h("a", { class: "btn btn-secondary", href: "#/profiles" }, t("rtCancel")), h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("plus", 16), t("create"))))));
 }
 
 function pageMaintenance() {
+  const n = (S.data && S.data.network) || {}, u = S.data && S.data.update, hs = (S.mon && S.mon.host) || {}, rt = hs.router;
+  const onOff = (v) => (v ? t("netOn") : t("netOff"));
+  return h("div", { class: "stack" }, sectionHead("maintenance"),
+    updateBanner(),
+    panel({ title: t("aboutTitle"), actions: u && h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || !u.enabled,
+      onclick: () => act(() => api("POST", "/api/update/check"), (x) => t("upDone", { v: x.latest })) }, icon("restart", 16), t("upCheck")) },
+      defs([t("version"), "v" + ((S.data && S.data.version) || "—")], u && [t("upLatest"), u.latest ? "v" + u.latest : "—", u.checked_at ? fmtDate(u.checked_at) : null],
+        rt && rt.ct_size ? [t("ovCtSize"), fmtBytes(rt.ct_size)] : null, hs.disk_total ? [t("ovDisk"), t("ovDiskFree", { free: fmtBytes(hs.disk_free), total: fmtBytes(hs.disk_total) })] : null),
+      u && rows(null, row("up-on", t("upToggle"), u.locked ? t("upLocked") : t("upToggleHint"), sw("up-on", u.enabled, (on) => act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")), { "data-nodirty": "", disabled: u.locked || S.busy })))),
+    panel({ title: t("netTitle"), hint: t("netHint") }, defs([t("netGateway"), onOff(n.gateway)], [t("netLan"), n.lan_iface || "—"], [t("netKill"), n.error ? t("netKillErr") + ": " + n.error : onOff(n.kill_switch)],
+      [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"])));
+}
+function pageAccess() {
   const cur = h("input", { id: "pw-cur", type: "password", autocomplete: "current-password" });
   const nw = h("input", { id: "pw-new", type: "password", autocomplete: "new-password" });
   const rep = h("input", { id: "pw-rep", type: "password", autocomplete: "new-password" });
-  const secure = location.protocol === "https:";
-  return h("div", {}, heading(t("navSystem"), t("maintTitle"), t("maintSub")),
-    h("div", { class: "card" }, h("h2", {}, t("pwTitle")),
-      h("form", { onsubmit: (e) => {
-        e.preventDefault();
-        if (nw.value !== rep.value) { say("error", t("passwordsDiffer")); renderFlash(); return; }
-        act(async () => { await api("POST", "/api/auth/password", { current_password: cur.value, new_password: nw.value }); cur.value = nw.value = rep.value = ""; }, t("pwChanged"));
-      } },
-        h("div", { class: "fields-grid" },
-          h("div", { class: "field" }, h("label", { for: "pw-cur" }, t("pwCurrent")), cur), h("div", {}),
-          h("div", { class: "field" }, h("label", { for: "pw-new" }, t("pwNew")), nw),
-          h("div", { class: "field" }, h("label", { for: "pw-rep" }, t("pwRepeat")), rep)),
-        h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("key", 16), t("pwChange"))))),
-    networkCard(),
-    updateCard(),
-    h("div", { class: "card" }, h("h2", {}, t("aboutTitle")), kv([
-      [t("version"), "v" + ((S.data && S.data.version) || "—")], [t("aboutUser"), (S.data && S.data.user) || "—"],
-      [t("aboutTls"), secure ? t("tlsOk") : t("tlsNo")]]),
-      lang === "en" && h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("aboutServerErr")))));
+  return h("div", { class: "stack" }, sectionHead("access"),
+    panel({ title: t("accSession") }, defs([t("aboutUser"), (S.data && S.data.user) || "—"], [t("aboutTls"), location.protocol === "https:" ? t("tlsOk") : t("tlsNo")])),
+    h("form", { onsubmit: (e) => {
+      e.preventDefault();
+      if (nw.value !== rep.value) { say("error", t("passwordsDiffer")); renderFlash(); return; }
+      act(async () => { await api("POST", "/api/auth/password", { current_password: cur.value, new_password: nw.value }); cur.value = nw.value = rep.value = ""; }, t("pwChanged"));
+    } }, panel({ title: t("pwTitle") }, rows(null, row("pw-cur", t("pwCurrent"), null, cur), row("pw-new", t("pwNew"), null, nw), row("pw-rep", t("pwRepeat"), null, rep)),
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("key", 16), t("pwChange"))))));
 }
-
-function networkCard() {
-  const n = (S.data && S.data.network) || {};
-  const onOff = (v) => (v ? t("netOn") : t("netOff"));
-  return h("div", { class: "card" }, h("h2", {}, t("netTitle")), kv([
-    [t("netGateway"), onOff(n.gateway)],
-    [t("netLan"), n.lan_iface || "—"],
-    [t("netKill"), n.error ? t("netKillErr") + ": " + n.error : onOff(n.kill_switch)],
-    [t("netIPv6"), onOff(n.ipv6)],
-    [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"]]),
-    h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("netHint"))));
+function pageBackup() {
+  const file = h("input", { type: "file", accept: ".json,application/json", id: "bk-file", "data-nodirty": "", onchange: (e) => { S.restoreFile = e.target.files[0] || null; btn.disabled = !S.restoreFile; } });
+  const pw = h("input", { type: "password", id: "bk-pw", autocomplete: "current-password", "data-nodirty": "" });
+  const restore = () => act(async () => {
+    if (!S.restoreFile) throw new Error(t("toolPickFile"));
+    let backup;
+    try { backup = JSON.parse(await S.restoreFile.text()); } catch (_) { throw new Error(t("toolNotBackup")); }
+    const r = await api("POST", "/api/backup/restore", { password: pw.value, backup });
+    S.restoreFile = null; S.pol = S.polEdit = S.dev = S.devEdit = S.grp = S.grpEdit = S.fo = S.foEdit = S.ros = S.rosEdit = S.nt = S.ntEdit = null;
+    return r;
+  }, t("toolRestored"));
+  const btn = h("button", { class: "btn btn-danger", type: "button", disabled: !S.restoreFile, onclick: restore }, icon("restart", 16), t("toolRestore"));
+  return h("div", { class: "stack" }, sectionHead("backup"),
+    panel({ title: t("bkMake"), hint: t("toolBackupWarn"), actions: h("a", { class: "btn btn-primary", href: "/api/backup", download: "" }, icon("download", 16), t("toolBackupGet")) }),
+    panel({ title: t("toolRestoreTitle"), hint: t("toolRestoreSub") }, rows(null, row("bk-file", t("toolRestoreFile"), null, file), row("bk-pw", t("pwCurrent"), null, pw)), h("div", { class: "actions form-actions" }, btn)));
 }
 
 /* ---------- резервирование (Multi-Tunnel + failover) ---------- */
@@ -1598,7 +1596,7 @@ async function loadFailover(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (S.route.page === "failover" && !S.dirty && !S.busy) renderMain();
+  if (onPage("failover") && !S.dirty && !S.busy && !rtTyping()) renderMain();
 }
 
 function foStatePill(hh) {
@@ -1607,7 +1605,7 @@ function foStatePill(hh) {
 }
 
 function pageFailover() {
-  if (!S.fo || !S.foEdit) { loadFailover(); return h("div", {}, heading(t("navInfra"), t("foTitle")), h("div", { class: "loading" }, t("loading"))); }
+  if (!S.fo || !S.foEdit) { loadFailover(); return loadingPage("failover"); }
   const fo = S.fo, ed = S.foEdit, st = ed.settings;
   const markDirty = () => { S.dirty = true; };
   const num = (id, key, min, max) => h("input", { id, type: "number", min: String(min), max: String(max), value: String(st[key]),
@@ -1619,60 +1617,44 @@ function pageFailover() {
   const all = profiles().map((p) => p.name);
   const excluded = all.filter((n) => !ed.order.includes(n));
   const move = (i, d) => { const o = ed.order; [o[i], o[i + d]] = [o[i + d], o[i]]; S.dirty = true; renderMain(); };
-  const save = () => act(async () => {
-    S.fo = await api("PUT", "/api/failover", { settings: st, priority: ed.order });
-    S.foEdit = { settings: { ...S.fo.settings }, order: [...(S.fo.order || [])] };
-  }, t("foSaved"));
-  const check = () => act(async () => { S.fo = await api("POST", "/api/failover/check"); S.foEdit = { settings: { ...S.fo.settings }, order: [...(S.fo.order || [])] }; }, t("foChecked"));
-
-  const row = (name, i) => {
+  const reset = () => { S.foEdit = { settings: { ...S.fo.settings }, order: [...(S.fo.order || [])] }; };
+  const save = () => act(async () => { S.fo = await api("PUT", "/api/failover", { settings: st, priority: ed.order }); reset(); }, t("foSaved"));
+  const check = () => act(async () => { S.fo = await api("POST", "/api/failover/check"); reset(); }, t("foChecked"));
+  const line = (name, i) => {
     const hh = health[name] || { name, state: "down", handshake_age: -1 };
     const p = profiles().find((x) => x.name === name) || { name };
     return h("tr", {},
-      h("td", { class: "mono" }, i >= 0 ? String(i + 1) : "—"),
-      h("td", {}, h("a", { class: "name", href: "#/p/" + encodeURIComponent(name) }, icon("server", 18), name), p.primary && h("div", { class: "sub" }, primaryBadge(p))),
-      h("td", {}, foStatePill(hh), hh.reason && h("div", { class: "sub" }, foReason(hh.reason)), hh.cooldown_left > 0 && h("div", { class: "sub" }, t("foCooldownLeft", { n: hh.cooldown_left }))),
-      h("td", { class: "mono" }, hh.handshake_age >= 0 ? fmtAgo(Math.floor(Date.now() / 1000) - hh.handshake_age) : "—",
-        hh.probe_ok != null && h("div", { class: "sub" }, hh.probe_ok ? t("foProbeOk", { ms: hh.probe_ms, via: hh.probe_via || "" }) : t("foProbeFail"))),
-      h("td", {}, h("div", { class: "actions" },
+      h("td", { class: "num" }, i >= 0 ? String(i + 1) : "—"),
+      h("td", {}, h("div", { class: "actions" }, h("a", { class: "name", href: "#/p/" + encodeURIComponent(name) }, icon("server", 18), name), primaryBadge(p))),
+      h("td", { "data-label": t("colState") }, h("div", {}, foStatePill(hh), hh.reason && h("div", { class: "sub" }, foReason(hh.reason)), hh.cooldown_left > 0 && h("div", { class: "sub" }, t("foCooldownLeft", { n: hh.cooldown_left })))),
+      h("td", { "data-label": t("foColCheck") }, h("div", {}, hh.handshake_age >= 0 ? fmtAgo(Math.floor(Date.now() / 1000) - hh.handshake_age) : "—",
+        hh.probe_ok != null && h("div", { class: "sub" }, hh.probe_ok ? t("foProbeOk", { ms: hh.probe_ms, via: hh.probe_via || "" }) : t("foProbeFail")))),
+      h("td", {}, h("div", { class: "row-actions" },
         i >= 0 && h("button", { class: "icon-btn", type: "button", title: t("foUp"), "aria-label": t("foUp"), disabled: i === 0, onclick: () => move(i, -1) }, icon("arrowUp", 16)),
         i >= 0 && h("button", { class: "icon-btn", type: "button", title: t("foDown"), "aria-label": t("foDown"), disabled: i === ed.order.length - 1, onclick: () => move(i, 1) }, icon("arrowDown", 16)),
         i >= 0 ? h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => { ed.order.splice(i, 1); S.dirty = true; renderMain(); } }, t("foExclude"))
           : h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => { ed.order.push(name); S.dirty = true; renderMain(); } }, icon("plus", 16), t("foInclude")),
         p.up && primaryBtn(p, true))));
   };
-
-  return h("div", {},
-    heading(t("navInfra"), t("foTitle"), t("foSub"),
-      h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: check }, icon("activity", 16), t("foCheckNow"))),
-    !fo.gateway && h("div", { class: "flash warn", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("foNoGateway"))),
-    fo.note && h("div", { class: "flash warn", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("foNoteGroup", { name: fo.primary }))),
-    h("div", { class: "grid-stats" },
-      statCard(t("foMode"), t("fo_mode_" + fo.settings.mode), t("foModeNote_" + fo.settings.mode)),
-      statCard(t("primary"), fo.primary || "—", t("primaryHint")),
-      statCard(t("foSwitches"), String(fo.switches || 0), foReason(fo.last_switch_reason) || t("foNoSwitches")),
-      statCard(t("foLastCheck"), fo.last_check && new Date(fo.last_check).getFullYear() > 2000 ? fmtAgo(Math.floor(new Date(fo.last_check).getTime() / 1000)) : "—", t("foEvery", { n: fo.settings.interval_sec }))),
-    h("div", { class: "card" }, h("h2", {}, t("foPriority")), h("p", { class: "heading-sub" }, t("foPrioritySub")),
-      !all.length ? emptyState() : h("div", { class: "table-scroll" }, h("table", {},
+  const last = fo.last_check && new Date(fo.last_check).getFullYear() > 2000 ? fmtAgo(Math.floor(new Date(fo.last_check).getTime() / 1000)) : "—";
+  return h("div", { class: "stack" }, sectionHead("failover"),
+    !fo.gateway && note("warn", t("foNoGateway")), fo.note && note("warn", t("foNoteGroup", { name: fo.primary })),
+    factStrip([[t("primary"), fo.primary || "—"], [t("foSwitches"), String(fo.switches || 0)], [t("foLastCheck"), last], [t("foInterval1"), t("foEvery", { n: fo.settings.interval_sec })]]),
+    fo.last_switch_reason && note("info", foReason(fo.last_switch_reason)),
+    !all.length ? panel({}, emptyState()) : panel({ title: t("foPriority"), hint: t("foPrioritySub"), cls: "pnl-table", actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: check }, icon("activity", 16), t("foCheckNow")) },
+      h("div", { class: "table-scroll" }, h("table", {},
         h("thead", {}, h("tr", {}, ["foColRank", "colName", "colState", "foColCheck", "colActions"].map((k) => h("th", { scope: "col" }, t(k))))),
-        h("tbody", {}, ed.order.map((n, i) => row(n, i)), excluded.map((n) => row(n, -1)))))),
-    h("div", { class: "card" }, h("h2", {}, t("foSettings")),
-      h("form", { onsubmit: (e) => { e.preventDefault(); save(); } },
-        h("div", { class: "fields-grid" },
-          h("div", { class: "field" }, h("label", { for: "fo-mode" }, t("foMode")), sel("fo-mode", "mode", ["off", "standby", "switch"]),
-            h("div", { class: "hint" }, t("foModeNote_" + st.mode))),
-          h("div", { class: "field" }, h("label", { for: "fo-trigger" }, t("foTrigger")), sel("fo-trigger", "trigger", ["hybrid", "handshake", "probe"])),
-          st.trigger !== "handshake" && h("div", { class: "field" }, h("label", { for: "fo-probe" }, t("foProbe")),
-            h("input", { id: "fo-probe", type: "text", class: "mono", value: st.probe_target, spellcheck: "false", oninput: (e) => { st.probe_target = e.target.value.trim(); markDirty(); } }),
-            h("div", { class: "hint" }, t("foProbeHint"))),
-          h("div", { class: "field" }, h("label", { for: "fo-int" }, t("foInterval")), num("fo-int", "interval_sec", 5, 3600)),
-          h("div", { class: "field" }, h("label", { for: "fo-thr" }, t("foThreshold")), num("fo-thr", "threshold", 1, 20)),
-          h("div", { class: "field" }, h("label", { for: "fo-cd" }, t("foCooldown")), num("fo-cd", "cooldown_sec", 0, 86400)),
-          h("div", { class: "field" }, h("label", { for: "fo-hs" }, t("foHsMax")), num("fo-hs", "handshake_max_age", 130, 3600)),
-          h("div", { class: "field" }, h("label", { for: "fo-grace" }, t("foGrace")), num("fo-grace", "grace_sec", 5, 600))),
-        h("label", { class: "check" }, h("input", { type: "checkbox", id: "fo-fb", checked: st.failback, onchange: (e) => { st.failback = e.target.checked; markDirty(); } }),
-          h("span", {}, t("foFailback"), h("br"), t("foFailbackHint"))),
-        h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave"))))));
+        h("tbody", {}, ed.order.map((n, i) => line(n, i)), excluded.map((n) => line(n, -1)))))),
+    h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, panel({ title: t("foSettings") },
+      rows(null, row("fo-mode", t("foMode"), t("foModeNote_" + st.mode), sel("fo-mode", "mode", ["off", "standby", "switch"])),
+        row("fo-trigger", t("foTrigger"), null, sel("fo-trigger", "trigger", ["hybrid", "handshake", "probe"])),
+        st.trigger !== "handshake" && row("fo-probe", t("foProbe"), t("foProbeHint"), h("input", { id: "fo-probe", type: "text", class: "mono", value: st.probe_target, spellcheck: "false", oninput: (e) => { st.probe_target = e.target.value.trim(); markDirty(); } })),
+        row("fo-fb", t("foFailback"), t("foFailbackHint"), sw("fo-fb", st.failback, (on) => { st.failback = on; markDirty(); }))),
+      more("fo", t("moreTuning"), t("foTuneSum", { a: st.interval_sec, b: st.threshold, c: st.cooldown_sec }), rows(null,
+        row("fo-int", t("foInterval"), null, num("fo-int", "interval_sec", 5, 3600)), row("fo-thr", t("foThreshold"), null, num("fo-thr", "threshold", 1, 20)),
+        row("fo-cd", t("foCooldown"), null, num("fo-cd", "cooldown_sec", 0, 86400)), row("fo-hs", t("foHsMax"), null, num("fo-hs", "handshake_max_age", 130, 3600)),
+        row("fo-grace", t("foGrace"), null, num("fo-grace", "grace_sec", 5, 600)))))),
+    savebar(save, revertPage(reset)));
 }
 
 /* ---------- группы туннелей ---------- */
@@ -1685,7 +1667,7 @@ async function loadGroups(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (S.route.page === "groups" && !S.dirty && !S.busy) renderMain();
+  if (onPage("groups") && !S.dirty && !S.busy && !rtTyping()) renderMain();
 }
 
 const doGroupPrimary = (name) => act(async () => {
@@ -1695,7 +1677,7 @@ const doGroupPrimary = (name) => act(async () => {
 }, t("primaryDone", { name }));
 
 function pageGroups() {
-  if (!S.grp || !S.grpEdit) { loadGroups(); return h("div", {}, heading(t("navInfra"), t("grpTitle")), h("div", { class: "loading" }, t("loading"))); }
+  if (!S.grp || !S.grpEdit) { loadGroups(); return loadingPage("groups"); }
   const v = S.grp, groups = S.grpEdit.groups, health = v.health || {};
   const dirty = () => { S.dirty = true; };
   const statusOf = (name) => (v.status || []).find((x) => x.name === name);
@@ -1737,75 +1719,54 @@ function pageGroups() {
       g.members.push({ name: el.value, weight: 1 });
       dirty(); renderMain();
     };
-    const row = (m, i) => {
+    const line = (m, i) => {
       const ms = st && (st.members || []).find((x) => x.name === m.name);
       return h("tr", {},
         !bal && h("td", { class: "mono" }, String(i + 1)),
         h("td", {}, h("a", { class: "name", href: "#/p/" + encodeURIComponent(m.name) }, icon("server", 18), m.name)),
         bal && h("td", {}, h("input", { type: "number", min: "1", max: "100", class: "mono cell-input", "aria-label": t("grpColWeight") + " " + m.name, value: String(m.weight),
           oninput: (e) => { m.weight = parseInt(e.target.value, 10) || 1; dirty(); } })),
-        h("td", {}, memberState(ms, health[m.name]), ms && ms.active && h("div", { class: "sub" }, h("span", { class: "pill pill-on" }, t("grpInRoute")))),
-        h("td", {}, h("div", { class: "actions" },
+        h("td", { "data-label": t("colState") }, h("div", { class: "actions" }, memberState(ms, health[m.name]), ms && ms.active && h("span", { class: "sub" }, t("grpInRoute")))),
+        h("td", {}, h("div", { class: "row-actions" },
           !bal && h("button", { class: "icon-btn", type: "button", title: t("foUp"), "aria-label": t("foUp"), disabled: i === 0, onclick: () => move(i, -1) }, icon("arrowUp", 16)),
           !bal && h("button", { class: "icon-btn", type: "button", title: t("foDown"), "aria-label": t("foDown"), disabled: i === g.members.length - 1, onclick: () => move(i, 1) }, icon("arrowDown", 16)),
           h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => { g.members.splice(i, 1); dirty(); renderMain(); } }, t("grpRemove")))));
     };
     const cols = [!bal && "foColRank", "grpColMember", bal && "grpColWeight", "colState", "colActions"].filter(Boolean);
-    return h("div", { class: "card", "data-group": g.name },
-      h("div", { class: "heading-row" },
-        h("h2", {}, icon("merge", 20), " ", g.name || "—"),
+    const grpPill = st && h("span", { class: "pill " + (st.active ? "pill-on" : "pill-off") }, t("grpActiveOf", { a: st.active, n: (st.members || []).length }));
+    return h("section", { class: "card pnl", "data-group": g.name },
+      h("div", { class: "pnl-head" }, h("div", { class: "pnl-t" }, h("h2", {}, g.name || "—"), h("div", { class: "actions" }, grpPill, st && st.primary && h("span", { class: "pill pill-warn", title: t("primaryHint") }, t("primary")))),
         h("div", { class: "actions" },
-          st && st.primary && h("span", { class: "pill pill-warn", title: t("primaryHint") }, t("primary")),
-          st && h("span", { class: "pill " + (st.active ? "pill-on" : "pill-off") }, t("grpActiveOf", { a: st.active, n: (st.members || []).length })),
-          st && !st.primary && v.gateway && h("button", { class: "btn btn-secondary btn-small", type: "button", disabled: S.busy || S.dirty, onclick: () => doGroupPrimary(g.name) }, icon("star", 16), t("grpMakePrimary")),
-          h("button", { class: "btn btn-danger btn-small", type: "button", disabled: S.busy, onclick: () => askDelete("group", st ? g.name : "", g.name || "—", () => { const k = groups.indexOf(g); if (k >= 0) groups.splice(k, 1); dirty(); renderMain(); }, { always: true, later: true }) },
-            icon("trash", 16), t("grpDeleteGroup")))),
-      h("div", { class: "fields-grid" },
-        h("div", { class: "field" }, h("label", { for: "grp-name-" + gi }, t("grpName")),
-          h("input", { id: "grp-name-" + gi, type: "text", class: "mono", value: g.name, maxlength: "32", spellcheck: "false", autocomplete: "off",
-            oninput: (e) => { g.name = e.target.value; dirty(); } })),
-        h("div", { class: "field" }, h("label", { for: "grp-mode-" + gi }, t("grpMode")),
-          h("select", { id: "grp-mode-" + gi, onchange: (e) => { g.mode = e.target.value; dirty(); renderMain(); } },
-            ["balance", "ordered"].map((o) => h("option", { value: o, selected: g.mode === o }, t("grp_mode_" + o)))),
-          h("div", { class: "hint" }, t("grpModeNote_" + g.mode))),
-        bal && h("div", { class: "field" }, h("label", { for: "grp-aff-" + gi }, t("grpAffinity")),
-          h("select", { id: "grp-aff-" + gi, onchange: (e) => { g.affinity = e.target.value; dirty(); renderMain(); } },
-            ["", "client"].map((o) => h("option", { value: o, selected: (g.affinity || "") === o }, t("grpAffinity_" + o)))),
-          h("div", { class: "hint" }, t("grpAffinityNote_" + (g.affinity || ""))))),
-      h("h3", {}, t("grpMembers")),
+          st && !st.primary && v.gateway && h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || S.dirty, onclick: () => doGroupPrimary(g.name) }, icon("star", 16), t("grpMakePrimary")),
+          dots(t("moreActions"), h("button", { type: "button", class: "is-danger", disabled: S.busy, onclick: () => askDelete("group", st ? g.name : "", g.name || "—", () => { const k = groups.indexOf(g); if (k >= 0) groups.splice(k, 1); dirty(); renderMain(); }, { always: true, later: true }) }, icon("trash", 16), t("grpDeleteGroup"))))),
+      rows(null,
+        row("grp-name-" + gi, t("grpName"), t("grpNameHint", { name: g.name || "vps" }), h("input", { id: "grp-name-" + gi, type: "text", class: "mono", value: g.name, maxlength: "32", spellcheck: "false", autocomplete: "off", oninput: (e) => { g.name = e.target.value; dirty(); } })),
+        row("grp-mode-" + gi, t("grpMode"), t("grpModeNote_" + g.mode), h("select", { id: "grp-mode-" + gi, onchange: (e) => { g.mode = e.target.value; dirty(); renderMain(); } },
+          ["balance", "ordered"].map((o) => h("option", { value: o, selected: g.mode === o }, t("grp_mode_" + o))))),
+        bal && row("grp-aff-" + gi, t("grpAffinity"), t("grpAffinityNote_" + (g.affinity || "")), h("select", { id: "grp-aff-" + gi, onchange: (e) => { g.affinity = e.target.value; dirty(); renderMain(); } },
+          ["", "client"].map((o) => h("option", { value: o, selected: (g.affinity || "") === o }, t("grpAffinity_" + o)))))),
+      h("div", { class: "sub-head" }, h("h3", {}, t("grpMembers")), free.length ? h("div", { class: "actions" },
+        h("select", { id: "grp-add-" + gi, class: "cell-input", "data-nodirty": "", "aria-label": t("grpAddMember") }, free.map((n) => h("option", { value: n }, n))),
+        h("button", { class: "btn btn-secondary", type: "button", onclick: addMember }, icon("plus", 16), t("grpAddBtn"))) : h("span", { class: "hint" }, t("grpNoFree"))),
       g.members.length ? h("div", { class: "table-scroll" }, h("table", {},
         h("thead", {}, h("tr", {}, cols.map((k) => h("th", { scope: "col" }, t(k))))),
-        h("tbody", {}, g.members.map(row)))) : h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("grpNoMembers"))),
+        h("tbody", {}, g.members.map(line)))) : h("p", { class: "hint" }, t("grpNoMembers")),
       st && st.members && st.members.length > 0 && st.active === 0 && h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, t("grpEmpty"))),
-      st && st.route && h("p", { class: "info-line" }, icon("route", 16), h("span", {}, t("grpRoute") + ": ", h("span", { class: "mono" }, st.route), " · " + t("grpTable", { n: st.table }))),
-      free.length ? h("div", { class: "actions add-row" },
-        h("select", { id: "grp-add-" + gi, class: "cell-input", "aria-label": t("grpAddMember") }, free.map((n) => h("option", { value: n }, n))),
-        h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: addMember }, icon("plus", 16), t("grpAddBtn")))
-        : h("p", { class: "hint" }, t("grpNoFree")));
+      st && st.route && h("p", { class: "hint mono" }, st.route + " · " + t("grpTable", { n: st.table })));
   };
 
-  const primary = v.primary || "";
-  return h("div", {},
-    heading(t("navInfra"), t("grpTitle"), t("grpSub"),
-      h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: addGroup }, icon("plus", 16), t("grpAdd"))),
-    !v.gateway && h("div", { class: "flash warn", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("grpNoGateway"))),
-    needHash && h("div", { class: "flash warn", role: "status" }, icon("alert", 18), h("div", { class: "msg" }, t("grpHashWarn", { v: v.hash_policy || "?" }))),
-    S.grpWarn && S.grpWarn.length > 0 && h("div", { class: "flash warn", role: "alert" }, icon("alert", 18), h("div", { class: "msg" }, t("grpSavedWarn") + ": " + S.grpWarn.join("; "))),
-    h("div", { class: "grid-stats" },
-      statCard(t("grpStatCount"), String((v.groups || []).length), t("grpStatCountNote")),
-      statCard(t("primary"), primary || "—", t("primaryHint")),
-      statCard(t("grpStatHash"), hashLabel, "fib_multipath_hash_policy = " + (v.hash_policy || "?") + (v.hash_fields ? ", fields = " + v.hash_fields : ""))),
-    v.hash_mode === "client-pair" && h("div", { class: "flash", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("grpHashPairNote"))),
-    v.ipv6_mode === "fallback" && h("div", { class: "flash warn", role: "status" }, icon("alert", 18), h("div", { class: "msg" }, t("grpV6Fallback"))),
-    v.ipv6_mode === "balance" && balanced.length > 0 && h("div", { class: "flash", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("grpV6Balance"))),
-    groups.length === 0 ? h("div", {},
-      h("div", { class: "card empty" }, icon("merge", 32), h("strong", {}, t("grpNone")), h("p", {}, t("grpNoneHint")),
-        h("button", { class: "btn btn-primary", type: "button", onclick: addGroup }, icon("plus", 16), t("grpAdd"))),
-      (v.groups || []).length > 0 && h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: save }, icon("check", 16), t("foSave"))))
-      : h("form", { onsubmit: (e) => { e.preventDefault(); save(); } },
-        groups.map(groupCard),
-        h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave")))),
-    (groups.length > 0 || (v.groups || []).length > 0) && h("div", { class: "card" }, h("h2", {}, t("grpUsage")), h("p", { class: "heading-sub" }, t("grpUsageText"))));
+  const reset = () => { S.grpEdit = { groups: cloneGroups(S.grp.groups) }; };
+  return h("div", { class: "stack" }, sectionHead("groups"),
+    !v.gateway && note("warn", t("grpNoGateway")),
+    needHash && note("warn", t("grpHashWarn", { v: v.hash_policy || "?" })),
+    S.grpWarn && S.grpWarn.length > 0 && note("warn", t("grpSavedWarn") + ": " + S.grpWarn.join("; ")),
+    v.ipv6_mode === "fallback" && note("warn", t("grpV6Fallback")),
+    groups.length === 0 ? panel({}, h("div", { class: "empty" }, icon("merge", 32), h("strong", {}, t("grpNone")), h("p", {}, t("grpNoneHint")),
+      h("button", { class: "btn btn-primary", type: "button", onclick: addGroup }, icon("plus", 16), t("grpAdd"))))
+      : [h("div", { class: "toolbar bare" }, h("p", { class: "hint" }, t("grpSub") + " " + t("grpHashNow", { v: hashLabel }) + (v.hash_mode === "client-pair" ? " " + t("grpHashPairNote") : "")),
+        h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: addGroup }, icon("plus", 16), t("grpAdd"))),
+      h("form", { class: "stack", onsubmit: (e) => { e.preventDefault(); save(); } }, groups.map(groupCard))],
+    savebar(save, revertPage(reset)));
 }
 
 /* ---------- маршрутизация по правилам и DNS ---------- */
@@ -1923,7 +1884,7 @@ function fullEntries(sites, ips) {
 }
 const SVG_NS = "http://www.w3.org/2000/svg";
 const fmtNum = (n) => Number(n).toLocaleString(lang === "en" ? "en-US" : "ru-RU");
-const rtEls = {};      // живые узлы текущей страницы: chips, list, notes, bar
+const rtEls = {};      // живые узлы текущей страницы: chips, list, notes
 let rtSayTimer = 0;
 
 function rtReset() {
@@ -1931,10 +1892,10 @@ function rtReset() {
   S.rt = { model: RULES.parse((S.polEdit && S.polEdit.rules) || ""), filter: old.filter || "all", q: old.q || "", adv: !!old.adv, uid: old.uid || 0, drag: null };
 }
 const rtUid = (b) => b.uid || (b.uid = ++S.rt.uid);
-// Пока человек работает с полем на странице маршрутов, фоновое обновление её не перерисовывает.
+// Пока человек работает с полем, фоновое обновление её не перерисовывает.
 function rtTyping() {
   const a = document.activeElement;
-  return !!(S.route.page === "policy" && a && mainEl && mainEl.contains(a) && /^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName));
+  return !!(!onPage("overview", "monitor", "map") && a && mainEl && mainEl.contains(a) && !/^(checkbox|file)$/.test(a.type) && /^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName));
 }
 
 // Названия каталога на языке интерфейса (у большинства сервисов это бренд, он не переводится).
@@ -2045,7 +2006,6 @@ function rtChanged(fk) {
 }
 function rtDirty() {
   if (!S.dirty) { S.dirty = true; announce(t("rtUnsaved")); }
-  rtBar();
 }
 const rtRevert = () => {
   S.dirty = false; S.polEdit = { ...S.pol.settings }; rtReset(); renderMain(); announce(t("rtReverted"));
@@ -2059,19 +2019,8 @@ const rtSave = () => act(async () => {
     throw new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message);
   }
   S.polEdit = { ...S.pol.settings }; rtReset();
-  if (S.pol.errors && S.pol.errors.length) { S.dirty = false; rtBar(); throw new Error(t("polSavedWarn") + " " + S.pol.errors.join("; ")); }
+  if (S.pol.errors && S.pol.errors.length) { S.dirty = false; throw new Error(t("polSavedWarn") + " " + S.pol.errors.join("; ")); }
 }, t("polSaved"));
-
-function rtBar() {
-  const bar = rtEls.bar;
-  if (!bar) return;
-  bar.hidden = !S.dirty;
-  bar.replaceChildren(
-    h("span", { class: "save-msg" }, icon("info", 16), t("rtUnsaved")),
-    h("div", { class: "actions" },
-      h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: rtRevert }, t("rtRevert")),
-      h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: rtSave }, icon("check", 16), t("foSave"))));
-}
 
 function rtMenu(b, pos, total, locked) {
   const m = S.rt.model, uid = rtUid(b);
@@ -2163,14 +2112,13 @@ function rtDraw(fk) {
   const q = R.q.trim().toLowerCase();
   const tests = { all: () => true, proxy: (b) => rtDestClass(RULES.dest(b)) === "proxy", direct: (b) => RULES.dest(b) === "DIRECT", drop: (b) => RULES.dest(b) === "DROP",
     devs: (b) => { const sc = RULES.scope(b); return !sc || sc.src.length > 0; }, extra: (b) => { const sc = RULES.scope(b); return !sc || sc.ports.length > 0 || sc.net.length > 0; }, off: (b) => RULES.isOff(b) };
-  const TILE_ICON = { all: "layers", proxy: "shield", direct: "arrow", drop: "x", devs: "devices", extra: "filter", off: "pause" };
   const match = (b) => { if (!q) return true; const i = rtInfo(b); return i.name.toLowerCase().includes(q) || i.conds.some((c) => c.key.includes(q)); };
   const shown = all.filter((b) => tests[R.filter](b) && match(b));
   const locked = R.filter !== "all" || q !== "";
 
-  rtEls.chips.replaceChildren(...["all", "proxy", "direct", "drop", "devs", "extra", "off"].map((k) => h("button", { class: "rt-tile t-" + k, type: "button", "aria-pressed": String(R.filter === k),
+  rtEls.chips.replaceChildren(...["all", "proxy", "direct", "drop", "devs", "extra", "off"].map((k) => [k, all.filter(tests[k]).length]).filter(([k, n]) => k === "all" || n || R.filter === k).map(([k, n]) => h("button", { class: "filter-chip", type: "button", "aria-pressed": String(R.filter === k),
     onclick: () => { R.filter = k; rtDraw(); announce(t("shownOf", { n: all.filter((b) => tests[k](b) && match(b)).length, m: all.length }) + (k === "all" ? "" : " · " + t("rtFlt" + k[0].toUpperCase() + k.slice(1)))); } },
-  h("span", { class: "rt-tile-ic" }, icon(TILE_ICON[k], 18)), h("span", { class: "rt-tile-l" }, t("rtFlt" + k[0].toUpperCase() + k.slice(1))), h("b", {}, String(all.filter(tests[k]).length)))));
+  t("rtFlt" + k[0].toUpperCase() + k.slice(1)), h("b", {}, String(n)))));
 
   const bad = RULES.bad(m);
   rtEls.notes.replaceChildren(...(bad.length ? [h("div", { class: "flash warn rt-bad", role: "status" }, icon("alert", 18),
@@ -2449,17 +2397,15 @@ async function loadPolicy(quiet) {
     if (S.importRules != null && S.route.page === "policy") {
       // правила из файла («Инструменты» → «Импорт»): в редактор, сохраняет человек
       S.polEdit.rules = S.importRules; S.importRules = null; rtReset(); S.dirty = true;
-      say("ok", t("toolImported")); renderMain(); rtBar();
+      say("ok", t("toolImported")); renderMain();
     }
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
   if (first || !S.grp) try { S.grp = await api("GET", "/api/groups"); } catch (_) { /* группы нужны только для списка «Куда» */ }
   if (first || !S.dev) try { S.dev = await api("GET", "/api/devices"); } catch (_) { /* устройства нужны только для правил по устройствам */ }
-  if (S.route.page === "policy" && !S.dirty && !S.busy && !rtTyping() && !rtDialogOpen()) renderMain();
-  if (S.route.page === "tools" && !S.dirty && !S.busy && !toolsTyping()) renderMain();
+  if (onPage("policy", "lists") && !S.dirty && !S.busy && !rtTyping() && !rtDialogOpen()) renderMain();
 }
-const toolsTyping = () => { const a = document.activeElement; return !!(a && mainEl && mainEl.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); };
 
 /* ---------- журнал ---------- */
 // Записи приходят порциями после последнего номера; список перерисовывается отдельно от
@@ -2511,28 +2457,25 @@ function logDraw() {
 }
 function pageLog() {
   const L = logState();
-  if (!L.loaded) { loadLog(true); return h("div", {}, heading(t("navSystem"), t("logTitle")), h("div", { class: "loading" }, t("loading"))); }
+  if (!L.loaded) { loadLog(true); return loadingPage("log"); }
   const chip = (key, label) => h("button", { class: "filter-chip", type: "button", "aria-pressed": String(L.level === key),
     onclick: () => { L.level = key; for (const b of document.querySelectorAll("#log-levels .filter-chip")) b.setAttribute("aria-pressed", String(b.dataset.k === key)); logDraw(); }, "data-k": key }, label);
-  const page = h("div", {},
-    heading(t("navSystem"), t("logTitle"), t("logSub"),
-      h("a", { class: "btn btn-secondary", href: "/api/log/download", download: "" }, icon("download", 16), t("logDownload"))),
-    h("div", { class: "card log-card" },
-      h("div", { class: "log-toolbar" },
+  const page = h("div", {}, sectionHead("log"),
+    panel({ cls: "log-card", hint: t("logSub"), actions: h("a", { class: "btn btn-secondary", href: "/api/log/download", download: "" }, icon("download", 16), t("logDownload")) },
+      h("div", { class: "toolbar" },
         h("div", { class: "filter-chips", id: "log-levels", role: "group", "aria-label": t("logLevel") },
           chip("all", t("logAll")), chip("warn", t("logWarn")), chip("error", t("logErr"))),
-        h("label", { class: "log-search" }, icon("search", 16),
+        h("label", { class: "search" }, icon("search", 16),
           h("input", { type: "search", value: L.q, placeholder: t("logSearch"), "aria-label": t("logSearch"), "data-nodirty": "", spellcheck: "false",
             oninput: (e) => { L.q = e.target.value; logDraw(); } })),
-        h("label", { class: "check log-follow" }, h("input", { type: "checkbox", checked: L.follow, "data-nodirty": "",
-          onchange: (e) => { L.follow = e.target.checked; if (L.follow) logDraw(); } }), h("span", {}, t("logFollow")))),
+        h("label", { class: "inline-field" }, h("span", {}, t("logFollow")), sw("log-follow", L.follow, (on) => { L.follow = on; if (on) logDraw(); }, { "data-nodirty": "" }))),
       h("div", { class: "log-list", id: "log-list", role: "log", "aria-live": "polite", tabindex: "0" }),
       h("div", { class: "hint log-count", id: "log-count" })));
   setTimeout(logDraw, 0);
   return page;
 }
 
-/* ---------- инструменты ---------- */
+/* ---------- разбор маршрута ---------- */
 // Разбор маршрута: действительный выход и шаги к решению (ответ /api/policy/test).
 function traceView(r) {
   const x = r.exit || {}, name = x.name || t("exNone");
@@ -2548,243 +2491,152 @@ function traceView(r) {
     h("ol", {}, (r.steps || []).map((s2) => h("li", { class: s2.hit ? "hit" : null }, text(s2), s2.line ? h("span", { class: "muted" }, " · " + t("trLine", { n: s2.line })) : null))));
 }
 
-function pageTools() {
-  if (!S.pol) { loadPolicy(); return h("div", {}, heading(t("navSystem"), t("toolTitle")), h("div", { class: "loading" }, t("loading"))); }
-  const v = S.pol, g = v.geo || {}, devs = (S.dev && S.dev.devices) || [];
-  if (!S.extraEdit) S.extraEdit = (v.settings.geo_extra || []).map((x) => ({ ...x }));
-  const ex = S.extraEdit, exStat = {};
-  for (const x of v.geo_extra || []) exStat[x.kind + ":" + x.tag] = x;
-  const dirty = () => { S.dirty = true; };
-  const host = (u) => { try { return new URL(u).host; } catch (_) { return u || "—"; } };
-  const geoLine = (label, f, n) => h("div", { class: "tool-geo" },
-    h("div", {}, h("b", { class: "mono" }, label), " ", f && f.present ? h("span", { class: "pill pill-on" }, t("polGeoHave")) : h("span", { class: "pill pill-idle" }, t("polGeoNone")),
-      f && f.present ? h("span", { class: "muted" }, " " + fmtBytes(f.size) + " · " + fmtDate(f.updated)) : null),
-    h("div", { class: "mono muted tool-src" }, f && f.source ? host(f.source) : "—", n ? " · " + t("toolLoadedCats", { n }) : ""));
-  const updateGeo = () => act(async () => { polGen++; S.pol = await api("POST", "/api/geo/update"); S.polEdit = { ...S.pol.settings }; rtReset(); S.extraEdit = null; }, t("polGeoUpdated"));
-  const saveExtra = () => act(async () => {
-    const st = { ...S.pol.settings, geo_extra: ex.map((x) => ({ tag: String(x.tag || "").trim().toLowerCase(), url: String(x.url || "").trim(), kind: x.kind })) };
-    try { S.pol = await api("PUT", "/api/policy", { ...st, geo_update_hours: parseInt(st.geo_update_hours, 10) || 0 }); } catch (e) { throw new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message); }
-    polGen++; S.pol = await api("POST", "/api/geo/update"); S.polEdit = { ...S.pol.settings }; rtReset(); S.extraEdit = null;
-  }, t("toolExtraSaved"));
-  const exRow = (x, i) => {
-    const st = exStat[x.kind + ":" + x.tag];
-    return h("div", { class: "tool-extra" },
-      h("input", { type: "text", class: "mono", value: x.url || "", placeholder: "https://…/geosite.dat", "aria-label": "URL", spellcheck: "false", oninput: (e) => { x.url = e.target.value; dirty(); } }),
-      h("select", { "aria-label": t("toolKind"), onchange: (e) => { x.kind = e.target.value; dirty(); } }, ["geosite", "geoip"].map((k) => h("option", { value: k, selected: x.kind === k }, k === "geosite" ? "GeoSite" : "GeoIP"))),
-      h("input", { type: "text", class: "mono", value: x.tag || "", placeholder: t("toolTag"), "aria-label": t("toolTag"), maxlength: "24", spellcheck: "false", oninput: (e) => { x.tag = e.target.value; dirty(); renderSyntax(); } }),
-      h("span", { class: "tool-extra-st" }, st && st.file && st.file.present ? [h("span", { class: "pill pill-on" }, t("polGeoHave")), h("span", { class: "muted" }, " " + fmtBytes(st.file.size) + " · " + (st.file.compact ? t("polGeoCompactOf", { kept: st.file.kept, total: st.file.total }) : t("toolCats", { n: st.categories })))] : h("span", { class: "pill pill-idle" }, t("toolNotLoaded"))),
-      h("button", { type: "button", class: "icon-btn", "aria-label": t("delete"), title: t("delete"), onclick: () => { ex.splice(i, 1); dirty(); renderMain(); } }, icon("trash", 16)));
-  };
-  const syntax = h("p", { class: "hint" });
-  const renderSyntax = () => { const x = ex[0]; syntax.textContent = t("toolExtraHint", { ex: (x && x.kind) || "geosite", tag: (x && x.tag) || "slim" }); };
-  renderSyntax();
-  // тест маршрута
-  const tt = S.toolTest;
-  const tq = h("input", { id: "tt-q", type: "text", class: "mono", placeholder: "www.youtube.com / 77.88.8.8", spellcheck: "false", "data-nodirty": "" });
-  const tdev = h("select", { id: "tt-dev", "data-nodirty": "" }, h("option", { value: "" }, t("toolAnyDevice")), devs.map((d) => h("option", { value: "@" + d.id }, d.name + " · " + d.addr)));
-  const tport = h("input", { id: "tt-port", type: "number", min: "0", max: "65535", placeholder: "443", "data-nodirty": "" });
-  const tproto = h("select", { id: "tt-proto", "data-nodirty": "" }, h("option", { value: "tcp" }, "TCP"), h("option", { value: "udp" }, "UDP"));
-  const runTest = async () => {
-    const body = { query: tq.value };
-    if (tdev.value || tport.value) { body.src = tdev.value; body.port = parseInt(tport.value, 10) || 0; body.proto = tproto.value; }
-    try { S.toolTest = await api("POST", "/api/policy/test", body); } catch (e) { S.toolTest = { error: e.message }; }
-    S.toolTestIn = { q: tq.value, dev: tdev.value, port: tport.value, proto: tproto.value };
-    renderMain();
-  };
-  if (S.toolTestIn) { tq.value = S.toolTestIn.q; tdev.value = S.toolTestIn.dev; tport.value = S.toolTestIn.port; tproto.value = S.toolTestIn.proto; }
-  const actLabel = (a) => (a ? t("polAct_" + String(a).toLowerCase()) : "—");
-  // импорт правил и восстановление копии
-  const fileImport = h("input", { type: "file", accept: ".txt,.list,.conf,text/plain", class: "sr-only", id: "tool-import", "data-nodirty": "",
+function pagePolicy() {
+  if (!S.pol || !S.polEdit) { loadPolicy(); return loadingPage("policy"); }
+  if (!S.rt) rtReset();
+  const v = S.pol, st = v.stats || {}, ed = S.polEdit, R = S.rt, dirty = rtDirty;
+  const actName = (a) => (a ? t("polAct_" + String(a).toLowerCase()) : "—");
+  const search = h("input", { id: "rt-q", type: "search", "data-keep": "", "data-nodirty": "", placeholder: t("rtSearch"), "aria-label": t("rtSearch"), autocomplete: "off", value: R.q,
+    oninput: (e) => { R.q = e.target.value; rtDraw(); clearTimeout(rtSayTimer); rtSayTimer = setTimeout(() => announce(t("shownOf", { n: rtEls.list.querySelectorAll(".rt-row").length, m: RULES.blocks(R.model).length })), 500); } });
+  rtEls.chips = h("div", { class: "filter-chips", role: "group", "aria-label": t("rtSearch") });
+  rtEls.notes = h("div", { class: "rt-notes" });
+  rtEls.list = h("ol", { class: "rt-list", role: "list" });
+  const area = h("textarea", { id: "pol-rules", spellcheck: "false", "aria-label": t("rtAdv"), placeholder: "#@ YouTube | youtube\nPROXY geosite:youtube\n\nDIRECT geoip:ru\nPROXY@awg1 domain:example.com\nDROP keyword:ads",
+    oninput: (e) => { ed.rules = e.target.value; dirty(); }, onchange: () => { R.model = RULES.parse(ed.rules || ""); rtDraw(); } }, ed.rules || "");
+  const file = h("input", { type: "file", accept: ".txt,.list,.conf,text/plain", class: "sr-only", id: "tool-import", "data-nodirty": "",
     onchange: async (e) => {
       const f = e.target.files[0]; if (!f) return;
       if (f.size > 64 * 1024) { say("error", t("toolTooBig")); renderFlash(); return; }
-      S.importRules = await f.text(); location.hash = "#/policy";
+      S.importRules = await f.text(); loadPolicy(true);
     } });
-  const restoreFile = h("input", { type: "file", accept: ".json,application/json", id: "tool-restore", "data-nodirty": "", onchange: (e) => { S.restoreFile = e.target.files[0] || null; renderMain(); } });
-  const restorePw = h("input", { type: "password", id: "tool-restore-pw", autocomplete: "current-password", "data-nodirty": "" });
-  const restore = () => act(async () => {
-    if (!S.restoreFile) throw new Error(t("toolPickFile"));
-    let backup;
-    try { backup = JSON.parse(await S.restoreFile.text()); } catch (_) { throw new Error(t("toolNotBackup")); }
-    const r = await api("POST", "/api/backup/restore", { password: restorePw.value, backup });
-    S.restoreFile = null; S.pol = null; S.dev = null; S.grp = null; S.extraEdit = null;
-    await refresh(true);
-    return r;
-  }, t("toolRestored"));
-  return h("div", {},
-    heading(t("navSystem"), t("toolTitle"), t("toolSub")),
-    h("div", { class: "tools-grid" },
-      h("div", {},
-        h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, t("toolGeoTitle")), h("a", { class: "card-link", href: "#/policy" }, t("toolGeoSources") + " →")),
-          geoLine("geosite.dat", g.geosite, Object.keys(g.site_loaded || {}).length), geoLine("geoip.dat", g.geoip, Object.keys(g.ip_loaded || {}).length),
-          g.last_error && h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, g.last_error)),
-          h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: updateGeo }, icon("restart", 16), t("polGeoUpdate")))),
-        h("div", { class: "card" }, h("h2", {}, t("toolExtraTitle")),
-          h("p", { class: "hint" }, t("toolExtraSub")),
-          ex.length ? h("div", { class: "tool-extra-list" }, ex.map(exRow)) : h("p", { class: "hint" }, t("toolExtraEmpty")),
-          syntax,
-          h("div", { class: "actions form-actions" },
-            h("button", { class: "btn btn-secondary", type: "button", disabled: ex.length >= 8, onclick: () => { ex.push({ url: "", kind: "geosite", tag: "" }); dirty(); renderMain(); } }, icon("plus", 16), t("toolExtraAdd")),
-            h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: saveExtra }, icon("download", 16), t("toolExtraSave"))))),
-      h("div", {},
-        h("div", { class: "card" }, h("h2", {}, t("toolTestTitle")),
-          h("form", { "data-nodirty": "", onsubmit: (e) => { e.preventDefault(); runTest(); } },
-            h("div", { class: "field" }, h("label", { for: "tt-q" }, t("polTestLabel")), tq),
-            h("div", { class: "tool-test-row" },
-              h("div", { class: "field" }, h("label", { for: "tt-dev" }, t("toolDevice")), tdev),
-              h("div", { class: "field" }, h("label", { for: "tt-port" }, t("toolPort")), tport),
-              h("div", { class: "field" }, h("label", { for: "tt-proto" }, t("rtNet")), tproto)),
-            h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "submit" }, icon("arrow", 16), t("polTestBtn")))),
-          tt && (tt.error ? h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, tt.error))
-            : h("div", { class: "tool-result d-" + String(tt.action || "").toLowerCase() },
-              h("b", {}, tt.query), " → ", h("b", {}, actLabel(tt.action) + (tt.target ? " (" + tt.target + ")" : "")),
-              h("div", { class: "muted" }, tt.rule ? t("toolByRule", { name: tt.rule, by: tt.matched_by }) : t("polBy") + " " + (tt.matched_by === "default" ? t("monDefault") : tt.matched_by)), traceView(tt)))),
-        h("div", { class: "card" }, h("h2", {}, t("toolRulesTitle")),
-          h("p", { class: "hint" }, t("toolRulesSub")),
-          h("div", { class: "actions form-actions" },
-            h("a", { class: "btn btn-secondary", href: "/api/policy/export", download: "" }, icon("download", 16), t("toolExport")),
-            h("label", { class: "btn btn-secondary", for: "tool-import" }, icon("upload", 16), t("toolImport")), fileImport)),
-        h("div", { class: "card" }, h("h2", {}, t("toolBackupTitle")),
-          h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, t("toolBackupWarn"))),
-          h("div", { class: "actions form-actions" }, h("a", { class: "btn btn-primary", href: "/api/backup", download: "" }, icon("download", 16), t("toolBackupGet"))),
-          h("h3", { class: "tool-sub" }, t("toolRestoreTitle")),
-          h("p", { class: "hint" }, t("toolRestoreSub")),
-          h("div", { class: "field" }, h("label", { for: "tool-restore" }, t("toolRestoreFile")), restoreFile),
-          h("div", { class: "field" }, h("label", { for: "tool-restore-pw" }, t("pwCurrent")), restorePw),
-          h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-danger", type: "button", disabled: S.busy || !S.restoreFile, onclick: restore }, icon("restart", 16), t("toolRestore")))))));
+  const some = RULES.blocks(R.model).length > 0;
+  const page = h("div", { class: "stack" }, sectionHead("policy"),
+    !v.gateway && note("warn", t("polNoGateway")), st.last_error && note("error", st.last_error),
+    factStrip([[t("ovRulesT"), String(st.rules || 0)], [t("cnRoutes"), String(st.routes || 0)], [t("polLearned"), String(st.learned || 0)], [t("polQueries"), v.dns ? String(st.queries || 0) : t("netOff")]]),
+    panel({ hint: t("polSub"), actions: [
+      dots(t("moreActions"), [h("a", { href: "/api/policy/export", download: "" }, icon("download", 16), t("toolExport")), h("button", { type: "button", onclick: (e) => { e.currentTarget.closest("details").open = false; file.click(); } }, icon("upload", 16), t("toolImport"))]), file,
+      some && h("button", { id: "rt-add-btn", class: "btn btn-primary", type: "button", onclick: () => rtDialog(null) }, icon("plus", 16), t("rtAdd"))] },
+      rows(null, row("pol-on", t("polEnable"), t("polEnableHint"), sw("pol-on", ed.enabled, (on) => { ed.enabled = on; dirty(); })),
+        row("pol-def", t("polDefault"), t("polDefaultHint"), h("select", { id: "pol-def", "data-keep": "", onchange: (e) => { ed.default_action = e.target.value; dirty(); } },
+          ["proxy", "direct"].map((o) => h("option", { value: o, selected: ed.default_action === o }, actName(o)))))),
+      some && h("div", { class: "toolbar" }, rtEls.chips, h("label", { class: "search" }, icon("search", 16), search)),
+      rtEls.notes,
+      some && h("div", { class: "rt-head", "aria-hidden": "true" }, h("span", {}), h("span", {}, t("rtColService")), h("span", {}, t("rtColConds")), h("span", {}, t("rtColDevices")), h("span", {}, t("rtColDest")), h("span", {}, t("rtColOn")), h("span", {})),
+      rtEls.list,
+      some && h("p", { class: "hint" }, t("rtOrderHint")),
+      h("details", { class: "more rt-adv", open: R.adv, ontoggle: (e) => { R.adv = e.currentTarget.open; } }, h("summary", {}, icon("chevron", 16), h("b", {}, t("rtAdv")), h("span", {}, t("rtAdvHint"))),
+        h("div", { class: "field" }, area, h("div", { class: "hint" }, t("polRulesHint"))))),
+    savebar(rtSave, rtRevert));
+  rtDraw();
+  return page;
 }
 
-function pagePolicy() {
-  if (!S.pol || !S.polEdit) { loadPolicy(); return h("div", {}, heading(t("navInfra"), t("polTitle")), h("div", { class: "loading" }, t("loading"))); }
+/* ---------- списки и DNS ---------- */
+function pageLists(r) {
+  if (!S.pol || !S.polEdit) { loadPolicy(); return loadingPage("lists"); }
   if (!S.rt) rtReset();
-  const v = S.pol, st = v.stats || {}, ed = S.polEdit, g = v.geo || {}, R = S.rt;
-  const dirty = rtDirty;
-  const text = (id, key) => h("input", { id, type: "text", class: "mono", value: ed[key] || "", spellcheck: "false",
-    oninput: (e) => { ed[key] = e.target.value; dirty(); } });
-  const updateGeo = () => act(async () => { polGen++; S.pol = await api("POST", "/api/geo/update"); S.polEdit = { ...S.pol.settings }; rtReset(); }, t("polGeoUpdated"));
-  const runTest = async () => {
-    const q = (document.getElementById("pol-q") || {}).value || "";
-    try { S.polTest = await api("POST", "/api/policy/test", { query: q }); } catch (e) { S.polTest = { error: e.message }; }
+  const v = S.pol, ed = S.polEdit, g = v.geo || {};
+  if (!S.extraEdit) S.extraEdit = (ed.geo_extra || []).map((x) => ({ ...x }));
+  const ex = S.extraEdit, dirty = () => { S.dirty = true; };
+  const reset = () => { S.polEdit = { ...S.pol.settings }; S.extraEdit = null; S.geoCustom = false; rtReset(); };
+  // Новые ссылки и наборы сразу скачиваются: иначе правила ссылались бы на то, чего ещё нет.
+  const save = (force) => act(async () => {
+    const extra = ex.map((x) => ({ tag: String(x.tag || "").trim().toLowerCase(), url: String(x.url || "").trim(), kind: x.kind }));
+    const old = S.pol.settings, urls = old.geosite_url !== ed.geosite_url || old.geoip_url !== ed.geoip_url || !!old.geo_keep_full !== !!ed.geo_keep_full || JSON.stringify((old.geo_extra || []).map((x) => [x.tag, x.url, x.kind])) !== JSON.stringify(extra.map((x) => [x.tag, x.url, x.kind]));
+    polGen++;
+    if (S.dirty) try { S.pol = await api("PUT", "/api/policy", { ...ed, geo_extra: extra, geo_update_hours: parseInt(ed.geo_update_hours, 10) || 0 }); } catch (e) { throw new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message); }
+    if (force === true || urls) S.pol = await api("POST", "/api/geo/update");
+    reset();
+  }, force === true ? t("polGeoUpdated") : t("polSaved"));
+  const text = (id, key, ph) => h("input", { id, type: "text", class: "mono", value: ed[key] || "", spellcheck: "false", placeholder: ph || "", oninput: (e) => { ed[key] = e.target.value; dirty(); } });
+  const body = { geo: () => listsGeo(ed, g, dirty, text, () => save(true)), extra: () => listsExtra(ex, v, dirty),
+    dns: () => panel({ title: "DNS", hint: t("dnsHint") }, !v.dns && note("info", t("polDnsOff")), rows(null, row("pol-pdns", t("polProxyDNS"), t("polDnsHint"), text("pol-pdns", "proxy_dns")), row("pol-ddns", t("polDirectDNS"), null, text("pol-ddns", "direct_dns")))) }[r.tab]();
+  return h("div", { class: "stack" }, sectionHead("lists"),
+    h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, railed(t("tabLists"), [["#/lists/geo", "layers", t("polGeoTitle"), r.tab === "geo", g.last_error || (g.missing && g.missing.length) ? "warn" : ""], ["#/lists/extra", "plus", t("toolExtraTitle"), r.tab === "extra"], ["#/lists/dns", "link", "DNS", r.tab === "dns"]], body)),
+    savebar(() => save(), revertPage(reset)));
+}
+function listsGeo(ed, g, dirty, text, update) {
+  const cur = GEO_PRESET_KEYS.find((k) => ed.geosite_url === GEO_PRESETS[k][0] && ed.geoip_url === GEO_PRESETS[k][1]);
+  const custom = S.geoCustom || !cur;
+  // у runetfreedom теги те же, что у Loyalsoldier
+  const n = cur ? retag(cur === "iplist", false) : 0;
+  const src = h("select", { id: "geo-src", onchange: (e) => {
+    const k = e.target.value; S.geoCustom = k === "custom"; dirty();
+    if (GEO_PRESETS[k]) { ed.geosite_url = GEO_PRESETS[k][0]; ed.geoip_url = GEO_PRESETS[k][1]; }
     renderMain();
+  } }, [["loyal", "rtPresetLoyal"], ["iplist", "rtPresetIplist"], ["runet", "rtPresetRunet"], ["custom", "geoCustom"]].map(([k, l]) => h("option", { value: k, selected: custom ? k === "custom" : k === cur }, t(l))));
+  const geoRow = (label, f, loaded) => h("tr", {}, h("td", { class: "mono" }, label),
+    h("td", { "data-label": t("colState") }, f && f.present ? h("span", { class: "pill pill-on" }, t("polGeoHave")) : h("span", { class: "pill pill-idle" }, t("polGeoNone"))),
+    h("td", { class: "num", "data-label": t("polGeoSize") }, h("span", {}, f && f.present ? fmtBytes(f.size) : "—", f && f.present && f.compact ? h("div", { class: "sub" }, t("polGeoCompactOf", { kept: f.kept, total: f.total })) : null)),
+    h("td", { "data-label": t("polGeoDate") }, f && f.present ? fmtDate(f.updated) : "—"),
+    h("td", { "data-label": t("polGeoLoaded") }, Object.entries(loaded || {}).map(([k, c]) => k + " (" + c + ")").join(", ") || "—"));
+  return panel({ title: t("polGeoTitle"), hint: t("geoHint"), cls: "pnl-table", actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: update }, icon("restart", 16), t("polGeoUpdate")) },
+    g.last_error && note("error", g.last_error), g.missing && g.missing.length > 0 && note("warn", t("polGeoMissing") + ": " + g.missing.join(", ")),
+    h("div", { class: "table-scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["polGeoFile", "colState", "polGeoSize", "polGeoDate", "polGeoLoaded"].map((k) => h("th", { scope: "col" }, t(k))))),
+      h("tbody", {}, geoRow("geosite.dat", g.geosite, g.site_loaded), geoRow("geoip.dat", g.geoip, g.ip_loaded)))),
+    rows(null, row("geo-src", t("rtPresetLabel"), t(cur === "iplist" ? "geoSrcIpl" : "geoSrcHint"), src),
+      custom && [row("pol-gs", "geosite.dat", null, text("pol-gs", "geosite_url", "https://…/geosite.dat")), row("pol-gi", "geoip.dat", null, text("pol-gi", "geoip_url", "https://…/geoip.dat"))],
+      n > 0 && row(null, t("geoRetag"), t(cur === "iplist" ? "rtRetagToIpl" : "rtRetagToLoyal", { n }), h("button", { type: "button", class: "btn btn-secondary", onclick: () => {
+        const done = retag(cur === "iplist", true); S.polEdit.rules = RULES.serialize(S.rt.model); dirty(); say("ok", t("rtRetagDone", { n: done })); renderMain();
+      } }, t("rtRetagBtn"))),
+      row("pol-upd", t("polGeoEvery1"), t("polGeoEveryHint"), unit(h("input", { id: "pol-upd", type: "number", min: "0", max: "720", value: String(ed.geo_update_hours ?? 24), oninput: (e) => { ed.geo_update_hours = e.target.value; dirty(); } }), t("uHours"))),
+      row("pol-full", t("polGeoKeepFull"), t("polGeoKeepFullHint"), sw("pol-full", ed.geo_keep_full, (on) => { ed.geo_keep_full = on; dirty(); }))));
+}
+function listsExtra(ex, v, dirty) {
+  const exStat = {};
+  for (const x of v.geo_extra || []) exStat[x.kind + ":" + x.tag] = x;
+  const add = () => { ex.push({ url: "", kind: "geosite", tag: "" }); dirty(); renderMain(); };
+  const line = (x, i) => {
+    const st = exStat[x.kind + ":" + x.tag];
+    return h("tr", {},
+      h("td", { "data-label": "URL" }, h("input", { type: "text", class: "mono", value: x.url || "", placeholder: "https://…/geosite.dat", "aria-label": "URL", spellcheck: "false", oninput: (e) => { x.url = e.target.value; dirty(); } })),
+      h("td", { "data-label": t("toolKind") }, h("select", { "aria-label": t("toolKind"), onchange: (e) => { x.kind = e.target.value; dirty(); } }, ["geosite", "geoip"].map((k) => h("option", { value: k, selected: x.kind === k }, k === "geosite" ? "GeoSite" : "GeoIP")))),
+      h("td", { "data-label": t("toolTag") }, h("input", { type: "text", class: "mono", value: x.tag || "", placeholder: "slim", "aria-label": t("toolTag"), maxlength: "24", spellcheck: "false", oninput: (e) => { x.tag = e.target.value; dirty(); } })),
+      h("td", { "data-label": t("colState") }, st && st.file && st.file.present ? h("div", {}, h("span", { class: "pill pill-on" }, t("polGeoHave")), h("div", { class: "sub" }, fmtBytes(st.file.size) + " · " + (st.file.compact ? t("polGeoCompactOf", { kept: st.file.kept, total: st.file.total }) : t("toolCats", { n: st.categories })))) : h("span", { class: "pill pill-idle" }, t("toolNotLoaded"))),
+      h("td", {}, h("div", { class: "row-actions" }, h("button", { type: "button", class: "icon-btn", "aria-label": t("delete"), title: t("delete"), onclick: () => { ex.splice(i, 1); dirty(); renderMain(); } }, icon("trash", 16)))));
   };
-  const geoRow = (label, f, loaded) => h("tr", {},
-    h("td", { class: "mono" }, label),
-    h("td", {}, f && f.present ? h("span", { class: "pill pill-on" }, t("polGeoHave")) : h("span", { class: "pill pill-idle" }, t("polGeoNone"))),
-    h("td", { class: "mono" }, f && f.present ? fmtBytes(f.size) : "—",
-      f && f.present && f.compact ? h("div", { class: "hint" }, t("polGeoCompactOf", { kept: f.kept, total: f.total })) : null),
-    h("td", { class: "mono" }, f && f.present ? fmtDate(f.updated) : "—"),
-    h("td", { class: "mono" }, Object.entries(loaded || {}).map(([k, n]) => k + " (" + n + ")").join(", ") || "—"));
-  const actName = (a) => (a ? t("polAct_" + String(a).toLowerCase()) : "—");
-  const tr = S.polTest;
-  const presetNote = h("p", { class: "info-line rt-retag", hidden: true });
+  const x = ex[0];
+  if (!ex.length) return panel({ title: t("toolExtraTitle") }, h("div", { class: "empty" }, icon("layers", 28), h("strong", {}, t("toolExtraEmpty")), h("p", {}, t("toolExtraSub")), h("button", { class: "btn btn-primary", type: "button", onclick: add }, icon("plus", 16), t("toolExtraAdd"))));
+  return panel({ title: t("toolExtraTitle"), hint: t("toolExtraHint", { ex: (x && x.kind) || "geosite", tag: (x && x.tag) || "slim" }), cls: "pnl-table",
+    actions: h("button", { class: "btn btn-secondary", type: "button", disabled: ex.length >= 8, onclick: add }, icon("plus", 16), t("toolExtraAdd")) },
+    h("div", { class: "table-scroll" }, h("table", { class: "tbl-form extra-table" }, h("thead", {}, h("tr", {}, ["URL", t("toolKind"), t("toolTag"), t("colState"), ""].map((l) => h("th", { scope: "col" }, l)))), h("tbody", {}, ex.map(line)))));
+}
 
-  const master = h("button", { type: "button", class: "rt-switch", role: "switch", "aria-checked": String(!!ed.enabled), "aria-labelledby": "rt-master-l",
-    onclick: (e) => { ed.enabled = !ed.enabled; e.currentTarget.setAttribute("aria-checked", String(!!ed.enabled)); dirty(); } }, h("span", { class: "rt-knob" }), h("span", { class: "sr-only" }, t("polEnable")));
-  const search = h("input", { id: "rt-q", type: "search", "data-keep": "", placeholder: t("rtSearch"), "aria-label": t("rtSearch"), autocomplete: "off", value: R.q,
-    oninput: (e) => { R.q = e.target.value; rtDraw(); clearTimeout(rtSayTimer); rtSayTimer = setTimeout(() => announce(t("shownOf", { n: rtEls.list.querySelectorAll(".rt-row").length, m: RULES.blocks(R.model).length })), 500); } });
-  rtEls.chips = h("div", { class: "rt-tiles", role: "group", "aria-label": t("rtSearch") });
-  rtEls.notes = h("div", { class: "rt-notes" });
-  rtEls.list = h("ol", { class: "rt-list", role: "list" });
-  rtEls.bar = h("div", { class: "save-bar", hidden: !S.dirty });
-
-  const area = h("textarea", { id: "pol-rules", spellcheck: "false", placeholder: "#@ YouTube | youtube\nPROXY geosite:youtube\n\nDIRECT geoip:ru\nPROXY@awg1 domain:example.com\nDROP keyword:ads",
-    oninput: (e) => { ed.rules = e.target.value; dirty(); }, onchange: () => { R.model = RULES.parse(ed.rules || ""); rtDraw(); } }, ed.rules || "");
-
-  const page = h("div", {},
-    heading(t("navInfra"), t("polTitle"), t("polSub")),
-    !v.gateway && h("div", { class: "flash warn", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("polNoGateway"))),
-    h("div", { class: "grid-stats" },
-      statCard(t("polState"), st.enabled ? t("netOn") : t("netOff"), t("polDefault") + ": " + actName(st.default_action)),
-      statCard(t("polRules"), String(st.rules || 0), t("polRoutes", { n: st.routes || 0 })),
-      statCard(t("polLearned"), String(st.learned || 0), t("polLearnedNote")),
-      statCard(t("polQueries"), String(st.queries || 0), v.dns ? t("polDnsNote", { p: st.proxy || 0, d: st.direct || 0, x: st.dropped || 0 }) + (v.dns_cache ? t("polCached", { c: v.dns_cache.hits || 0 }) : "") : t("polDnsOff"))),
-    st.last_error && h("div", { class: "flash error", role: "alert" }, icon("alert", 18), h("div", { class: "msg" }, st.last_error)),
-    h("div", { class: "card" },
-      h("div", { class: "heading-row" }, h("h2", {}, t("polRulesTitle")),
-        h("button", { id: "rt-add-btn", class: "btn btn-primary", type: "button", onclick: () => rtDialog(null) }, icon("plus", 16), t("rtAdd"))),
-      h("div", { class: "rt-top" },
-        h("div", { class: "rt-master" }, master, h("div", {}, h("b", { id: "rt-master-l" }, t("polEnable")), h("div", { class: "hint" }, t("polEnableHint")))),
-        h("div", { class: "field" }, h("label", { for: "pol-def" }, t("polDefault")),
-          h("select", { id: "pol-def", "data-keep": "", onchange: (e) => { ed.default_action = e.target.value; dirty(); } },
-            ["proxy", "direct"].map((o) => h("option", { value: o, selected: ed.default_action === o }, actName(o)))))),
-      rtEls.chips,
-      h("div", { class: "rt-tools" }, h("div", { class: "field" }, search)),
-      rtEls.notes,
-      h("div", { class: "rt-head", "aria-hidden": "true" }, h("span", {}), h("span", {}, t("rtColService")), h("span", {}, t("rtColConds")), h("span", {}, t("rtColDevices")), h("span", {}, t("rtColDest")), h("span", {}, t("rtColOn")), h("span", {})),
-      rtEls.list,
-      h("p", { class: "hint rt-order" }, t("rtOrderHint")),
-      h("details", { class: "rt-adv", open: R.adv, ontoggle: (e) => { R.adv = e.currentTarget.open; const sub = e.currentTarget.querySelector(".rt-adv-sub"); if (sub) sub.textContent = t(R.adv ? "rtAdvHide" : "rtAdvShow"); } },
-        h("summary", {}, icon("chevron", 16), icon("file", 16), t("rtAdv"), h("span", { class: "rt-adv-sub" }, t(R.adv ? "rtAdvHide" : "rtAdvShow"))),
-        h("p", { class: "hint" }, t("rtAdvHint")),
-        h("div", { class: "field" }, area, h("div", { class: "hint" }, t("polRulesHint"))))),
-    h("div", { class: "card" }, h("h2", {}, t("rtSettings")),
-      h("form", { onsubmit: (e) => { e.preventDefault(); rtSave(); } },
-        h("div", { class: "fields-grid" },
-          h("div", { class: "field" }, h("label", { for: "pol-pdns" }, t("polProxyDNS")), text("pol-pdns", "proxy_dns"), h("div", { class: "hint" }, t("polDnsHint"))),
-          h("div", { class: "field" }, h("label", { for: "pol-ddns" }, t("polDirectDNS")), text("pol-ddns", "direct_dns")),
-          h("div", { class: "field" }, h("label", { for: "pol-gs" }, "geosite.dat"), text("pol-gs", "geosite_url")),
-          h("div", { class: "field" }, h("label", { for: "pol-gi" }, "geoip.dat"), text("pol-gi", "geoip_url")),
-          h("div", { class: "field" }, h("label", { for: "pol-upd" }, t("polGeoEvery")),
-            h("input", { id: "pol-upd", type: "number", min: "0", max: "720", value: String(ed.geo_update_hours ?? 24), oninput: (e) => { ed.geo_update_hours = e.target.value; dirty(); } }),
-            h("div", { class: "hint" }, t("polGeoEveryHint")))),
-        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!ed.geo_keep_full, onchange: (e) => { ed.geo_keep_full = e.target.checked; rtDirty(); } }),
-          h("span", {}, h("b", {}, t("polGeoKeepFull")), h("br"), t("polGeoKeepFullHint"))),
-        h("div", { class: "rt-presets" }, h("span", { class: "rt-presets-l" }, t("rtPresetLabel")),
-          GEO_PRESET_KEYS.map((k) => h("button", { type: "button", class: "filter-chip",
-            "aria-pressed": String(ed.geosite_url === GEO_PRESETS[k][0] && ed.geoip_url === GEO_PRESETS[k][1]),
-            onclick: () => { ed.geosite_url = GEO_PRESETS[k][0]; ed.geoip_url = GEO_PRESETS[k][1]; document.getElementById("pol-gs").value = ed.geosite_url; document.getElementById("pol-gi").value = ed.geoip_url; rtDirty(); renderPresets(); } },
-          t({ loyal: "rtPresetLoyal", iplist: "rtPresetIplist", runet: "rtPresetRunet" }[k])))),
-        presetNote,
-        h("p", { class: "hint" }, t("rtPresetHint")))),
-    h("div", { class: "card" }, h("h2", {}, t("polTestTitle")),
-      h("form", { "data-nodirty": "", onsubmit: (e) => { e.preventDefault(); runTest(); } },
-        h("div", { class: "field" }, h("label", { for: "pol-q" }, t("polTestLabel")), h("input", { id: "pol-q", type: "text", class: "mono", placeholder: "www.youtube.com / 77.88.8.8", spellcheck: "false" })),
-        h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "submit" }, icon("arrow", 16), t("polTestBtn")))),
-      tr && (tr.error ? h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, tr.error))
-        : h("p", { class: "info-line" }, icon("info", 16), h("span", {}, h("b", {}, tr.query), " → ", h("b", {}, actName(tr.action) + (tr.target ? " (" + tr.target + ")" : "")), " · " + t("polBy") + " " + tr.matched_by)))),
-    h("div", { class: "card" }, h("h2", {}, t("polGeoTitle")),
-      h("div", { class: "table-scroll" }, h("table", {},
-        h("thead", {}, h("tr", {}, ["polGeoFile", "colState", "polGeoSize", "polGeoDate", "polGeoLoaded"].map((k) => h("th", { scope: "col" }, t(k))))),
-        h("tbody", {}, geoRow("geosite.dat", g.geosite, g.site_loaded), geoRow("geoip.dat", g.geoip, g.ip_loaded)))),
-      g.missing && g.missing.length > 0 && h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, t("polGeoMissing") + ": " + g.missing.join(", "))),
-      g.last_error && h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, g.last_error)),
-      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: updateGeo }, icon("restart", 16), t("polGeoUpdate")))),
-    rtEls.bar);
-  // Переключатели источников подсвечиваются по текущим ссылкам.
-  function renderPresets() {
-    page.querySelectorAll(".rt-presets .filter-chip").forEach((el, i) => { const k = GEO_PRESET_KEYS[i]; el.setAttribute("aria-pressed", String(ed.geosite_url === GEO_PRESETS[k][0] && ed.geoip_url === GEO_PRESETS[k][1])); });
-    drawPresetNote();
-  }
-  // Правила записаны тегами другого источника: предложить заменить их одной кнопкой.
-  function drawPresetNote() {
-    // у runetfreedom теги те же, что у Loyalsoldier
-    const loyal = ["loyal", "runet"].some((k) => ed.geosite_url === GEO_PRESETS[k][0] && ed.geoip_url === GEO_PRESETS[k][1]);
-    const ipl = ed.geosite_url === GEO_PRESETS.iplist[0] && ed.geoip_url === GEO_PRESETS.iplist[1];
-    const n = loyal || ipl ? retag(ipl, false) : 0;
-    if (!n) { presetNote.replaceChildren(); presetNote.hidden = true; return; }
-    presetNote.hidden = false;
-    presetNote.replaceChildren(icon("info", 16), h("span", {}, t(ipl ? "rtRetagToIpl" : "rtRetagToLoyal", { n })),
-      h("button", { type: "button", class: "btn btn-secondary btn-small", onclick: () => {
-        const done = retag(ipl, true);
-        rtChanged(); drawPresetNote();
-        say("ok", t("rtRetagDone", { n: done })); renderFlash();
-      } }, t("rtRetagBtn")));
-  }
-  drawPresetNote();
-  rtDraw(); rtBar();
-  return page;
+/* ---------- проверка маршрута ---------- */
+function pageTrace() {
+  if (!S.pol) loadPolicy(true);
+  if (!S.dev) loadDevices(true);
+  const devs = (S.dev && S.dev.devices) || [], inp = S.toolTestIn || (S.toolTestIn = { q: "", dev: "", port: "", proto: "tcp" }), tt = S.toolTest;
+  const keep = (k) => (e) => { inp[k] = e.target.value; };
+  const run = async () => {
+    const body = { query: inp.q };
+    if (inp.dev || inp.port) { body.src = inp.dev; body.port = parseInt(inp.port, 10) || 0; body.proto = inp.proto; }
+    try { S.toolTest = await api("POST", "/api/policy/test", body); } catch (e) { S.toolTest = { error: e.message }; }
+    if (onPage("trace")) renderMain();
+  };
+  const actLabel = (a) => (a ? t("polAct_" + String(a).toLowerCase()) : "—");
+  return h("div", { class: "stack" }, sectionHead("trace"),
+    panel({ hint: t("traceHint") }, h("form", { class: "trace-form", "data-nodirty": "", onsubmit: (e) => { e.preventDefault(); run(); } },
+      h("div", { class: "field" }, h("label", { for: "tt-q" }, t("polTestLabel")), h("input", { id: "tt-q", type: "text", class: "mono", placeholder: "www.youtube.com / 77.88.8.8", spellcheck: "false", "data-nodirty": "", value: inp.q, oninput: keep("q") })),
+      h("div", { class: "field" }, h("label", { for: "tt-dev" }, t("toolDevice")), h("select", { id: "tt-dev", "data-nodirty": "", onchange: keep("dev") }, h("option", { value: "" }, t("toolAnyDevice")), devs.map((d) => h("option", { value: "@" + d.id, selected: inp.dev === "@" + d.id }, d.name + " · " + d.addr)))),
+      h("div", { class: "field" }, h("label", { for: "tt-port" }, t("toolPort")), h("input", { id: "tt-port", type: "number", min: "0", max: "65535", placeholder: "443", "data-nodirty": "", value: inp.port, oninput: keep("port") })),
+      h("div", { class: "field" }, h("label", { for: "tt-proto" }, t("rtNet")), h("select", { id: "tt-proto", "data-nodirty": "", onchange: keep("proto") }, ["tcp", "udp"].map((x) => h("option", { value: x, selected: inp.proto === x }, x.toUpperCase())))),
+      h("button", { class: "btn btn-primary", type: "submit" }, icon("arrow", 16), t("polTestBtn"))),
+      tt && (tt.error ? note("error", tt.error)
+        : h("div", { class: "tool-result d-" + String(tt.action || "").toLowerCase() }, h("b", {}, tt.query), " → ", h("b", {}, actLabel(tt.action) + (tt.target ? " (" + tt.target + ")" : "")),
+          h("div", { class: "hint" }, tt.rule ? t("toolByRule", { name: tt.rule, by: tt.matched_by }) : t("polBy") + " " + (tt.matched_by === "default" ? t("monDefault") : tt.matched_by)), traceView(tt)))));
 }
 
 /* ---------- мониторинг ---------- */
 async function loadMonitor(quiet) {
   const win = S.monWin || 900;
   try { S.mon = await api("GET", "/api/monitor?window=" + win); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
-  if (S.route.page === "monitor" || S.route.page === "overview") { if (!S.busy && !document.querySelector(".row-menu[open]") && !S.monHover) renderMain(); }
+  if (onPage("monitor", "overview", "maintenance")) { if (!S.busy && !document.querySelector(".row-menu[open]") && !S.monHover) renderMain(); }
 }
 async function loadFlows(quiet) {
   try { S.flows = await api("GET", "/api/monitor/flows"); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
-  if ((S.route.page === "monitor" || S.route.page === "overview") && !S.busy && !S.monHover && !document.querySelector(".row-menu[open]")) renderMain();
-  if (S.route.page === "policy" && !S.dirty && !S.busy && !rtTyping() && !rtDialogOpen()) rtDraw();
+  if (onPage("map", "overview") && !S.busy && document.activeElement !== document.getElementById("mon-q") && !S.monHover && !document.querySelector(".row-menu[open]")) renderMain();
+  if (onPage("policy") && !S.dirty && !S.busy && !rtTyping() && !rtDialogOpen()) rtDraw();
 }
 const fmtRate = (bps) => {
   const bits = (Number(bps) || 0) * 8;
@@ -2855,109 +2707,6 @@ function monNodeInfo(n) {
   return { label: n.name === "vpn" ? t("monVpnOut") : n.name, sub: n.kind === "group" ? t("navGroups") : "", ico: icon(n.kind === "group" ? "merge" : "shield", 15), cls: "o-vpn" };
 }
 
-// Схема «устройства → правила → выходы» на SVG. Толщина потока — соединения или объём.
-function sankey(snap, mode, sel, q) {
-  const val = (x) => (mode === "bytes" ? x.bytes : x.conns);
-  let paths = snap.paths.filter((p) => val(p) > 0);
-  const nodesById = {};
-  for (const n of [...snap.devices, ...snap.rules, ...snap.outs]) nodesById[n.id] = n;
-  if (q) {
-    const ql = q.toLowerCase();
-    const hit = (id) => { const n = nodesById[id] || {}; const i = monNodeInfo(n); return (String(i.label) + " " + (n.sub || "") + " " + id).toLowerCase().includes(ql); };
-    const hosts = new Set(snap.conns.filter((c) => (c.host + " " + c.dst).toLowerCase().includes(ql)).map((c) => c.src));
-    paths = paths.filter((p) => hit(p.dev) || hit(p.rule) || hit(p.out) || [...hosts].some((h) => p.dev === "ip:" + h || (nodesById[p.dev] && nodesById[p.dev].sub === h)));
-  }
-  if (!paths.length) return h("p", { class: "hint" }, t("monNoFlows"));
-  // ограничение числа узлов в колонке: остальное — «ещё N»
-  const LIMIT = 14;
-  const cols = ["dev", "rule", "out"].map((k) => {
-    const sum = {};
-    for (const p of paths) sum[p[k]] = (sum[p[k]] || 0) + val(p);
-    const ids = Object.keys(sum).sort((a, b) => sum[b] - sum[a] || a.localeCompare(b));
-    const keep = new Set(ids.slice(0, LIMIT));
-    const rest = ids.length - keep.size;
-    return { k, ids: ids.slice(0, LIMIT).concat(rest > 0 ? ["more:" + k] : []), sum, keep, rest };
-  });
-  paths = paths.map((p) => {
-    const q2 = { ...p };
-    for (const c of cols) if (!c.keep.has(p[c.k])) q2[c.k] = "more:" + c.k;
-    return q2;
-  });
-  for (const c of cols) if (c.rest > 0) { c.sum["more:" + c.k] = 0; for (const p of paths) if (p[c.k] === "more:" + c.k) c.sum["more:" + c.k] += val(p); }
-  const total = paths.reduce((a, p) => a + val(p), 0) || 1;
-  const W = 1000, NW = 230, GAP = 10, MINH = 34;
-  const colX = [0, (W - NW) / 2, W - NW];
-  const maxN = Math.max(...cols.map((c) => c.ids.length));
-  const scaleH = Math.max(260, maxN * (MINH + GAP) + 40);
-  const pos = {};
-  cols.forEach((c, ci) => {
-    let y = 4;
-    for (const id of c.ids) {
-      const hgt = Math.max(MINH, (c.sum[id] / total) * (scaleH - c.ids.length * GAP));
-      pos[id] = { x: colX[ci], y, h: hgt, outY: y, inY: y };
-      y += hgt + GAP;
-    }
-    c.height = y;
-  });
-  const H = Math.max(...cols.map((c) => c.height)) + 4;
-  const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "sankey-svg", role: "img", "aria-label": t("monTopo") });
-  // выделение: путь выбранного узла
-  const onSel = (p) => !sel || p.dev === sel || p.rule === sel || p.out === sel;
-  const bandsG = svgEl("g", { class: "bands" }), nodesG = svgEl("g", { class: "nodes" });
-  const hue = (id) => { let s2 = 0; for (const ch of id) s2 = (s2 * 31 + ch.codePointAt(0)) % 997; return s2 % 8; };
-  // ширина потока внутри узла пропорциональна его значению
-  const band = (a, b, v, cls) => {
-    const pa = pos[a], pb = pos[b], ha = (v / cols[0].sum[a] || 0);
-    return { pa, pb, v, cls };
-  };
-  const seg = [];
-  const agg = (k1, k2) => {
-    const m = {};
-    for (const p of paths) { const key = p[k1] + "|" + p[k2]; (m[key] = m[key] || { a: p[k1], b: p[k2], v: 0, on: false }).v += val(p); if (onSel(p)) m[key].on = true; }
-    return Object.values(m).sort((x, y) => (pos[x.a].y - pos[y.a].y) || (pos[x.b].y - pos[y.b].y));
-  };
-  const nodeSum = (id, ci) => cols[ci].sum[id] || 1;
-  for (const [k1, k2, ci1, ci2] of [["dev", "rule", 0, 1], ["rule", "out", 1, 2]]) {
-    for (const l of agg(k1, k2)) {
-      const pa = pos[l.a], pb = pos[l.b];
-      const ta = (l.v / nodeSum(l.a, ci1)) * pa.h, tb = (l.v / nodeSum(l.b, ci2)) * pb.h;
-      const x0 = pa.x + NW, x1 = pb.x, y0 = pa.outY, y1 = pb.inY, xm = (x0 + x1) / 2;
-      pa.outY += ta; pb.inY += tb;
-      const d = "M" + x0 + " " + y0 + " C" + xm + " " + y0 + " " + xm + " " + y1 + " " + x1 + " " + y1 +
-        " L" + x1 + " " + (y1 + tb) + " C" + xm + " " + (y1 + tb) + " " + xm + " " + (y0 + ta) + " " + x0 + " " + (y0 + ta) + " Z";
-      const colorId = k1 === "dev" ? l.a : l.b;
-      bandsG.append(svgEl("path", { d, class: "band h" + hue(colorId) + (sel ? (l.on ? " on" : " dim") : "") + (k2 === "out" ? " to-" + ((nodesById[l.b] || {}).kind || "more") : "") }));
-    }
-  }
-  void band; void seg;
-  // узлы
-  const pick = (id) => { S.monSel = S.monSel === id ? "" : id; renderMain(); };
-  cols.forEach((c, ci) => {
-    for (const id of c.ids) {
-      const p = pos[id], n = nodesById[id];
-      const g = svgEl("g", { class: "node" + (sel && sel === id ? " sel" : "") + (sel && sel !== id && !paths.some((x) => onSel(x) && (x.dev === id || x.rule === id || x.out === id)) ? " dim" : ""), tabindex: id.startsWith("more:") ? null : "0", role: id.startsWith("more:") ? null : "button" });
-      const info = n ? monNodeInfo(n) : { label: t("monMore", { n: c.rest }) };
-      g.append(svgEl("rect", { x: p.x, y: p.y, width: NW, height: p.h, rx: 8, class: "nb " + (info.cls || "") + (ci === 0 ? " c-dev" : ci === 1 ? " c-rule" : " c-out") }));
-      const tx = svgEl("text", { x: p.x + 12, y: p.y + Math.min(p.h / 2, 22) + 4, class: "nl" });
-      tx.textContent = String(info.label || "").slice(0, 26);
-      const tv = svgEl("text", { x: p.x + NW - 10, y: p.y + Math.min(p.h / 2, 22) + 4, class: "nv", "text-anchor": "end" });
-      tv.textContent = mode === "bytes" ? fmtBytes(c.sum[id]) : String(c.sum[id]) + (ci === 2 || ci === 0 ? "" : "");
-      g.append(tx, tv);
-      if (info.sub && p.h >= 46) { const ts = svgEl("text", { x: p.x + 12, y: p.y + 38, class: "ns" }); ts.textContent = String(info.sub).slice(0, 30); g.append(ts); }
-      if (!id.startsWith("more:")) {
-        g.addEventListener("click", () => pick(id));
-        g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(id); } });
-        const tt = svgEl("title", {}); tt.textContent = info.label + (info.sub ? " · " + info.sub : "") + " — " + (mode === "bytes" ? fmtBytes(c.sum[id]) : c.sum[id] + " " + t("monConns")); g.append(tt);
-      }
-      nodesG.append(g);
-    }
-  });
-  svg.append(bandsG, nodesG);
-  return h("div", { class: "sankey" },
-    h("div", { class: "sankey-cols" }, h("span", {}, t("monDevices")), h("span", {}, t("monRules")), h("span", {}, t("monOuts"))),
-    svg);
-}
-
 // «Почему так?» у соединения: тот же разбор, что в «Инструментах», для его адреса, порта и устройства.
 const whyKey = (c) => [c.src, c.host || c.dst, c.port, c.proto].join("|");
 function whyBtn(c) {
@@ -2978,60 +2727,143 @@ function whyRow(c) {
 }
 
 function pageMonitor() {
-  const m = S.mon, f = S.flows;
-  if (!m) { loadMonitor(); return h("div", {}, heading(t("navInfra"), t("monTitle")), h("div", { class: "loading" }, t("loading"))); }
-  if (!f) loadFlows(true);
-  const win = S.monWin || 900;
-  const setWin = (v) => { S.monWin = v; loadMonitor(); };
-  const mode = S.monMode === "bytes" && f && f.bytes ? "bytes" : "conns";
-  const q = S.monQ || "";
-  const search = h("input", { type: "search", id: "mon-q", "data-keep": "", "data-nodirty": "", placeholder: t("monSearch"), "aria-label": t("monSearch"), value: q, autocomplete: "off",
-    oninput: (e) => { S.monQ = e.target.value; clearTimeout(S.monQT); S.monQT = setTimeout(() => { renderMain(); const el = document.getElementById("mon-q"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); } });
-  const groupsN = f ? f.outs.filter((o) => o.kind === "group").length : 0;
+  const m = S.mon;
+  if (!m) { loadMonitor(); return loadingPage("monitor"); }
+  return h("div", { class: "stack" }, sectionHead("monitor"),
+    h("div", { class: "card" }, ovTraffic(m, true)),
+    panel({ title: t("ovLoad"), hint: t("ovLoadHint"), actions: loadHead(m.load || []) }, loadChart(m.load || [])));
+}
+
+/* ---------- карта соединений ---------- */
+// Устройства → правила → выходы. Карточки стоят в сетке, линии проводятся между ними по фактическому
+// положению (как на карте сети панели), поэтому размер карточки не зависит от числа соединений.
+const MAP_LIMIT = 40;
+function mapModel(f, all) {
+  const cols = { dev: new Map(), rule: new Map(), out: new Map() };
+  for (const n of f.devices) cols.dev.set(n.id, n);
+  for (const n of f.rules) cols.rule.set(n.id, n);
+  for (const n of f.outs) cols.out.set(n.id, n);
+  if (all) { // настроенное, но сейчас без трафика
+    const seen = new Set(f.devices.map((d) => d.sub || d.name));
+    for (const d of (S.dev && S.dev.devices) || []) if (!cols.dev.has("dev:" + d.id) && !seen.has(d.addr)) cols.dev.set("dev:" + d.id, { id: "dev:" + d.id, name: d.name, sub: d.addr, kind: d.kind, conns: 0, bytes: 0, idle: true });
+    for (const g of (S.grp && S.grp.groups) || []) if (!cols.out.has("out:" + g.name)) cols.out.set("out:" + g.name, { id: "out:" + g.name, name: g.name, kind: "group", conns: 0, bytes: 0, idle: true });
+    for (const p of profiles()) if (!cols.out.has("out:" + p.name)) cols.out.set("out:" + p.name, { id: "out:" + p.name, name: p.name, kind: "tunnel", conns: 0, bytes: 0, idle: true });
+  }
+  return cols;
+}
+const mapTone = (o) => (!o ? "idle" : o.kind === "direct" ? "direct" : o.kind === "drop" ? "drop" : "vpn");
+function pageMap() {
+  const f = S.flows;
+  if (!f) { loadFlows(); return loadingPage("map"); }
+  if (!S.dev) loadDevices(true);
+  if (!S.grp) loadGroups(true);
+  if (f.source === "none") return h("div", { class: "stack" }, sectionHead("map"), note("warn", t("monNoConntrack")));
+  if (!f.total && !profiles().length) return h("div", { class: "stack" }, sectionHead("map"), panel({}, h("div", { class: "empty" }, icon("monitor", 32), h("strong", {}, t("mapEmpty")), h("p", {}, t("mapEmptyHint")))));
+  const all = S.mapAll !== false, cols = mapModel(f, all), q = (S.monQ || "").trim().toLowerCase(), out = S.mapOut || "";
+  const info = {};
+  for (const m of Object.values(cols)) for (const n of m.values()) info[n.id] = monNodeInfo(n);
+  if (S.monSel && !info[S.monSel]) S.monSel = "";
+  const sel = S.monSel || "";
+  const nodeHit = (id) => (String(info[id].label) + " " + (info[id].sub || "") + " " + (cols.dev.get(id) || {}).sub).toLowerCase().includes(q);
+  const srcHit = new Set(q ? f.conns.filter((c) => (c.host + " " + c.dst).toLowerCase().includes(q)).map((c) => c.src) : []);
+  const devSrc = (id) => (id.startsWith("ip:") ? id.slice(3) : (cols.dev.get(id) || {}).sub);
+  const paths = f.paths.filter((p) => info[p.dev] && info[p.rule] && info[p.out] && (!out || mapTone(cols.out.get(p.out)) === out) && (!q || nodeHit(p.dev) || nodeHit(p.rule) || nodeHit(p.out) || srcHit.has(devSrc(p.dev))));
+  const used = new Set(paths.flatMap((p) => [p.dev, p.rule, p.out]));
+  const on = new Set(sel ? paths.filter((p) => p.dev === sel || p.rule === sel || p.out === sel).flatMap((p) => [p.dev, p.rule, p.out]) : []);
+  if (sel) on.add(sel);
+  const pick = (id) => { S.monSel = S.monSel === id ? "" : id; renderMain(); };
+  const outOf = {}; // куда уходит бо́льшая часть узла: цвет точки
+  for (const p of paths) for (const id of [p.dev, p.rule]) { const o = outOf[id] || (outOf[id] = {}); const tn = mapTone(cols.out.get(p.out)); o[tn] = (o[tn] || 0) + p.conns; }
+  const toneOf = (id) => (cols.out.has(id) ? (cols.out.get(id).idle && !used.has(id) ? "idle" : mapTone(cols.out.get(id))) : Object.entries(outOf[id] || { idle: 1 }).sort((a, b) => b[1] - a[1])[0][0]);
+  const card = (n) => {
+    const i = info[n.id], pr = n.id.startsWith("out:") && profiles().find((p) => p.name === n.name), hs2 = pr && agg(pr).hs;
+    const idle = !used.has(n.id);
+    const sub = pr ? (pr.up ? (hs2 ? fmtAgo(hs2) : t("stWaiting")) : t("stopped")) : n.id.startsWith("dev:") || n.id.startsWith("ip:") ? (n.sub && n.sub !== i.label ? n.sub : "") : n.kind === "group" ? t("mapGroup") : i.sub;
+    return h("button", { type: "button", class: "tm-node" + (idle ? " is-idle" : "") + (sel ? (on.has(n.id) ? " is-on" : " is-dim") : ""), "data-id": n.id, "aria-pressed": String(sel === n.id), onclick: () => pick(n.id) },
+      h("span", { class: "tm-ic" }, i.tile || i.ico), h("span", { class: "tm-name" }, i.label), h("b", { title: t("monStatConns") }, idle ? "—" : String(n.conns)),
+      h("small", {}, h("i", { class: "tm-dot tm-b-" + toneOf(n.id) }), h("em", {}, sub || "\u00a0"), f.bytes && !idle ? h("span", {}, fmtBytes(n.bytes)) : null));
+  };
+  const column = (key, title) => {
+    const list = [...cols[key].values()].filter((n) => used.has(n.id) || (!q && !out && n.idle)).sort((a, b) => (used.has(b.id) ? 1 : 0) - (used.has(a.id) ? 1 : 0) || b.conns - a.conns || String(a.name).localeCompare(b.name));
+    return h("div", { class: "tm-col", "data-col": key }, h("div", { class: "tm-cap" }, title, h("span", {}, String(list.length))), list.slice(0, MAP_LIMIT).map(card), list.length > MAP_LIMIT && h("p", { class: "hint" }, t("monMore", { n: list.length - MAP_LIMIT })));
+  };
+  const lines = svgEl("svg", { class: "tm-lines", "aria-hidden": "true" });
+  const board = h("div", { class: "tm-board" }, lines, column("dev", t("monDevices")), column("rule", t("monRules")), column("out", t("monOuts")));
+  const pan = h("div", { class: "tm-pan" }, board);
+  const tot = Math.max(1, ...paths.map((p) => p.conns));
+  const draw = () => {
+    if (!board.isConnected) return;
+    const box = board.getBoundingClientRect(), nodes = {};
+    for (const el of board.querySelectorAll(".tm-node")) nodes[el.dataset.id] = el.getBoundingClientRect();
+    lines.setAttribute("viewBox", "0 0 " + box.width + " " + box.height);
+    const seg = {};
+    for (const p of paths) for (const [a, b] of [[p.dev, p.rule], [p.rule, p.out]]) {
+      if (!nodes[a] || !nodes[b]) continue;
+      const tn = mapTone(cols.out.get(p.out)), k = a + "|" + b + "|" + tn, s2 = seg[k] || (seg[k] = { a, b, tn, v: 0, on: false });
+      s2.v += p.conns; if (sel && (p.dev === sel || p.rule === sel || p.out === sel)) s2.on = true;
+    }
+    const multi = {}; // несколько цветов между одной парой карточек — рядом, а не друг на друге
+    lines.replaceChildren(...Object.values(seg).sort((a, b) => a.on - b.on).map((x) => {
+      const ra = nodes[x.a], rb = nodes[x.b], key = x.a + "|" + x.b, shift = 6 * (multi[key] = (multi[key] ?? -1) + 1);
+      const x1 = ra.right - box.left, y1 = ra.top + ra.height / 2 - box.top + shift, x2 = rb.left - box.left, y2 = rb.top + rb.height / 2 - box.top + shift, mid = (x1 + x2) / 2;
+      return svgEl("path", { d: `M${x1} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`, class: "tm-l tm-l-" + x.tn + (sel ? (x.on ? " tm-on" : " tm-dim") : ""), "stroke-width": (1.6 + 4.4 * Math.sqrt(x.v / tot)).toFixed(1) });
+    }));
+  };
+  requestAnimationFrame(draw);
+  if (window.ResizeObserver) { if (S.mapRO) S.mapRO.disconnect(); S.mapRO = new ResizeObserver(draw); S.mapRO.observe(board); }
+  const search = h("input", { type: "search", id: "mon-q", "data-keep": "", "data-nodirty": "", placeholder: t("monSearch"), "aria-label": t("monSearch"), value: S.monQ || "", autocomplete: "off",
+    oninput: (e) => { S.monQ = e.target.value; clearTimeout(S.monQT); S.monQT = setTimeout(() => { if (!onPage("map")) return; renderMain(); const el = document.getElementById("mon-q"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); } });
+  const chip = (v, label) => h("button", { type: "button", class: "filter-chip", "aria-pressed": String(out === v), onclick: () => { S.mapOut = v; renderMain(); } }, v && h("i", { class: "tm-dot tm-b-" + v }), label);
+  return h("div", { class: "stack" }, sectionHead("map"),
+    panel({ hint: t("mapHint") },
+      h("div", { class: "toolbar" }, h("label", { class: "search" }, icon("search", 16), search), h("div", { class: "filter-chips", role: "group", "aria-label": t("monOuts") }, chip("", t("fltAll")), chip("vpn", t("mapVpn")), chip("direct", t("monDirect")), chip("drop", t("monDrop"))),
+        h("label", { class: "inline-field" }, h("span", {}, t("mapIdle")), sw("map-idle", all, (v) => { S.mapAll = v; renderMain(); }, { "data-nodirty": "" }))),
+      h("div", { class: "tm-wrap" }, pan, mapSide(f, cols, info, paths, sel, pick)),
+      h("p", { class: "hint" }, t("mapLegend"), f.bytes ? "" : " " + t("monNoBytes"))),
+    mapTable(f, cols, sel, q, out));
+}
+// Правая панель карты: сводка или подробности выбранной карточки.
+function mapSide(f, cols, info, paths, sel, pick) {
+  const line = (l, v, id) => h(id ? "button" : "div", { class: "tm-line", type: id ? "button" : null, onclick: id ? () => pick(id) : null }, h("span", {}, l), h("b", {}, v));
+  const top = (key) => { const m = {}; for (const p of paths) if (!sel || p.dev === sel || p.rule === sel || p.out === sel) m[p[key]] = (m[p[key]] || 0) + p.conns; return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6); };
+  const block = (title, key) => { const l = top(key); return l.length > 0 && [h("h3", {}, title), l.map(([id, n]) => line(info[id].label, String(n), id))]; };
+  const bp = f.by_proto || {};
+  if (!sel) return h("aside", { class: "tm-side" }, h("h2", {}, t("mapSummary")), line(t("ovConns"), String(f.total)), line("TCP / UDP", (bp.tcp || 0) + " / " + (bp.udp || 0)),
+    ["vpn", "direct", "drop"].map((k) => { const n = f.paths.filter((p) => mapTone(cols.out.get(p.out)) === k).reduce((q, p) => q + p.conns, 0); return n > 0 && line(k === "vpn" ? t("mapVpn") : k === "direct" ? t("monDirect") : t("monDrop"), String(n)); }),
+    block(t("monOuts"), "out"), h("p", { class: "hint" }, t("mapPick")));
+  const n = cols.dev.get(sel) || cols.rule.get(sel) || cols.out.get(sel), kind = cols.dev.has(sel) ? "dev" : cols.rule.has(sel) ? "rule" : "out";
+  const pr = kind === "out" && profiles().find((p) => p.name === n.name), a = pr && agg(pr);
+  const href = kind === "dev" ? (sel.startsWith("dev:") ? null : "#/devices") : kind === "rule" ? "#/policy" : pr ? "#/p/" + encodeURIComponent(pr.name) : n.kind === "group" ? "#/groups" : null;
+  return h("aside", { class: "tm-side" }, h("div", { class: "tm-side-h" }, h("h2", {}, info[sel].label), h("button", { type: "button", class: "icon-btn", "aria-label": t("close"), title: t("close"), onclick: () => pick(sel) }, icon("x", 15))),
+    n.sub && n.sub !== info[sel].label && line(t(kind === "dev" ? "devAddr" : "rtColConds"), n.sub), line(t("ovConns"), String(n.conns || 0)), f.bytes && line(t("monColBytes"), fmtBytes(n.bytes || 0)),
+    pr && [line(t("colState"), tunnelState(pr).label), line(t("handshake"), a.hs ? fmtAgo(a.hs) : t("never")), line(t("colTraffic"), "↓ " + fmtBytes(a.rx) + " ↑ " + fmtBytes(a.tx))],
+    kind !== "dev" && block(t("monDevices"), "dev"), kind !== "rule" && block(t("monRules"), "rule"), kind !== "out" && block(t("monOuts"), "out"),
+    href && h("a", { class: "btn btn-secondary", href }, t(kind === "dev" ? "mapName" : "manage")));
+}
+function mapTable(f, cols, sel, q, out) {
   // соединения одного устройства к одному адресу и порту — одной строкой
-  const grouped = {};
-  for (const c of f ? f.conns : []) {
-    if (q && ![c.device, c.src, c.dst, c.host, c.rule, c.out].join(" ").toLowerCase().includes(q.toLowerCase())) continue;
+  const grouped = {}, node = cols.dev.get(sel) || cols.rule.get(sel) || cols.out.get(sel);
+  const selHit = (c) => !node || (cols.dev.has(sel) ? c.device === node.name || c.src === node.sub || sel === "ip:" + c.src : cols.rule.has(sel) ? (sel === "rule:default" ? !c.rule : c.rule === node.name) : c.out === node.name || c.out === node.kind);
+  for (const c of f.conns) {
+    if (!selHit(c) || (out && out !== (c.out === "direct" ? "direct" : c.out === "drop" ? "drop" : "vpn"))) continue;
+    if (q && ![c.device, c.src, c.dst, c.host, c.rule, c.out].join(" ").toLowerCase().includes(q)) continue;
     const k = [c.src, c.host || c.dst, c.port, c.proto, c.rule, c.out].join("|");
     const g = grouped[k] || (grouped[k] = { ...c, n: 0, bytes: 0, dsts: new Set() });
     g.n++; g.bytes += c.bytes || 0; g.dsts.add(c.dst);
   }
   const conns = Object.values(grouped).sort((a, b) => (f.bytes ? b.bytes - a.bytes : 0) || b.n - a.n);
-  return h("div", {},
-    heading(t("navInfra"), t("monTitle"), t("monSub")),
-    h("div", { class: "card" },
-      h("div", { class: "heading-row" }, h("h2", {}, icon("activity", 18), " ", t("monTraffic")),
-        h("select", { class: "cell-input", "data-nodirty": "", "aria-label": t("monTraffic"), onchange: (e) => setWin(+e.target.value) },
-          MON_WINDOWS().map(([v, l]) => h("option", { value: v, selected: String(win) === v }, l)))),
-      trafficHead(m.traffic), trafficChart(m.traffic)),
-    ovLoadSystem(),
-    h("div", { class: "card" },
-      h("div", { class: "heading-row" }, h("h2", {}, t("monTopo")),
-        f && f.bytes ? h("div", { class: "seg" },
-          h("button", { type: "button", "aria-pressed": String(mode === "conns"), onclick: () => { S.monMode = "conns"; renderMain(); } }, t("monByConns")),
-          h("button", { type: "button", "aria-pressed": String(mode === "bytes"), onclick: () => { S.monMode = "bytes"; renderMain(); } }, t("monByBytes"))) : null),
-      !f ? h("div", { class: "loading" }, t("loading"))
-        : f.source === "none" ? h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, t("monNoConntrack")))
-          : [h("div", { class: "field mon-search" }, search),
-            h("div", { class: "mon-stats" },
-              h("span", {}, icon("devices", 16), h("b", {}, String(f.devices.length)), t("monStatDev")),
-              h("span", {}, icon("route", 16), h("b", {}, String(f.rules.length)), t("monStatRules")),
-              h("span", {}, icon("layers", 16), h("b", {}, String(f.outs.length)), t("monStatOuts") + (groupsN ? " · " + groupsN + " " + t("navGroups").toLowerCase() : "")),
-              h("span", {}, icon("link", 16), h("b", {}, String(f.total)), t("monStatConns"))),
-            sankey(f, mode, S.monSel || "", q),
-            h("p", { class: "hint" }, t("monSelHint"), f.bytes ? "" : " " + t("monNoBytes"))]),
-    f && f.source !== "none" && h("div", { class: "card" }, h("h2", {}, t("monConnTitle")),
-      conns.length ? h("div", { class: "table-scroll" }, h("table", { class: "mon-conns" },
-        h("thead", {}, h("tr", {}, [t("monColDev"), t("monColDst"), t("monColN"), t("monColRule"), t("monColOut"), t("monColBytes"), ""].map((x) => h("th", { scope: "col" }, x || h("span", { class: "sr-only" }, t("monWhy")))))),
-        h("tbody", {}, conns.slice(0, 60).map((c) => [h("tr", {},
-          h("td", {}, c.device, c.device !== c.src ? h("div", { class: "sub mono" }, c.src) : null),
-          h("td", {}, c.host || h("span", { class: "mono" }, c.dst), h("div", { class: "sub mono" }, (c.host ? [...c.dsts].slice(0, 2).join(", ") + (c.dsts.size > 2 ? "…" : "") + " · " : "") + c.proto + "/" + c.port)),
-          h("td", { class: "mono" }, String(c.n)),
-          h("td", {}, c.rule || h("span", { class: "muted" }, t("monDefault"))),
-          h("td", {}, c.out === "direct" ? t("monDirect") : c.out === "drop" ? t("monDrop") : c.out === "vpn" ? t("monVpnOut") : c.out),
-          h("td", { class: "mono" }, f.bytes ? fmtBytes(c.bytes) : "—"),
-          h("td", {}, whyBtn(c))), whyRow(c)]))),
-        conns.length > 60 && h("p", { class: "hint" }, t("monShown", { n: 60, m: conns.length }))) : h("p", { class: "hint" }, t("monNoFlows"))));
+  return panel({ title: t("monConnTitle"), hint: node ? t("mapFiltered", { name: monNodeInfo(node).label }) : null, cls: "pnl-table" },
+    conns.length ? [h("div", { class: "table-scroll" }, h("table", { class: "mon-conns" },
+      h("thead", {}, h("tr", {}, [t("monColDev"), t("monColDst"), t("monColN"), t("monColRule"), t("monColOut"), t("monColBytes"), ""].map((x) => h("th", { scope: "col" }, x || h("span", { class: "sr-only" }, t("monWhy")))))),
+      h("tbody", {}, conns.slice(0, 60).map((c) => [h("tr", {},
+        h("td", {}, c.device, c.device !== c.src ? h("div", { class: "sub mono" }, c.src) : null),
+        h("td", {}, c.host || h("span", { class: "mono" }, c.dst), h("div", { class: "sub mono" }, (c.host ? [...c.dsts].slice(0, 2).join(", ") + (c.dsts.size > 2 ? "…" : "") + " · " : "") + c.proto + "/" + c.port)),
+        h("td", { class: "num" }, String(c.n)),
+        h("td", {}, c.rule || h("span", { class: "muted" }, t("monDefault"))),
+        h("td", {}, c.out === "direct" ? t("monDirect") : c.out === "drop" ? t("monDrop") : c.out === "vpn" ? t("monVpnOut") : c.out),
+        h("td", { class: "num" }, f.bytes ? fmtBytes(c.bytes) : "—"),
+        h("td", {}, whyBtn(c))), whyRow(c)])))),
+    conns.length > 60 && h("p", { class: "hint" }, t("monShown", { n: 60, m: conns.length }))] : h("p", { class: "hint pad" }, t("monNoFlows")));
 }
 
 /* ---------- устройства ---------- */
@@ -3055,7 +2887,7 @@ async function loadDevices(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if ((S.route.page === "devices" || S.route.page === "tools") && !S.dirty && !S.busy) renderMain();
+  if (onPage("devices", "trace") && !S.dirty && !S.busy && !rtTyping()) renderMain();
 }
 // Сколько правил ссылается на устройство (по тексту правил, если он уже загружен).
 function devRefCount(id) {
@@ -3064,7 +2896,7 @@ function devRefCount(id) {
   return (txt.match(re) || []).length;
 }
 function pageDevices() {
-  if (!S.dev || !S.devEdit) { loadDevices(); return h("div", {}, heading(t("navInfra"), t("devTitle")), h("div", { class: "loading" }, t("loading"))); }
+  if (!S.dev || !S.devEdit) { loadDevices(); return loadingPage("devices"); }
   if (!S.pol) loadPolicy(true);
   const ed = S.devEdit;
   const dirty = () => { S.dirty = true; };
@@ -3073,19 +2905,19 @@ function pageDevices() {
     S.devEdit = S.dev.devices.map((d) => ({ ...d }));
   }, t("devSaved"));
   const leases = () => act(async () => { S.leases = (await api("GET", "/api/devices/leases")).leases || []; S.leasePick = {}; });
-  const row = (d, i) => h("tr", {},
+  const line = (d) => h("tr", {},
     h("td", { class: "dev-kind" }, h("label", { class: "dev-kind-sel" }, devIcon(d.kind, 18),
       h("select", { "aria-label": t("devKind") + ": " + (d.name || d.addr), onchange: (e) => { d.kind = e.target.value; dirty(); renderMain(); } },
         DEV_KINDS.map((k) => h("option", { value: k, selected: d.kind === k }, t("devKind_" + k)))))),
     h("td", {}, h("input", { type: "text", value: d.name || "", maxlength: "40", "aria-label": t("devName"), placeholder: t("devName"), oninput: (e) => { d.name = e.target.value; dirty(); } })),
     h("td", {}, h("input", { type: "text", class: "mono", value: d.addr || "", "aria-label": t("devAddr"), placeholder: "192.168.1.10", spellcheck: "false", oninput: (e) => { d.addr = e.target.value; dirty(); } })),
     h("td", { class: "dev-used" }, d.id && devRefCount(d.id) ? h("span", { class: "pill pill-idle" }, t("devUsed", { n: devRefCount(d.id) })) : ""),
-    h("td", { class: "dev-act" }, h("button", { type: "button", class: "icon-btn", "aria-label": t("devRemove", { name: d.name || d.addr || "" }), title: t("delete"),
-      onclick: () => askDelete("device", d.id, d.name || d.addr || "—", () => { const k = ed.indexOf(d); if (k >= 0) ed.splice(k, 1); dirty(); renderMain(); }, { later: true }) }, icon("trash", 16))));
+    h("td", { class: "dev-act" }, h("div", { class: "row-actions" }, h("button", { type: "button", class: "icon-btn", "aria-label": t("devRemove", { name: d.name || d.addr || "" }), title: t("delete"),
+      onclick: () => askDelete("device", d.id, d.name || d.addr || "—", () => { const k = ed.indexOf(d); if (k >= 0) ed.splice(k, 1); dirty(); renderMain(); }, { later: true }) }, icon("trash", 16)))));
   const have = new Set(ed.map((d) => String(d.addr).trim()));
   const fresh = (S.leases || []).filter((l) => !have.has(l.addr));
-  const leaseCard = S.leases && h("div", { class: "card" }, h("h2", {}, t("devLeasesTitle")),
-    fresh.length ? [h("p", { class: "hint" }, t("devLeasesHint")),
+  const leaseCard = S.leases && panel({ title: t("devLeasesTitle"), hint: fresh.length ? t("devLeasesHint") : null, cls: "pnl-table" },
+    fresh.length ? [
       h("div", { class: "table-scroll" }, h("table", { class: "dev-leases" }, h("tbody", {}, fresh.map((l) => {
         const name = l.comment || l.host_name || l.addr;
         return h("tr", {},
@@ -3098,19 +2930,16 @@ function pageDevices() {
         S.leases = null; dirty(); renderMain();
       } }, icon("plus", 16), t("devLeasesAdd")))]
       : h("p", { class: "hint" }, t("devLeasesNone")));
-  return h("div", {},
-    heading(t("navInfra"), t("devTitle"), t("devSub")),
-    h("div", { class: "card" },
-      h("div", { class: "heading-row" }, h("h2", {}, t("devListTitle")),
-        h("div", { class: "actions" },
-          h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: leases }, icon("download", 16), t("devFromDhcp")),
-          h("button", { class: "btn btn-primary", type: "button", onclick: () => { ed.push({ id: "", name: "", addr: "", kind: "pc" }); dirty(); renderMain(); setTimeout(() => { const ins = document.querySelectorAll(".dev-table tbody tr:last-child input"); if (ins[0]) ins[0].focus(); }); } }, icon("plus", 16), t("devAdd")))),
-      ed.length ? h("div", { class: "table-scroll" }, h("table", { class: "dev-table" },
-        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, t("devKind")), h("th", { scope: "col" }, t("devName")), h("th", { scope: "col" }, t("devAddr")), h("th", {}), h("th", {}))),
-        h("tbody", {}, ed.map(row)))) : h("p", { class: "hint" }, t("devEmpty")),
-      h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("devHint"))),
-      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "button", disabled: S.busy, onclick: save }, icon("check", 16), t("devSave")))),
-    leaseCard);
+  const add = () => { ed.push({ id: "", name: "", addr: "", kind: "pc" }); dirty(); renderMain(); setTimeout(() => { const ins = document.querySelectorAll(".dev-table tbody tr:last-child input"); if (ins[0]) ins[0].focus(); }); };
+  const reset = () => { S.devEdit = S.dev.devices.map((d) => ({ ...d })); };
+  const dhcp = h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || S.dirty, onclick: leases }, icon("download", 16), t("devFromDhcp"));
+  const addB = h("button", { class: "btn btn-primary", type: "button", onclick: add }, icon("plus", 16), t("devAdd"));
+  return h("div", { class: "stack" }, sectionHead("devices"), leaseCard,
+    ed.length ? panel({ hint: t("devHint"), actions: [dhcp, addB], cls: "pnl-table" }, h("div", { class: "table-scroll" }, h("table", { class: "tbl-form dev-table" },
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, t("devKind")), h("th", { scope: "col" }, t("devName")), h("th", { scope: "col" }, t("devAddr")), h("th", {}), h("th", {}))),
+      h("tbody", {}, ed.map(line)))))
+      : panel({}, h("div", { class: "empty" }, icon("devices", 32), h("strong", {}, t("devNone")), h("p", {}, t("devSub")), h("div", { class: "actions" }, dhcp, addB))),
+    savebar(save, revertPage(reset)));
 }
 
 /* ---------- интеграция с RouterOS ---------- */
@@ -3121,7 +2950,7 @@ async function loadRouter(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (S.route.page === "router" && !S.dirty && !S.busy) renderMain();
+  if (onPage("router") && !S.dirty && !S.busy && !rtTyping()) renderMain();
 }
 
 function rosScript(ed, st) {
@@ -3173,101 +3002,66 @@ async function copyText(text, node) {
   } catch (e) { return false; }
 }
 
-function pageRouter() {
-  if (!S.ros || !S.rosEdit) { loadRouter(); return h("div", {}, heading(t("navSystem"), t("rosTitle")), h("div", { class: "loading" }, t("loading"))); }
-  const v = S.ros, st = v.status || {}, ed = S.rosEdit, bgp = st.bgp || {};
+function pageRouter(r) {
+  const head = () => heading(t("console") + " / " + t("navSystem"), "RouterOS", t("rosSub"));
+  if (!S.ros || !S.rosEdit) { loadRouter(); return h("div", {}, head(), h("div", { class: "loading" }, t("loading"))); }
+  const v = S.ros, st = v.status || {}, ed = S.rosEdit, bgp = st.bgp || {}, sv = v.settings || {};
   const dirty = () => { S.dirty = true; };
-  const field = (id, key, label, opts = {}) => h("div", { class: "field" }, h("label", { for: id }, label),
-    h("input", { id, type: opts.type || "text", class: opts.mono === false ? "" : "mono", value: ed[key] == null ? "" : String(ed[key]), placeholder: opts.ph || "",
-      autocomplete: opts.type === "password" ? "new-password" : "off", spellcheck: "false",
-      oninput: (e) => { ed[key] = opts.num ? (parseInt(e.target.value, 10) || 0) : e.target.value; dirty(); } }),
-    opts.hint && h("div", { class: "hint" }, opts.hint));
+  const inp = (id, key, opts = {}) => h("input", { id, type: opts.num ? "number" : opts.type || "text", class: opts.num ? "" : "mono", value: ed[key] == null ? "" : String(ed[key]), placeholder: opts.ph || "",
+    autocomplete: opts.type === "password" ? "new-password" : "off", spellcheck: "false", oninput: (e) => { ed[key] = opts.num ? (parseInt(e.target.value, 10) || 0) : e.target.value; dirty(); } });
+  const errs = (e) => new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message);
   const body = () => { const b = { ...ed }; delete b.pass_set; return b; };
-  const save = () => act(async () => {
-    try { S.ros = await api("PUT", "/api/router", body()); } catch (e) { throw new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message); }
-    S.rosEdit = { ...S.ros.settings, pass: "" };
-  }, t("rosSaved"));
-  const test = () => act(async () => {
-    try { const r = await api("POST", "/api/router/test", body()); return r.router; } catch (e) { throw new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message); }
-  }, (who) => t("rosTestOk", { who }));
+  const reset = () => { S.rosEdit = { ...S.ros.settings, pass: "" }; };
+  const save = () => act(async () => { try { S.ros = await api("PUT", "/api/router", body()); } catch (e) { throw errs(e); } reset(); }, t("rosSaved"));
+  // Проверка не сохраняет введённое: пометка о несохранённых правках остаётся.
+  const test = () => { const was = S.dirty; act(async () => { try { return (await api("POST", "/api/router/test", body())).router; } catch (e) { throw errs(e); } }, (who) => t("rosTestOk", { who })).then(() => { if (was) { S.dirty = true; renderMain(); } }); };
   const syncNow = () => act(async () => { S.ros = await api("POST", "/api/router/sync"); }, t("rosSynced"));
   const modeName = (m) => t("rosMode_" + m);
-  const bgpPill = { established: "pill-on", error: "pill-off", connecting: "pill-warn" }[bgp.state] || "pill-idle";
-
-  // Настройка роутера одной командой: состояние выбора живёт отдельно от формы подключения.
-  // Имя списка берётся из сохранённых настроек (v.settings), а не из формы: роутер должен получить то,
-  // с чем контейнер реально синхронизирует список, даже если в форме пока не сохранённая правка.
-  const su = S.rosSetup || (S.rosSetup = { all: false, iif: "" }), sv = v.settings || {};
-  const setupCard = () => {
-    const cmdText = () => rosFetchCmd(v.setup, sv, st, su);
-    const pre = h("pre", { class: "code", id: "ros-su-cmd" }, cmdText() || "—");
-    const bad = h("div", { class: "hint", id: "ros-su-bad", hidden: !!cmdText() }, t("rosSetupBad"));
-    const redraw = () => { const c = cmdText(); pre.textContent = c || "—"; bad.hidden = !!c; };
-    const copy = async () => {
-      const c = cmdText();
-      if (!c) return;
-      const ok = await copyText(c, pre);
-      say(ok ? "ok" : "error", t(ok ? "rosSetupCopied" : "rosSetupCopyFail"));
-      renderFlash();
-    };
-    return h("div", { class: "card", id: "ros-setup" }, h("h2", {}, t("rosSetupTitle")), h("p", { class: "card-hint" }, t("rosSetupSub")),
-      h("div", { class: "fields-grid" },
-        h("div", { class: "field" }, h("label", { for: "ros-su-mode" }, t("rosSetupMode")),
-          h("select", { id: "ros-su-mode", onchange: (e) => { su.all = e.target.value === "all"; redraw(); } },
-            h("option", { value: "list", selected: !su.all }, t("rosSetupModeList", { list: (sv.address_list || "").trim() || "awg31" })),
-            h("option", { value: "all", selected: su.all }, t("rosSetupModeAll")))),
-        h("div", { class: "field" }, h("label", { for: "ros-su-iif" }, t("rosSetupIIF")),
-          h("input", { id: "ros-su-iif", class: "mono", type: "text", value: su.iif, autocomplete: "off", spellcheck: "false", maxlength: 64,
-            oninput: (e) => { su.iif = e.target.value; redraw(); } }),
-          h("div", { class: "hint" }, t("rosSetupIIFHint")))),
-      bad, pre,
-      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", id: "ros-su-copy", onclick: copy }, icon("copy", 16), t("rosSetupCopy"))),
-      h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("rosSetupNote"))));
+  const linked = sv.pass_set && sv.mode !== "off";
+  const secs = {
+    state: () => [
+      !linked && panel({}, h("div", { class: "empty" }, icon("link", 28), h("strong", {}, t("rosNotLinked")), h("p", {}, t("rosNotLinkedHint")), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/router/connect" }, t("rosGoConnect"))))),
+      linked && panel({ title: t("tabState"), hint: st.router || t("rosNoRouter"), actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || S.dirty, onclick: syncNow }, icon("restart", 16), t("rosSyncNow")) },
+        st.last_error && note("error", st.last_error),
+        defs([t("rosModeLabel"), modeName(st.mode || sv.mode)], [t("rosStatic"), String(st.static || 0), st.dropped ? t("rosDropped", { n: st.dropped }) : t("rosStaticNote")],
+          [t("rosDynamic"), String(st.dynamic || 0), t("rosDynamicNote")], [t("rosDomains"), String(st.domains || 0), st.forward_to ? t("rosFwdTo", { ip: st.forward_to }) : t("rosDnsOff")])),
+      linked && sv.mode === "bgp" && panel({ title: "BGP" }, defs([t("colState"), h("span", { class: "pill " + ({ established: "pill-on", error: "pill-off", connecting: "pill-warn" }[bgp.state] || "pill-idle") }, t("rosBgp_" + (bgp.state || "idle")))],
+        [t("rosAnnounced"), String(bgp.announced || 0)], bgp.last_error && [t("rosBgpErr"), bgp.last_error]))],
+    connect: () => panel({ title: t("rosConnect"), hint: t("rosConnectHint"), actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: test }, icon("activity", 16), t("rosTest")) },
+      rows(null, row("ros-url", t("rosURL"), t("rosURLHint"), inp("ros-url", "url", { ph: "https://192.168.253.1" })), row("ros-user", t("rosUser"), null, inp("ros-user", "user")),
+        row("ros-pass", t("rosPass"), t("rosPassHint"), inp("ros-pass", "pass", { type: "password", ph: sv.pass_set ? t("rosPassKept") : "" })),
+        row("ros-pin", t("rosPin"), t("rosPinHint"), inp("ros-pin", "pin_sha256", { ph: "sha256//…" })),
+        row("ros-ins", t("rosInsecure"), t("rosInsecureHint"), sw("ros-ins", ed.insecure, (on) => { ed.insecure = on; dirty(); }))),
+      more("ros-user", t("rosOnRouter"), t("rosOnRouterSub"), h("pre", { class: "code" }, rosScript(ed, st)))),
+    sync: () => panel({ title: t("rosSyncT"), hint: t("rosModeHint_" + ed.mode) },
+      rows(null, row("ros-mode", t("rosModeLabel"), null, h("select", { id: "ros-mode", onchange: (e) => { ed.mode = e.target.value; dirty(); renderMain(); } }, ["off", "address_list", "bgp"].map((m) => h("option", { value: m, selected: ed.mode === m }, modeName(m))))),
+        row("ros-list", t("rosList"), t("rosListHint"), inp("ros-list", "address_list")),
+        row("ros-dns", t("rosSyncDNS"), t("rosSyncDNSHint"), sw("ros-dns", ed.sync_dns, (on) => { ed.sync_dns = on; dirty(); }))),
+      ed.mode === "bgp" && rows("BGP", row("ros-las", t("rosLocalAS"), null, inp("ros-las", "bgp_local_as", { num: true })), row("ros-ras", t("rosRemoteAS"), null, inp("ros-ras", "bgp_remote_as", { num: true })), row("ros-peer", t("rosPeer"), t("rosPeerHint"), inp("ros-peer", "bgp_peer", { ph: "192.168.253.1" }))),
+      more("ros-lim", t("moreLimits"), t("rosLimSum", { a: ed.static_limit, b: ed.domain_limit, c: ed.dynamic_minutes }), rows(null,
+        row("ros-fwd", t("rosFwd"), t("rosFwdHint"), inp("ros-fwd", "forward_to", { ph: "192.168.253.2" })), row("ros-lim", t("rosLimit"), null, inp("ros-lim", "static_limit", { num: true })),
+        row("ros-dlim", t("rosDomLimit"), null, inp("ros-dlim", "domain_limit", { num: true })), row("ros-dyn", t("rosDynMin"), null, inp("ros-dyn", "dynamic_minutes", { num: true }))))),
+    setup: () => rosSetupPanel(v, sv, st),
   };
-
-  return h("div", {},
-    heading(t("navSystem"), t("rosTitle"), t("rosSub"),
-      h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || ed.mode === "off", onclick: syncNow }, icon("restart", 16), t("rosSyncNow"))),
-    !v.gateway && h("div", { class: "flash warn", role: "status" }, icon("info", 18), h("div", { class: "msg" }, t("rosNoGateway"))),
-    v.gateway && setupCard(),
-    h("div", { class: "grid-stats" },
-      statCard(t("rosModeLabel"), modeName(st.mode || ed.mode), st.router || t("rosNoRouter")),
-      statCard(t("rosStatic"), String(st.static || 0), st.dropped ? t("rosDropped", { n: st.dropped }) : t("rosStaticNote")),
-      statCard(t("rosDynamic"), String(st.dynamic || 0), t("rosDynamicNote")),
-      statCard(t("rosDomains"), String(st.domains || 0), st.forward_to ? t("rosFwdTo", { ip: st.forward_to }) : t("rosDnsOff"))),
-    st.last_error && h("div", { class: "flash error", role: "alert" }, icon("alert", 18), h("div", { class: "msg" }, st.last_error)),
-    ed.mode === "bgp" && h("div", { class: "card" }, h("h2", {}, "BGP"), kv([
-      [t("colState"), h("span", { class: "pill " + bgpPill }, t("rosBgp_" + (bgp.state || "idle")))],
-      [t("rosAnnounced"), String(bgp.announced || 0)],
-      [t("rosBgpErr"), bgp.last_error || "—"]])),
-    h("div", { class: "card" }, h("h2", {}, t("rosSettings")),
-      h("form", { onsubmit: (e) => { e.preventDefault(); save(); } },
-        h("div", { class: "fields-grid" },
-          h("div", { class: "field" }, h("label", { for: "ros-mode" }, t("rosModeLabel")),
-            h("select", { id: "ros-mode", onchange: (e) => { ed.mode = e.target.value; dirty(); renderMain(); } },
-              ["off", "address_list", "bgp"].map((m) => h("option", { value: m, selected: ed.mode === m }, modeName(m)))),
-            h("div", { class: "hint" }, t("rosModeHint_" + ed.mode))),
-          field("ros-url", "url", t("rosURL"), { ph: "https://192.168.253.1", hint: t("rosURLHint") }),
-          field("ros-user", "user", t("rosUser")),
-          field("ros-pass", "pass", t("rosPass"), { type: "password", ph: v.settings.pass_set ? t("rosPassKept") : "", hint: t("rosPassHint") }),
-          field("ros-pin", "pin_sha256", t("rosPin"), { ph: "sha256//…", hint: t("rosPinHint") }),
-          field("ros-list", "address_list", t("rosList"), { hint: t("rosListHint") }),
-          field("ros-fwd", "forward_to", t("rosFwd"), { ph: "192.168.253.2", hint: t("rosFwdHint") }),
-          field("ros-lim", "static_limit", t("rosLimit"), { type: "number", num: true, mono: false }),
-          field("ros-dyn", "dynamic_minutes", t("rosDynMin"), { type: "number", num: true, mono: false }),
-          field("ros-dlim", "domain_limit", t("rosDomLimit"), { type: "number", num: true, mono: false }),
-          ed.mode === "bgp" && field("ros-las", "bgp_local_as", t("rosLocalAS"), { type: "number", num: true, mono: false }),
-          ed.mode === "bgp" && field("ros-ras", "bgp_remote_as", t("rosRemoteAS"), { type: "number", num: true, mono: false }),
-          ed.mode === "bgp" && field("ros-peer", "bgp_peer", t("rosPeer"), { ph: "192.168.253.1", hint: t("rosPeerHint") })),
-        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!ed.sync_dns, onchange: (e) => { ed.sync_dns = e.target.checked; dirty(); } }),
-          h("span", {}, t("rosSyncDNS"), h("br"), t("rosSyncDNSHint"))),
-        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!ed.insecure, onchange: (e) => { ed.insecure = e.target.checked; dirty(); } }),
-          h("span", {}, t("rosInsecure"), h("br"), t("rosInsecureHint"))),
-        h("div", { class: "actions form-actions" },
-          h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave")),
-          h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || ed.mode === "off", onclick: test }, icon("activity", 16), t("rosTest"))))),
-    h("div", { class: "card" }, h("h2", {}, t("rosOnRouter")), h("p", { class: "heading-sub" }, t("rosOnRouterSub")),
-      h("pre", { class: "code" }, rosScript(ed, st))));
+  return h("div", { class: "stack" }, head(), !v.gateway && note("warn", t("rosNoGateway")),
+    h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, railed("RouterOS", [["#/router/state", "activity", t("tabState"), r.tab === "state", st.last_error ? "crit" : linked ? "on" : ""], ["#/router/connect", "key", t("rosConnect"), r.tab === "connect"], ["#/router/sync", "restart", t("rosSyncT"), r.tab === "sync"], ["#/router/setup", "wrench", t("rosSetupT"), r.tab === "setup"]], secs[r.tab]())),
+    savebar(save, revertPage(reset)));
+}
+// Настройка роутера одной командой. Имя списка берётся из сохранённых настроек, а не из формы: роутер должен
+// получить то, с чем контейнер реально синхронизирует список.
+function rosSetupPanel(v, sv, st) {
+  if (!v.gateway) return panel({ title: t("rosSetupTitle") }, h("p", { class: "hint" }, t("rosNoGateway")));
+  const su = S.rosSetup || (S.rosSetup = { all: false, iif: "" });
+  const cmdText = () => rosFetchCmd(v.setup, sv, st, su);
+  const pre = h("pre", { class: "code", id: "ros-su-cmd" }, cmdText() || "—");
+  const bad = h("p", { class: "hint", id: "ros-su-bad", hidden: !!cmdText() }, t("rosSetupBad"));
+  const redraw = () => { const c = cmdText(); pre.textContent = c || "—"; bad.hidden = !!c; };
+  const copy = async () => { const c = cmdText(); if (!c) return; const ok = await copyText(c, pre); say(ok ? "ok" : "error", t(ok ? "rosSetupCopied" : "rosSetupCopyFail")); renderFlash(); };
+  return panel({ id: "ros-setup", title: t("rosSetupTitle"), hint: t("rosSetupSub"), actions: h("button", { class: "btn btn-primary", type: "button", id: "ros-su-copy", onclick: copy }, icon("copy", 16), t("rosSetupCopy")) },
+    rows(null, row("ros-su-mode", t("rosSetupMode"), null, h("select", { id: "ros-su-mode", "data-nodirty": "", onchange: (e) => { su.all = e.target.value === "all"; redraw(); } },
+      h("option", { value: "list", selected: !su.all }, t("rosSetupModeList", { list: (sv.address_list || "").trim() || "awg31" })), h("option", { value: "all", selected: su.all }, t("rosSetupModeAll")))),
+    row("ros-su-iif", t("rosSetupIIF"), t("rosSetupIIFHint"), h("input", { id: "ros-su-iif", class: "mono", type: "text", "data-nodirty": "", value: su.iif, autocomplete: "off", spellcheck: "false", maxlength: 64, oninput: (e) => { su.iif = e.target.value; redraw(); } }))),
+    bad, pre, h("p", { class: "hint" }, t("rosSetupNote")));
 }
 
 /* ---------- уведомления о событиях ---------- */
@@ -3282,58 +3076,38 @@ async function loadNotify(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (S.route.page === "notify" && !S.dirty && !S.busy) renderMain();
+  if (onPage("notify") && !S.dirty && !S.busy && !rtTyping()) renderMain();
 }
 
 function pageNotify() {
-  if (!S.nt || !S.ntEdit) { loadNotify(); return h("div", {}, heading(t("navSystem"), t("ntTitle")), h("div", { class: "loading" }, t("loading"))); }
+  if (!S.nt || !S.ntEdit) { loadNotify(); return loadingPage("notify"); }
   const v = S.nt, set = v.settings, ed = S.ntEdit, st = v.status || {};
   const dirty = () => { S.dirty = true; };
-  const text = (id, key, label, opts = {}) => h("div", { class: "field" }, h("label", { for: id }, label),
-    h("input", { id, type: opts.type || "text", class: opts.mono === false ? "" : "mono", value: ed[key] || "", placeholder: opts.ph || "",
-      autocomplete: opts.type === "password" ? "new-password" : "off", spellcheck: "false", maxlength: opts.max || 2048,
-      oninput: (e) => { ed[key] = e.target.value; dirty(); } }),
-    opts.hint && h("div", { class: "hint" }, opts.hint));
-  const save = () => act(async () => { S.nt = await api("PUT", "/api/notify", ed); S.ntEdit = ntEditOf(S.nt.settings); }, t("ntSaved"));
-  const test = () => act(async () => { S.nt = await api("POST", "/api/notify/test", ed); S.dirty = true; }, t("ntTestOk"));
+  const inp = (id, key, opts = {}) => h("input", { id, type: opts.type || "text", class: opts.mono === false ? "" : "mono", value: ed[key] || "", placeholder: opts.ph || "",
+    autocomplete: opts.type === "password" ? "new-password" : "off", spellcheck: "false", maxlength: opts.max || 2048, oninput: (e) => { ed[key] = e.target.value; dirty(); } });
+  const reset = () => { S.ntEdit = ntEditOf(S.nt.settings); };
+  const save = () => act(async () => { S.nt = await api("PUT", "/api/notify", ed); reset(); }, t("ntSaved"));
+  const test = () => { const was = S.dirty; act(async () => { S.nt = await api("POST", "/api/notify/test", ed); }, t("ntTestOk")).then(() => { if (was) { S.dirty = true; renderMain(); } }); };
   const toggle = (type, on) => { ed.mute = on ? ed.mute.filter((x) => x !== type) : [...ed.mute.filter((x) => x !== type), type]; dirty(); };
   const when = (iso) => (iso && new Date(iso).getFullYear() > 2000 ? fmtDate(iso) : "—");
   const tg = ed.kind === "telegram";
   // Токен и адрес не возвращаются с сервера: пустое поле означает «оставить прежний».
   const kept = tg ? set.kind === "telegram" && set.token_set : set.kind === ed.kind && set.url_set;
-
-  return h("div", {},
-    heading(t("navSystem"), t("ntTitle"), t("ntSub")),
-    h("div", { class: "card" }, h("h2", {}, t("navNotify")),
-      h("form", { onsubmit: (e) => { e.preventDefault(); save(); } },
-        h("label", { class: "check" }, h("input", { type: "checkbox", id: "nt-on", checked: ed.enabled, onchange: (e) => { ed.enabled = e.target.checked; dirty(); } }),
-          h("span", {}, t("ntEnabled"))),
-        h("div", { class: "fields-grid" },
-          h("div", { class: "field" }, h("label", { for: "nt-kind" }, t("ntKind")),
-            h("select", { id: "nt-kind", onchange: (e) => { ed.kind = e.target.value; dirty(); renderMain(); } },
-              ["telegram", "json", "text"].map((k) => h("option", { value: k, selected: ed.kind === k }, t("ntKind_" + k))))),
-          h("div", { class: "field" }, h("label", { for: "nt-lang" }, t("ntLang")),
-            h("select", { id: "nt-lang", onchange: (e) => { ed.lang = e.target.value; dirty(); } },
-              ["ru", "en"].map((k) => h("option", { value: k, selected: ed.lang === k }, t("ntLang_" + k))))),
-          tg && text("nt-token", "token", t("ntToken"), { type: "password", ph: kept ? t("ntTokenKept") : "123456789:AA…", hint: t("ntTokenHint"), max: 200 }),
-          tg && text("nt-chat", "chat_id", t("ntChat"), { ph: "-1001234567890", hint: t("ntChatHint"), max: 64 }),
-          !tg && text("nt-url", "url", t("ntURL"), { type: "password", ph: kept ? t("ntURLKept", { url: set.url_masked || "" }) : "https://…", hint: t("ntURLHint_" + ed.kind) }),
-          text("nt-name", "name", t("ntName"), { mono: false, hint: t("ntNameHint"), max: 40 })),
-        h("fieldset", { class: "plain" }, h("legend", {}, t("ntEvents")),
-          NT_EVENTS.map((ev) => h("label", { class: "check" },
-            h("input", { type: "checkbox", checked: !ed.mute.includes(ev), onchange: (e) => toggle(ev, e.target.checked) }), h("span", {}, t("ntEv_" + ev))))),
-        h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("ntDirect"))),
-        h("p", { class: "info-line" }, icon("info", 16), h("span", {}, t("ntLimit"))),
-        h("div", { class: "actions form-actions" },
-          h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("foSave")),
-          h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: test }, icon("activity", 16), t("ntTest"))))),
-    h("div", { class: "card" }, h("h2", {}, t("ntStatus")),
-      st.last_attempt && new Date(st.last_attempt).getFullYear() > 2000
-        ? kv([[t("ntLastEvent"), (NT_EVENTS.concat("test").includes(st.last_event) ? t("ntEv_" + st.last_event) : st.last_event || "—")],
-          [t("ntLastOk"), when(st.last_ok)], [t("ntLastErr"), st.last_error ? foReason(st.last_error) : "—"],
-          [t("ntSent"), String(st.sent || 0)], [t("ntFailed"), String(st.failed || 0)],
-          [t("ntDropped"), String(st.dropped || 0)], [t("ntSuppressed"), String(st.suppressed || 0)]])
-        : h("p", { class: "heading-sub" }, t("ntNoneYet"))));
+  const tried = st.last_attempt && new Date(st.last_attempt).getFullYear() > 2000;
+  return h("div", { class: "stack" }, sectionHead("notify"),
+    h("form", { class: "stack", onsubmit: (e) => { e.preventDefault(); save(); } },
+      panel({ title: t("ntWhere"), hint: t("ntDirect"), actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: test }, icon("activity", 16), t("ntTest")) },
+        rows(null, row("nt-on", t("ntEnabled"), t("ntLimit"), sw("nt-on", ed.enabled, (on) => { ed.enabled = on; dirty(); })),
+          row("nt-kind", t("ntKind"), null, h("select", { id: "nt-kind", onchange: (e) => { ed.kind = e.target.value; dirty(); renderMain(); } }, ["telegram", "json", "text"].map((k) => h("option", { value: k, selected: ed.kind === k }, t("ntKind_" + k))))),
+          tg && row("nt-token", t("ntToken"), t("ntTokenHint"), inp("nt-token", "token", { type: "password", ph: kept ? t("ntTokenKept") : "123456789:AA…", max: 200 })),
+          tg && row("nt-chat", t("ntChat"), t("ntChatHint"), inp("nt-chat", "chat_id", { ph: "-1001234567890", max: 64 })),
+          !tg && row("nt-url", t("ntURL"), t("ntURLHint_" + ed.kind), inp("nt-url", "url", { type: "password", ph: kept ? t("ntURLKept", { url: set.url_masked || "" }) : "https://…" })),
+          row("nt-lang", t("ntLang"), null, h("select", { id: "nt-lang", onchange: (e) => { ed.lang = e.target.value; dirty(); } }, ["ru", "en"].map((k) => h("option", { value: k, selected: ed.lang === k }, t("ntLang_" + k))))),
+          row("nt-name", t("ntName"), t("ntNameHint"), inp("nt-name", "name", { mono: false, max: 40 })))),
+      panel({ title: t("ntEvents") }, h("div", { class: "switches" }, NT_EVENTS.map((ev) => h("label", {}, h("span", {}, t("ntEv_" + ev)), sw("nt-" + ev, !ed.mute.includes(ev), (on) => toggle(ev, on))))))),
+    tried && panel({ title: t("ntStatus") }, defs([t("ntLastEvent"), NT_EVENTS.concat("test").includes(st.last_event) ? t("ntEv_" + st.last_event) : st.last_event || "—"], [t("ntLastOk"), when(st.last_ok)],
+      [t("ntCounts"), [st.sent || 0, st.failed || 0, (st.dropped || 0) + (st.suppressed || 0)].join(" / ")], st.last_error && [t("ntLastErr"), foReason(st.last_error)])),
+    savebar(save, revertPage(reset)));
 }
 
 /* ---------- вход и первичная настройка ---------- */
@@ -3381,12 +3155,12 @@ setInterval(() => {
     refresh(true);
     if (S.route && S.route.page === "failover") loadFailover(true);
     if (S.route && S.route.page === "groups") loadGroups(true);
-    if (S.route && S.route.page === "policy") loadPolicy(true);
+    if (onPage("policy", "lists", "devices") && !S.dirty) loadPolicy(true);
     if (S.route && S.route.page === "router") loadRouter(true);
     if (S.route && S.route.page === "notify") loadNotify(true);
     if (S.route && S.route.page === "log") loadLog(true);
     loadMonitor(true);
-    if (S.route && (S.route.page === "monitor" || S.route.page === "overview")) loadFlows(true);
+    if (onPage("map", "overview")) loadFlows(true);
     if (S.route && S.route.page === "policy" && !S.dirty) loadFlows(true);
   }
 }, 5000);
