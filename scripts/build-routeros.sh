@@ -2,7 +2,7 @@
 # Сборка образов awg31 в .tar для офлайн-импорта на MikroTik (/container/add file=...).
 #   usage: scripts/build-routeros.sh [платформы]
 #   по умолчанию: linux/arm64 linux/arm/v7 (+ linux/amd64 для CHR, если указать)
-# Результат: dist/awg31-<версия>-<платформа>.tar и SHA256SUMS.
+# Результат: dist/awg31-<версия>-<платформа>.tar и SHA256SUMS на них (файлы релиза целиком: release-assets.sh).
 # Нужен Docker с buildx и эмуляцией QEMU (docker run --privileged --rm tonistiigi/binfmt --install all).
 set -euo pipefail
 cd "$(dirname "$0")/.."

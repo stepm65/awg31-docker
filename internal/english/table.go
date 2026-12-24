@@ -344,4 +344,13 @@ var pairs = [...]struct{ ru, en string }{
 	{"✅ Туннель %s снова работает", "Tunnel %s is working again"},
 	{"🔀 Основной туннель: %s → %s%s", "Primary tunnel: %s -> %s%s"},
 	{"🛑 Нет исправных туннелей%s", "No healthy tunnels%s"},
+	{"GitHub не ответил: %w", "GitHub did not respond: %w"},
+	{"GitHub ответил кодом %d", "GitHub responded with code %d"},
+	{"GitHub прислал непонятный ответ о выпусках", "GitHub sent an unclear answer about releases"},
+	{"проверка версий выключена переменной UPDATE_CHECK", "the version check is turned off by the UPDATE_CHECK variable"},
+	{"проверка версий выключена", "the version check is turned off"},
+	{"проверка версий не запущена", "the version check is not running"},
+	{"недопустимое имя", "invalid name"},
+	{"не найдено", "not found"},
+	{"⬆ Вышла версия awg31 %s (сейчас %s)", "awg31 %s is out (running %s)"},
 }

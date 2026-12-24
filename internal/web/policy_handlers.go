@@ -221,8 +221,7 @@ func (s *Server) handleTestPolicy(w http.ResponseWriter, r *http.Request, _ stri
 		return
 	}
 	if body.Src == "" && body.Proto == "" && body.Port == 0 {
-		writeJSON(w, http.StatusOK, s.withLabel(s.cfg.Policy.TestFor(q, netip.Addr{}, "tcp", 443)))
-		return
+		body.Port = 443
 	}
 	var src netip.Addr
 	if id, ok := strings.CutPrefix(strings.TrimSpace(body.Src), "@"); ok {
@@ -249,7 +248,15 @@ func (s *Server) handleTestPolicy(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusBadRequest, "протокол tcp или udp, порт 0–65535")
 		return
 	}
-	writeJSON(w, http.StatusOK, s.withLabel(s.cfg.Policy.TestFor(q, src, proto, uint16(body.Port))))
+	res, steps, exit := s.cfg.Policy.Explain(q, src, proto, uint16(body.Port))
+	writeJSON(w, http.StatusOK, testReply{s.withLabel(res), steps, exit})
+}
+
+// testReply — ответ проверки маршрута: решение, шаги к нему и действительный выход.
+type testReply struct {
+	policy.TestResult
+	Steps []policy.Step `json:"steps"`
+	Exit  policy.Exit   `json:"exit"`
 }
 
 // withLabel добавляет к ответу имя блока правила.

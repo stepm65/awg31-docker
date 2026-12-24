@@ -26,12 +26,12 @@ awg31 работает контейнером на роутерах MikroTik с 
 Вставьте в терминал RouterOS (WinBox: New Terminal, SSH или serial):
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.11/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.12/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 ```
 
-Ссылка ведёт на файл фиксированной версии (тег `v0.9.11`), без перенаправлений. Скрипт сам:
+Ссылка ведёт на файл фиксированной версии (тег `v0.9.12`), без перенаправлений. Скрипт сам:
 
-1. проверяет пакет `container` и режим контейнеров и, если чего-то не хватает, говорит, что сделать;
+1. проверяет всё заранее, до первого изменения на роутере: пакет `container` и режим контейнеров, версию RouterOS (7.20+), свободное место (60 МиБ на выбранном диске или во внутренней памяти), пересечение подсети `192.168.253.0/30` с адресами на других интерфейсах; предупреждает, если в device-mode выключен `fetch`. Если чего-то не хватает, говорит, что сделать, и останавливается;
 2. выбирает диск: первый не tmpfs со свободными 100 МиБ и более, иначе внутреннюю память с предупреждением (вручную: `:global AWG31DISK "usb1"` перед запуском);
 3. создаёт `veth-awg31` (192.168.253.2/30), переменные и тома;
 4. скачивает образ с `ghcr.io` (обычно за несколько секунд). Если роутер не достаёт реестр, скрипт удаляет заготовку контейнера и останавливается с подсказкой: скачайте `.tar` из релиза на компьютере, загрузите его в Files и задайте `:global AWG31TAR "<файл>.tar"`. Скачать `.tar` с самого роутера нельзя: ответ `github.com` содержит заголовок больше, чем принимает `/tool/fetch` (проверено на CHR: `ERROR parsing http: too big field size`);
@@ -40,9 +40,19 @@ awg31 работает контейнером на роутерах MikroTik с 
 
 Повторный запуск ничего не дублирует: существующий контейнер остаётся как есть. Чтобы обновить его, выполните ту же команду со ссылкой на новую версию и задайте перед ней `:global AWG31UPGRADE true` (или `:global AWG31TAR` для `.tar`); данные в `/data` сохраняются. Если `/tool/fetch` отвечает ошибкой сертификата, включите встроенные корневые сертификаты: `/certificate/settings/set builtin-trust-anchors=trusted` (RouterOS 7.19+; в новых версиях параметр может называться `builtin-trust-store`, проверьте `/certificate/settings/print`), либо загрузите файл с компьютера в Files и выполните `/import install-container.rsc`. Проверка сертификата в команде не отключается, чтобы подмена файла в пути не дала выполнить чужой скрипт на роутере.
 
+**Проверка скачанных файлов.** В каждом релизе (с 0.9.12) есть `SHA256SUMS` на все файлы и `BUILD-INFO.json`: коммит, базовые образы, версия amneziawg-go, дайджест образа в реестре, размеры и суммы. Перед загрузкой `.tar` на роутер проверьте его на компьютере (архив и `SHA256SUMS` в одном каталоге):
+
+- Linux: `sha256sum -c --ignore-missing SHA256SUMS`
+- macOS: `shasum -a 256 awg31-*.tar` и сравнить со строкой в `SHA256SUMS`
+- Windows (PowerShell): `Get-FileHash awg31-*.tar -Algorithm SHA256` и сравнить
+
+Суммы лежат в том же релизе, поэтому они ловят повреждение при скачивании, а не подмену самого релиза. Сам роутер сумму `.tar` не проверяет.
+
 **Привилегированный режим (RouterOS 7.24+).** Скрипт создаёт контейнер с `privileged=yes` и включает этот режим уже существующему контейнеру при повторном запуске (работающий контейнер для этого останавливается и запускается снова). В привилегированном режиме RouterOS не урезает контейнеру права: `ip rule`, iptables, sysctl и `/dev/net/tun` работают так, как задумано образом. Цена — изоляция: по словам MikroTik, уязвимый привилегированный контейнер может менять firewall роутера и работать с дисками, так что консоль держите закрытой от WAN (правило `awg31_no_wan`) и не публикуйте порт 8443. Отключить: `:global AWG31PRIVILEGED false` перед запуском (для уже созданного контейнера: `/container/stop awg31; /container/set awg31 privileged=no; /container/start awg31`). На RouterOS до 7.24 параметра нет, скрипт пишет об этом и ставит контейнер как раньше. Вручную: `/container/stop awg31; /container/set awg31 privileged=yes; /container/start awg31`.
 
 Другой образ из реестра (своё зеркало `ghcr.io` или другая версия) задаётся переменной перед запуском: `:global AWG31IMAGE "<имя:тег>"`. Если загрузка образа не удалась, скрипт показывает причину, которую пишет RouterOS (например, `http code: 404` для несуществующего тега), удаляет заготовку контейнера и останавливается; повторный запуск начинает с чистого места.
+
+**Не проверено на роутере:** предпроверки версии, места на диске, `fetch` и подсети (0.9.12) прошли только статическую проверку.
 
 **Что проверено:** скрипты разобраны статической проверкой (`scripts/check-rsc.py`: скобки, кавычки, объявление переменных, согласованность версий, кириллица в сообщениях). На CHR (x86_64, RouterOS 7.25) прошли весь путь одной командой: выбор диска (`pcie1`), создание `veth-awg31`, загрузка образа с `ghcr.io` (слой 8 МБ за несколько секунд), запуск, получение `router-setup.rsc` у самого контейнера и его применение, вывод токена на пустом каталоге данных, обновление контейнера через `AWG31UPGRADE`, а также сбой загрузки (несуществующий тег: скрипт показал причину `http code: 404`, удалил заготовку и остановился). Выяснилось, что в `/container/print as-value` нет поля `status`: состояние лежит в флагах `downloading/extracting`, `stopped`, `download/extract failed`, а у работающего контейнера флагов нет, поэтому скрипт читает их, а не ищет по `status=`. **Не проверено** на других моделях и версиях RouterOS (arm, arm64) и в варианте с `/app`; в среде разработки роутера нет. Если что-то не сработало, сообщите, что напечатал скрипт.
 
@@ -51,13 +61,13 @@ awg31 работает контейнером на роутерах MikroTik с 
 Добавьте магазин с приложением и установите его из WebFig или WinBox (раздел Apps):
 
 ```
-/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.11/routeros/store.yaml"
+/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.12/routeros/store.yaml"
 ```
 
 `store.yaml` — тот же `app.yaml`, но массивом из одного приложения (так RouterOS ждёт магазин; файл собирает `scripts/gen-store-yaml.py`, CI проверяет, что они не расходятся). Для одного приложения без магазина:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.11/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.12/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
 ```
 
 Параметра `yaml-url=` у `/app/add` в документации MikroTik нет: в версиях до 0.9.9 здесь стояла именно такая команда, на неё не стоит полагаться. Если образ с `ghcr.io` не скачивается (таймаут), укажите зеркало: `/app/settings/set registry-mirrors=...`.
