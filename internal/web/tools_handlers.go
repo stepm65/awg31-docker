@@ -225,9 +225,6 @@ func (s *Server) restore(ctx context.Context, b backupFile) error {
 	if s.cfg.Router != nil {
 		s.cfg.Router.Wake()
 	}
-	if err := s.cfg.Tunnels.SetInboundAllowed(ctx, b.State.TunnelInbound); err != nil {
-		s.cfg.Logf("restore: %v", err)
-	}
 	// 4. туннели из копии — вверх (как при запуске контейнера)
 	if s.cfg.Autostart != nil {
 		s.cfg.Autostart(ctx)

@@ -39,8 +39,13 @@ type ProfileView struct {
 	Up        bool          `json:"up"`
 	Primary   bool          `json:"primary"`
 	Autostart bool          `json:"autostart"`
-	Iface     *tunnel.Iface `json:"iface,omitempty"`
-	Sub       *SubView      `json:"subscription,omitempty"`
+	// Inbound — из туннеля разрешены новые соединения к домашней сети; Server — профиль-сервер,
+	// к нему подключаются свои клиенты, и настройка к нему не относится.
+	Inbound      bool          `json:"inbound"`
+	InboundError string        `json:"inbound_error,omitempty"`
+	Server       bool          `json:"server,omitempty"`
+	Iface        *tunnel.Iface `json:"iface,omitempty"`
+	Sub          *SubView      `json:"subscription,omitempty"`
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user string) {
@@ -55,10 +60,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"ipv6":        o.IPv6,
 		"table":       tunnel.RouteTable,
 		"error":       s.cfg.Tunnels.RoutingError(),
-		// новые соединения из клиентских туннелей: закрыты ли и почему не удалось закрыть
-		"inbound_allowed": s.cfg.Tunnels.InboundAllowed(),
-		"inbound_locked":  o.InboundLocked,
-		"inbound_error":   s.cfg.Tunnels.InboundError(),
+		// новые соединения из туннелей: у каждого профиля свой переключатель, если не задана переменная окружения
+		"inbound_locked": o.InboundLocked,
 	}}
 	if s.cfg.Update != nil {
 		resp["update"] = s.cfg.Update.View()
@@ -94,11 +97,12 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 	resp["primary"] = primary
 	profiles := make([]ProfileView, 0, len(names))
 	for _, n := range names {
-		pv := ProfileView{Name: n, Autostart: st.Up[n], Primary: n == primary}
+		pv := ProfileView{Name: n, Autostart: st.Up[n], Primary: n == primary,
+			Inbound: s.cfg.Tunnels.InboundAllowed(n), InboundError: s.cfg.Tunnels.InboundError(n)}
 		if text, err := s.cfg.Store.ReadProfile(n); err == nil {
 			if cfg, err := conf.Parse(text); err == nil {
 				sum := cfg.Summary()
-				pv.Summary = &sum
+				pv.Summary, pv.Server = &sum, cfg.IsServer()
 			} else {
 				pv.Error = err.Error()
 			}
@@ -313,16 +317,26 @@ func (s *Server) handleSyncSub(w http.ResponseWriter, r *http.Request, _ string)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "changed": changed})
 }
 
-// handlePutNetwork включает и выключает приём новых соединений из клиентских туннелей.
-func (s *Server) handlePutNetwork(w http.ResponseWriter, r *http.Request, _ string) {
+// handlePutInbound включает и выключает приём новых соединений из туннеля профиля.
+func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ string) {
+	name := r.PathValue("name")
 	var body struct {
-		TunnelInbound *bool `json:"tunnel_inbound"`
+		Allowed *bool `json:"allowed"`
 	}
 	if !decode(w, r, &body, 256) {
 		return
 	}
-	if body.TunnelInbound == nil {
-		writeErr(w, http.StatusBadRequest, "укажите tunnel_inbound: true или false")
+	if body.Allowed == nil {
+		writeErr(w, http.StatusBadRequest, "укажите allowed: true или false")
+		return
+	}
+	text, err := s.cfg.Store.ReadProfile(name)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "профиль не найден")
+		return
+	}
+	if cfg, err := conf.Parse(text); err == nil && cfg.IsServer() {
+		writeErr(w, http.StatusConflict, "к профилю-серверу подключаются его клиенты: их соединения не ограничиваются")
 		return
 	}
 	o := s.cfg.Tunnels.Options()
@@ -334,18 +348,28 @@ func (s *Server) handlePutNetwork(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusConflict, "настройка действует только в режиме шлюза")
 		return
 	}
-	allow := *body.TunnelInbound
-	if err := s.cfg.Store.Update(func(st *store.State) error { st.TunnelInbound = allow; return nil }); err != nil {
+	allow := *body.Allowed
+	if err := s.cfg.Store.Update(func(st *store.State) error {
+		if !allow {
+			delete(st.Inbound, name)
+			return nil
+		}
+		if st.Inbound == nil {
+			st.Inbound = map[string]bool{}
+		}
+		st.Inbound[name] = true
+		return nil
+	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.cfg.Logf("new connections from the tunnels: allowed=%v", allow)
+	s.cfg.Logf("tunnel %s: new connections from the tunnel allowed=%v", name, allow)
 	// Запрос мог прийти через сам туннель: начатое доводится до конца и при обрыве соединения.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 	defer cancel()
-	if err := s.cfg.Tunnels.SetInboundAllowed(ctx, allow); err != nil {
+	if err := s.cfg.Tunnels.ApplyInbound(ctx, name); err != nil {
 		writeErr(w, http.StatusInternalServerError, "настройка сохранена, но правила поставить не удалось: "+tunnel.Redact(err.Error()))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"tunnel_inbound": allow})
+	writeJSON(w, http.StatusOK, map[string]bool{"allowed": allow})
 }

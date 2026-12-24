@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"awg31/internal/store"
+	"awg31/internal/tunnel"
 )
 
 func TestBackupNeedsPassword(t *testing.T) {
@@ -127,24 +128,51 @@ func TestRestoreValidatesAllSettings(t *testing.T) {
 	}
 }
 
-func TestNetworkInboundAPI(t *testing.T) {
-	e := policyEnv(t, true)
-	if code, _, _ := e.do("PUT", "/api/network", map[string]any{"tunnel_inbound": true}, nil); code != http.StatusUnauthorized {
+// Доступ к домашней сети включается отдельно для каждого туннеля.
+func TestProfileInboundAPI(t *testing.T) {
+	var e *env
+	e = newEnvOpts(t, tunnel.Options{RunDir: t.TempDir(), AutoRoute: true, LanIface: "eth0",
+		Inbound: func(n string) bool { return e.st.Snapshot().Inbound[n] }})
+	put := func(name string, body map[string]any) int {
+		code, _, _ := e.do("PUT", "/api/profiles/"+name+"/inbound", body, nil)
+		return code
+	}
+	on, off := map[string]any{"allowed": true}, map[string]any{"allowed": false}
+	if code := put("home", on); code != http.StatusUnauthorized {
 		t.Fatalf("без входа: %d", code)
 	}
 	e.setup()
-	allowed := func() any {
+	_, server, _ := strings.Cut(goodConf(), "[Interface]\n")
+	server = "[Interface]\nListenPort = 51820\n" + strings.ReplaceAll(server, "Endpoint", "#Endpoint")
+	for n, c := range map[string]string{"home": goodConf(), "shop": goodConf(), "srv": server} {
+		if err := e.st.WriteProfile(n, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() string {
 		_, m, _ := e.do("GET", "/api/status", nil, nil)
-		return m["network"].(map[string]any)["inbound_allowed"]
+		var out []string
+		for _, p := range m["profiles"].([]any) {
+			if p := p.(map[string]any); p["inbound"] == true {
+				out = append(out, p["name"].(string))
+			}
+		}
+		return strings.Join(out, ",")
 	}
-	if allowed() != false {
-		t.Fatal("по умолчанию закрыто")
+	if state() != "" {
+		t.Fatalf("по умолчанию закрыто: %q", state())
 	}
-	if code, _, raw := e.do("PUT", "/api/network", map[string]any{"tunnel_inbound": true}, nil); code != 200 || allowed() != true || !e.st.Snapshot().TunnelInbound {
-		t.Fatalf("включить: %d %s", code, raw)
+	if code := put("home", on); code != 200 || state() != "home" {
+		t.Fatalf("открыт только home: %d %q", code, state())
 	}
-	if code, _, _ := e.do("PUT", "/api/network", map[string]any{}, nil); code != http.StatusBadRequest || allowed() != true {
-		t.Fatalf("пустой запрос: %d", code)
+	for name, c := range map[string]struct {
+		p    string
+		b    map[string]any
+		code int
+	}{"пустой запрос": {"home", map[string]any{}, 400}, "нет профиля": {"nope", on, 404}, "сервер": {"srv", on, 409}} {
+		if code := put(c.p, c.b); code != c.code {
+			t.Errorf("%s: %d", name, code)
+		}
 	}
 	// настройка входит в копию и возвращается вместе с ней
 	resp, err := e.backup("correct horse battery")
@@ -153,10 +181,18 @@ func TestNetworkInboundAPI(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if code, _, _ := e.do("PUT", "/api/network", map[string]any{"tunnel_inbound": false}, nil); code != 200 || allowed() != false {
-		t.Fatalf("выключить: %d", code)
+	if code := put("home", off); code != 200 || state() != "" {
+		t.Fatalf("выключить: %d %q", code, state())
 	}
-	if code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(raw)}, nil); code != 200 || allowed() != true {
+	if code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(raw)}, nil); code != 200 || state() != "home" {
 		t.Fatalf("из копии: %d %s", code, body)
+	}
+	// новый профиль с тем же именем разрешения не наследует
+	if err := e.st.DeleteProfile("home"); err != nil {
+		t.Fatal(err)
+	}
+	_ = e.st.WriteProfile("home", goodConf())
+	if state() != "" {
+		t.Fatalf("разрешение пережило удаление профиля: %q", state())
 	}
 }
