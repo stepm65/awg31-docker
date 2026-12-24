@@ -6,6 +6,8 @@
 
 /* ---------- иконки (Lucide-подобные, viewBox 24, как в панели) ---------- */
 const ICONS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
   route: '<path d="M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M6 15V9a4 4 0 0 1 4-4h6M18 9v6a4 4 0 0 1-4 4H8"/>',
   arrowUp: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
   dev_pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
@@ -94,16 +96,22 @@ const I18N = {
     toolBackupTitle: "Резервная копия", toolBackupWarn: "В копии закрытые ключи профилей, ссылки подписок, пароль роутера и токен или адрес уведомлений. Храните её как пароль.",
     toolBackupGet: "Скачать копию", toolRestoreTitle: "Восстановление", toolRestoreSub: "Заменяет профили и все настройки копией. Логин и пароль администратора остаются текущими. Туннели перезапускаются.",
     toolRestoreFile: "Файл копии (.json)", toolRestore: "Восстановить", toolRestored: "Копия восстановлена.", toolPickFile: "Выберите файл копии.", toolNotBackup: "Это не файл резервной копии.", ovTunnels: "Туннели и группы", ovRules: "Правила маршрутизации", ovAllRules: "Все правила", ovAllDevices: "Все устройства",
-    ovNoRules: "По правилам сейчас нет соединений.", ovConnsHint: "Соединений клиентов через туннель", ovBalance: "балансировка", ovOrdered: "по порядку", ssWorking: "работает", ssIdle: "нет туннелей", ssCpu: "Процессор", ssMem: "Память контейнера", ssConns: "Соединений клиентов", ssUptime: "Время работы",
+    ovNoRules: "По правилам сейчас нет соединений.", ovConnsHint: "Соединений клиентов через туннель", ovBalance: "балансировка", ovOrdered: "по порядку", 
     monTitle: "Мониторинг", monSub: "Трафик, устройства, правила и туннели по соединениям клиентов.",
     monTraffic: "Трафик", monWin15: "15 минут", monWin60: "1 час", monPeak: "пик", monDown: "загрузка", monUp: "отдача",
     ovLoad: "Нагрузка", ovCpu: "CPU", ovMemSys: "ОЗУ системы", ovMemCt: "ОЗУ контейнера", ovLoadHint: "Процессор и память ядра, общего для контейнера и хоста (на MikroTik это роутер).",
     ovSystem: "Система", ovModel: "Модель", ovArch: "Архитектура", ovRosVer: "RouterOS", ovAppVer: "Версия awg31", ovDisk: "Диск с данными", ovDiskFree: "{free} свободно из {total}", ovCtSize: "Контейнер на диске",
     ovNoRouter: "Если контейнер работает на MikroTik, модель роутера и версию RouterOS покажет интеграция: настройте подключение на странице «RouterOS».", ovRouterErr: "RouterOS не ответил: {e}",
-    ovRoute: "Основной маршрут", ovRouteHint: "Через какой туннель или группу идёт трафик по умолчанию.", ovRouteNone: "Нет поднятых туннелей и групп.", ovRouteOff: "Выбор основного маршрута доступен в режиме шлюза.",
-    ovChAll: "Весь трафик", ovChVpn: "Через туннели", ovChannel: "Канал", ovDir: "Направление", ovDirBoth: "Оба направления", ovPeriod: "Период", ovWin5: "5 минут", ovWin30: "30 минут",
-    ovConns: "Соединения", ovConnsNote: "TCP {tcp} · UDP {udp}", ovConnsNone: "conntrack недоступен", ovRulesT: "Правила", ovRulesNote: "маршрутов в таблицах: {n}", ovRulesOff: "маршрутизация по правилам выключена",
-    ovLearned: "Адреса по доменам", ovLearnedNote: "выучено из ответов DNS", ovRos: "Адреса в RouterOS", ovRosNote: "постоянных {s} · временных {d}", ovRosOff: "интеграция выключена",
+    ovRoute: "Основной маршрут", ovRouteHint: "Через какой туннель или группу идёт трафик по умолчанию.", ovRouteNone: "Нет поднятых туннелей и групп.", 
+    roleAdmin: "администратор", win5: "5м", win15: "15м", win60: "1ч", heroOk: "Всё работает", heroLive: "Автообновление 5 с", heroStale: "Данные устарели",
+    lvOk: "Норма", lvWarn: "Высокая", lvCrit: "Критично", kpiCpu: "Процессор", kpiRouter: "Роутер ", kpiHost: "Нагрузка хоста",
+    kpiMemR: "Память роутера", kpiMem: "Память", kpiCt: "Контейнер", kpiOfMem: " памяти", kpiDisk: "Диск", ofWord: " из ",
+    factUptime: "Работает", ebExit: "Сеть / выход", ebRules: "Маршрутизация / нагрузка", ebLan: "Локальная сеть", ebTraffic: "Сеть / трафик", tcTitle: "Скорость трафика",
+    tcRx: "Получение ", tcTx: "Отправка ", tcGot: "Получено через туннели", tcSent: "Отправлено через туннели", tcPeak: "Пик за период", ebConns: "Сеть / соединения",
+    cnFrom: "от устройств локальной сети", cnRoutes: "Маршрутов в таблицах", ebSubs: "Подписки / лимиты", themeToLight: "Включить светлую тему", themeToDark: "Включить тёмную тему",
+    ovChAll: "Весь трафик", ovChVpn: "Через туннели", ovChannel: "Канал", ovPeriod: "Период", ovWin5: "5 минут", ovWin30: "30 минут",
+    ovConns: "Соединения", ovConnsNone: "conntrack недоступен", ovRulesT: "Правила", 
+    ovLearned: "Адреса по доменам", ovRos: "Адреса в RouterOS", ovRosOff: "интеграция выключена",
     ovSubs: "Подписки", ovSubTraffic: "Трафик", ovSubLeft: "До окончания", ovSubForever: "бессрочно", ovSubDays: "{d} дн. · до {date}", ovSubToday: "сегодня · до {date}",
     ovSubExpired: "срок истёк", ovSubQuota: "лимит исчерпан", ovSubOf: "{used} из {total}", ovSubUnlim: "{used} · без лимита", ovSubUpDown: "↑ {up} · ↓ {down}",
     ovSubAt: "по данным сервера подписки на {at}",
@@ -157,8 +165,8 @@ const I18N = {
     setupEyebrow: "AMNEZIAWG 3.1 / SETUP", setupToken: "Токен настройки", passwordNew: "Новый пароль (не короче 10 символов)",
     passwordRepeat: "Повторите пароль", createAdmin: "Создать администратора", passwordsDiffer: "Пароли не совпадают.",
     // обзор
-    overviewTitle: "Обзор", statTunnels: "Туннели", statTunnelsNote: "включено / всего", statRx: "Получено", statTx: "Отправлено",
-    statHandshake: "Рукопожатие", statHandshakeNote: "последнее по всем пирам", statSumNote: "сумма по всем туннелям", profilesTitle: "Профили AWG",
+    overviewTitle: "Обзор", statTunnels: "Туннели", 
+    statHandshake: "Рукопожатие", profilesTitle: "Профили AWG",
     manageAll: "Все профили", manage: "Управление", rx: "Получение", tx: "Отправка", handshake: "Рукопожатие",
     noProfiles: "Профилей пока нет", noProfilesHint: "Добавьте .conf или подключите подписку вашей панели.", addProfile: "Добавить профиль",
     tunnelError: "Не удалось получить состояние туннелей: {err}",
@@ -170,7 +178,7 @@ const I18N = {
     sumErr: "Есть профили с ошибкой", sumErrDetail: "Проверьте: {names}.", sumSubErr: "Подписка не обновилась",
     sumTunnelErr: "Не удалось получить состояние туннелей", sumNetErr: "Ошибка маршрутизации",
     sumLost: "Нет связи с демоном", sumLostDetail: "Данные не обновлялись {s} с. Повторяю каждые 5 с.",
-    stWaiting: "Ждёт рукопожатия", stError: "Ошибка", rateNow: "сейчас {v}", perSec: "/с",
+    stWaiting: "Ждёт рукопожатия", stError: "Ошибка", perSec: "/с",
     fltLabel: "Фильтр по состоянию", fltAll: "Все", fltLive: "Работают", fltWait: "Ждут рукопожатия", fltStopped: "Остановлены", fltBad: "С ошибкой",
     noMatch: "В этом фильтре профилей нет", showAll: "Показать все", shownOf: "Показано {n} из {m}", moreActions: "Ещё действия",
     // профили
@@ -231,7 +239,7 @@ const I18N = {
     foState_cooldown: "Пауза", foState_down: "Не включён", foState_excluded: "Не участвует",
     navPolicy: "Маршрутизация", polTitle: "Маршрутизация и DNS", polSub: "Правила по доменам, geosite, geoip и сетям: что идёт через VPN, что мимо, что блокируется.",
     polNoGateway: "Правила работают только в режиме шлюза: включите AWG_AUTO_ROUTE и проверьте LAN-интерфейс на странице «Обслуживание».",
-    polState: "Маршрутизация", polDefault: "Остальной трафик", polRules: "Правил", polRoutes: "{n} маршрутов в таблице 210",
+    polState: "Маршрутизация", polDefault: "Остальной трафик", polRules: "Правил", polRoutes: "маршрутов в таблице 210: {n}",
     polLearned: "Выучено адресов", polLearnedNote: "из ответов DNS для доменных правил", polQueries: "DNS-запросов",
     polDnsNote: "VPN {p} · мимо {d} · блок {x}", polCached: " · из кэша {c}", polDnsOff: "DNS-форвардер выключен",
     polAct_proxy: "через VPN", polAct_direct: "мимо VPN", polAct_drop: "блокировать",
@@ -362,16 +370,22 @@ const I18N = {
     toolBackupTitle: "Backup", toolBackupWarn: "The backup holds profile private keys, subscription links, the router password and the notification token or address. Keep it like a password.",
     toolBackupGet: "Download backup", toolRestoreTitle: "Restore", toolRestoreSub: "Replaces profiles and all settings with the backup. The administrator login and password stay as they are. Tunnels restart.",
     toolRestoreFile: "Backup file (.json)", toolRestore: "Restore", toolRestored: "Backup restored.", toolPickFile: "Choose a backup file.", toolNotBackup: "This is not a backup file.", ovTunnels: "Tunnels and groups", ovRules: "Routing rules", ovAllRules: "All rules", ovAllDevices: "All devices",
-    ovNoRules: "No connections by rules right now.", ovConnsHint: "Client connections through the tunnel", ovBalance: "balance", ovOrdered: "ordered", ssWorking: "running", ssIdle: "no tunnels", ssCpu: "CPU", ssMem: "Container memory", ssConns: "Client connections", ssUptime: "Uptime",
+    ovNoRules: "No connections by rules right now.", ovConnsHint: "Client connections through the tunnel", ovBalance: "balance", ovOrdered: "ordered", 
     monTitle: "Monitoring", monSub: "Traffic, devices, rules and tunnels by client connections.",
     monTraffic: "Traffic", monWin15: "15 minutes", monWin60: "1 hour", monPeak: "peak", monDown: "download", monUp: "upload",
     ovLoad: "Load", ovCpu: "CPU", ovMemSys: "System RAM", ovMemCt: "Container RAM", ovLoadHint: "CPU and memory of the kernel shared by the container and the host (on MikroTik, the router).",
     ovSystem: "System", ovModel: "Model", ovArch: "Architecture", ovRosVer: "RouterOS", ovAppVer: "awg31 version", ovDisk: "Data disk", ovDiskFree: "{free} free of {total}", ovCtSize: "Container on disk",
     ovNoRouter: "If the container runs on MikroTik, the integration shows the router model and RouterOS version: set up the connection on the RouterOS page.", ovRouterErr: "RouterOS did not answer: {e}",
-    ovRoute: "Primary route", ovRouteHint: "The tunnel or group that carries traffic by default.", ovRouteNone: "No tunnels or groups are up.", ovRouteOff: "Choosing the primary route needs gateway mode.",
-    ovChAll: "All traffic", ovChVpn: "Through tunnels", ovChannel: "Channel", ovDir: "Direction", ovDirBoth: "Both directions", ovPeriod: "Period", ovWin5: "5 minutes", ovWin30: "30 minutes",
-    ovConns: "Connections", ovConnsNote: "TCP {tcp} · UDP {udp}", ovConnsNone: "conntrack is not available", ovRulesT: "Rules", ovRulesNote: "routes in tables: {n}", ovRulesOff: "rule-based routing is off",
-    ovLearned: "Addresses from domains", ovLearnedNote: "learned from DNS answers", ovRos: "Addresses in RouterOS", ovRosNote: "permanent {s} · temporary {d}", ovRosOff: "integration is off",
+    ovRoute: "Primary route", ovRouteHint: "The tunnel or group that carries traffic by default.", ovRouteNone: "No tunnels or groups are up.", 
+    roleAdmin: "administrator", win5: "5m", win15: "15m", win60: "1h", heroOk: "All good", heroLive: "Refresh every 5 s", heroStale: "Data is stale",
+    lvOk: "Normal", lvWarn: "High", lvCrit: "Critical", kpiCpu: "CPU", kpiRouter: "Router ", kpiHost: "Host load",
+    kpiMemR: "Router memory", kpiMem: "Memory", kpiCt: "Container", kpiOfMem: " of memory", kpiDisk: "Disk", ofWord: " of ",
+    factUptime: "Uptime", ebExit: "Network / exit", ebRules: "Routing / load", ebLan: "Local network", ebTraffic: "Network / traffic", tcTitle: "Traffic rate",
+    tcRx: "Receive ", tcTx: "Send ", tcGot: "Received via tunnels", tcSent: "Sent via tunnels", tcPeak: "Peak in period", ebConns: "Network / connections",
+    cnFrom: "from local devices", cnRoutes: "Routes in tables", ebSubs: "Subscriptions / limits", themeToLight: "Switch to the light theme", themeToDark: "Switch to the dark theme",
+    ovChAll: "All traffic", ovChVpn: "Through tunnels", ovChannel: "Channel", ovPeriod: "Period", ovWin5: "5 minutes", ovWin30: "30 minutes",
+    ovConns: "Connections", ovConnsNone: "conntrack is not available", ovRulesT: "Rules", 
+    ovLearned: "Addresses from domains", ovRos: "Addresses in RouterOS", ovRosOff: "integration is off",
     ovSubs: "Subscriptions", ovSubTraffic: "Traffic", ovSubLeft: "Until the end", ovSubForever: "no end date", ovSubDays: "{d} d · until {date}", ovSubToday: "today · until {date}",
     ovSubExpired: "expired", ovSubQuota: "limit reached", ovSubOf: "{used} of {total}", ovSubUnlim: "{used} · no limit", ovSubUpDown: "↑ {up} · ↓ {down}",
     ovSubAt: "as reported by the subscription server at {at}",
@@ -423,8 +437,8 @@ const I18N = {
     setupTitle: "First-time setup", setupLead: "The setup token is single-use and printed in the container log: docker logs awg31.",
     setupEyebrow: "AMNEZIAWG 3.1 / SETUP", setupToken: "Setup token", passwordNew: "New password (at least 10 characters)",
     passwordRepeat: "Repeat the password", createAdmin: "Create administrator", passwordsDiffer: "The passwords do not match.",
-    overviewTitle: "Overview", statTunnels: "Tunnels", statTunnelsNote: "up / total", statRx: "Received", statTx: "Sent",
-    statHandshake: "Handshake", statHandshakeNote: "latest across all peers", statSumNote: "total across all tunnels", profilesTitle: "AWG profiles",
+    overviewTitle: "Overview", statTunnels: "Tunnels", 
+    statHandshake: "Handshake", profilesTitle: "AWG profiles",
     manageAll: "All profiles", manage: "Manage", rx: "Received", tx: "Sent", handshake: "Handshake",
     noProfiles: "No profiles yet", noProfilesHint: "Add a .conf or connect your panel's subscription.", addProfile: "Add profile",
     tunnelError: "Could not read the tunnel state: {err}",
@@ -436,7 +450,7 @@ const I18N = {
     sumErr: "Some profiles have an error", sumErrDetail: "Check: {names}.", sumSubErr: "A subscription failed to update",
     sumTunnelErr: "Could not read the tunnel state", sumNetErr: "Routing error",
     sumLost: "No connection to the daemon", sumLostDetail: "No update for {s} s. Retrying every 5 s.",
-    stWaiting: "Waiting for handshake", stError: "Error", rateNow: "now {v}", perSec: "/s",
+    stWaiting: "Waiting for handshake", stError: "Error", perSec: "/s",
     fltLabel: "Filter by state", fltAll: "All", fltLive: "Working", fltWait: "Waiting for handshake", fltStopped: "Stopped", fltBad: "With errors",
     noMatch: "No profiles match this filter", showAll: "Show all", shownOf: "Showing {n} of {m}", moreActions: "More actions",
     profilesHeading: "Profiles", profilesSub: "AmneziaWG 3.1 configurations and their subscriptions.",
@@ -491,7 +505,7 @@ const I18N = {
     foState_cooldown: "Paused", foState_down: "Not up", foState_excluded: "Excluded",
     navPolicy: "Routing", polTitle: "Routing and DNS", polSub: "Rules by domain, geosite, geoip and network: what goes through the VPN, what bypasses it, what is blocked.",
     polNoGateway: "Rules work only in gateway mode: turn on AWG_AUTO_ROUTE and check the LAN interface on the Maintenance page.",
-    polState: "Routing", polDefault: "Everything else", polRules: "Rules", polRoutes: "{n} routes in table 210",
+    polState: "Routing", polDefault: "Everything else", polRules: "Rules", polRoutes: "routes in table 210: {n}",
     polLearned: "Learned addresses", polLearnedNote: "from DNS answers for domain rules", polQueries: "DNS queries",
     polDnsNote: "VPN {p} · direct {d} · blocked {x}", polCached: " · from cache {c}", polDnsOff: "DNS forwarder is off",
     polAct_proxy: "through VPN", polAct_direct: "bypass VPN", polAct_drop: "block",
@@ -603,6 +617,16 @@ const I18N = {
   },
 };
 const LANG_KEY = "awg31_lang";
+const THEME_KEY = "awg31_theme";
+let theme = "dark";
+try { if (localStorage.getItem(THEME_KEY) === "light") theme = "light"; } catch (_) { /* хранилище закрыто */ }
+function setTheme(v) {
+  theme = v; document.documentElement.dataset.theme = v;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = v === "light" ? "#ffffff" : "#15181c";
+  try { localStorage.setItem(THEME_KEY, v); } catch (_) { /* хранилище закрыто */ }
+}
+setTheme(theme);
 function pickLang() {
   try { const v = localStorage.getItem(LANG_KEY); if (v === "ru" || v === "en") return v; } catch (_) { /* хранилище недоступно */ }
   return (navigator.language || "ru").toLowerCase().startsWith("en") ? "en" : "ru";
@@ -700,6 +724,13 @@ function fmtInterval(min) {
 }
 function shortKey(k) { return k && k.length > 14 ? k.slice(0, 6) + "…" + k.slice(-6) : (k || "—"); }
 
+function fmtDur(sec) {
+  sec = Math.max(0, sec | 0);
+  const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  const [ud, uh, um] = lang === "ru" ? ["д", "ч", "мин"] : ["d", "h", "min"];
+  return d ? d + ud + " " + hh + uh : hh ? hh + uh + " " + m + um : m + " " + um;
+}
+
 /* ---------- состояние ---------- */
 const S = {
   auth: null,        // {configured, authenticated, user}
@@ -714,7 +745,6 @@ const S = {
   authError: "",
   missed: 0,         // подряд неудачных опросов /api/status
   okAt: 0,           // когда данные обновлялись в последний раз
-  hist: [],          // выборки трафика для мини-графиков на плитках (только в этой вкладке)
   pfFilter: "all",   // фильтр списка профилей
 };
 const root = document.getElementById("app");
@@ -793,7 +823,7 @@ async function act(fn, ok) {
 async function refresh(quiet) {
   try {
     S.data = await api("GET", "/api/status");
-    S.missed = 0; S.okAt = Date.now(); sample();
+    S.missed = 0; S.okAt = Date.now();
   } catch (e) {
     if (e.status === 401) { S.auth = { configured: true, authenticated: false }; render(); return; }
     S.missed++;
@@ -811,15 +841,23 @@ async function boot() {
 }
 
 /* ---------- каркас ---------- */
+function themeBtn() {
+  const next = theme === "dark" ? "light" : "dark", label = t(next === "light" ? "themeToLight" : "themeToDark");
+  return h("button", { class: "icon-btn", id: "theme-btn", type: "button", title: label, "aria-label": label,
+    onclick: (e) => { setTheme(next); const b = themeBtn(); e.currentTarget.replaceWith(b); b.focus(); } }, icon(theme === "dark" ? "moon" : "sun", 18));
+}
+
 function topbar() {
   const authed = S.auth && S.auth.authenticated;
   return h("header", { class: "topbar" },
     h("a", { class: "brand", href: "#/", "aria-label": "AmneziaWG 3.1" },
-      h("span", { class: "brand-emblem" }, icon("shield", 20)), h("span", {}, "AmneziaWG ", h("b", {}, "3.1"))),
+      h("span", { class: "brand-emblem" }, icon("shield", 18)), h("span", {}, "AmneziaWG ", h("b", {}, "3.1"))),
     h("div", { class: "top-actions" },
       h("div", { class: "lang", role: "group", "aria-label": t("language") },
         ["ru", "en"].map((l) => h("button", { type: "button", "aria-pressed": String(lang === l), onclick: () => setLang(l) }, l.toUpperCase()))),
+      themeBtn(),
       authed && h("button", { class: "icon-btn", type: "button", title: t("refresh"), "aria-label": t("refresh"), onclick: () => refresh() }, icon("restart", 18)),
+      authed && h("span", { class: "account-chip" }, icon("shield", 16), h("span", {}, h("b", {}, S.auth.user || "admin"), h("small", {}, t("roleAdmin")))),
       authed && h("button", { class: "text-btn", type: "button", onclick: logout }, icon("logout", 18), h("span", { class: "lbl" }, t("logout")))));
 }
 
@@ -867,39 +905,18 @@ function renderSide() {
     h("div", { class: "side-title side-group" }, h("span", {}, t("navProfiles")), h("span", { class: "badge" }, String(list.length))),
     list.map((p) => h("a", { class: "side-inst", href: "#/p/" + encodeURIComponent(p.name), "aria-current": r.page === "profile" && r.name === p.name ? "page" : null, title: p.name },
       sideDot(p),
-      h("span", { class: "names" }, h("span", { class: "n" }, p.name), h("span", { class: "a" }, addrOf(p))))),
+      h("span", { class: "names" }, h("span", { class: "n" }, p.name), h("span", { class: "a" }, addrOf(p))), h("span", { class: "side-chev" }, icon("chevron", 15)))),
     h("div", { class: "side-title" }, h("span", {}, t("navSystem"))),
     link("router", "link", t("navRouter"), "/router"),
     link("notify", "bell", t("navNotify"), "/notify"),
     link("tools", "wrench", t("navTools"), "/tools"),
     link("log", "logs", t("navLog"), "/log"),
     link("maintenance", "settings", t("navMaint"), "/maintenance"),
-    h("div", { class: "side-status", id: "side-status" }),
     h("div", { class: "side-foot" }, icon("tag", 16), h("span", { class: "ver" }, "v" + ((S.data && S.data.version) || "…"))),
   ].flat(Infinity));
-  renderSideStatus();
-}
-
-// Блок состояния внизу меню: основной туннель, скорость, процессор, память, соединения, время работы.
-function renderSideStatus() {
-  const box = document.getElementById("side-status");
-  if (!box) return;
-  const m = S.mon, d = S.data || {};
-  if (!m) { box.replaceChildren(); return; }
-  const sys = m.system || {}, pts = (m.traffic || []).slice(-60), last = pts[pts.length - 1] || { down: 0, up: 0 };
-  const prim = d.primary || ((d.profiles || []).find((p) => p.primary) || {}).name || "";
-  const up = (d.profiles || []).some((p) => p.up);
-  const dur = (s2) => { s2 = Math.max(0, s2 | 0); const dd = Math.floor(s2 / 86400), hh = Math.floor(s2 % 86400 / 3600), mm = Math.floor(s2 % 3600 / 60); return dd ? dd + (lang === "en" ? "d " : "д ") + hh + (lang === "en" ? "h" : "ч") : hh ? hh + (lang === "en" ? "h " : "ч ") + mm + (lang === "en" ? "m" : "м") : mm + (lang === "en" ? " min" : " мин"); };
-  box.replaceChildren(
-    h("div", { class: "ss-head" }, icon("activity", 14), h("b", {}, "AWG"), h("span", { class: "ss-state" + (up ? " on" : "") }, up ? t("ssWorking") : t("ssIdle"))),
-    prim ? h("div", { class: "ss-prim" }, icon("shield", 14), h("span", {}, prim)) : null,
-    sparkline(pts.map((p) => p.down)),
-    h("div", { class: "ss-rates" }, h("span", { class: "d" }, "↓ " + fmtRate(last.down)), h("span", { class: "u" }, "↑ " + fmtRate(last.up))),
-    h("div", { class: "ss-grid" },
-      h("span", { title: t("ssCpu") }, icon("server", 13), (sys.cpu || 0).toFixed(1) + "%"),
-      h("span", { title: t("ssMem") }, icon("layers", 13), fmtBytes(sys.mem_group || sys.mem_rss || 0)),
-      h("span", { title: t("ssConns") }, icon("link", 13), String(sys.conns || 0)),
-      h("span", { title: t("ssUptime") }, icon("clock", 13), dur(sys.uptime || 0))));
+  // телефон: меню — прокручиваемая строка значков, текущий раздел должен быть виден
+  const cur = sideEl.querySelector('.side-link[aria-current="page"]');
+  if (cur && sideEl.scrollWidth > sideEl.clientWidth) sideEl.scrollLeft = cur.offsetLeft - (sideEl.clientWidth - cur.offsetWidth) / 2;
 }
 
 function renderMain() {
@@ -977,33 +994,7 @@ function summary(list, c) {
   return { level: "ok", icon: "shield", head: t("sumOk"), detail: t("sumOkDetail", { up, total: list.length }) };
 }
 
-// Выборки суммарного трафика: по ним считается скорость для мини-графиков плиток.
-function sample() {
-  let rx = 0, tx = 0;
-  for (const p of profiles()) { const a = agg(p); rx += a.rx; tx += a.tx; }
-  const now = Date.now(), last = S.hist[S.hist.length - 1];
-  if (last && now - last.t < 1500) return; // refresh() зовут и таймер, и действия
-  let drx = 0, dtx = 0;
-  if (last) { // счётчики сбрасываются, когда туннель опускают: отрицательный прирост считаем нулём
-    const dt = (now - last.t) / 1000;
-    drx = rx >= last.rx ? (rx - last.rx) / dt : 0; dtx = tx >= last.tx ? (tx - last.tx) / dt : 0;
-  }
-  S.hist.push({ t: now, rx, tx, drx, dtx });
-  if (S.hist.length > 60) S.hist.shift();
-}
 const SVGNS = "http://www.w3.org/2000/svg";
-function sparkline(vals) {
-  if (!vals || vals.length < 2) return null;
-  const W = 100, H = 40, max = Math.max(...vals, 1), n = vals.length;
-  const line = vals.map((v, i) => (i ? "L" : "M") + ((i / (n - 1)) * W).toFixed(1) + " " + (H - 2 - (v / max) * (H * 0.3)).toFixed(1)).join(" ");
-  const svg = document.createElementNS(SVGNS, "svg");
-  svg.setAttribute("class", "stat-chart"); svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-  svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
-  for (const [cls, d] of [["area", line + " L" + W + " " + H + " L0 " + H + " Z"], ["line", line]]) {
-    const path = document.createElementNS(SVGNS, "path"); path.setAttribute("class", cls); path.setAttribute("d", d); svg.append(path);
-  }
-  return svg;
-}
 function primaryBadge(p) { return p.primary && h("span", { class: "pill pill-warn", title: t("primaryHint") }, t("primary")); }
 const doPrimary = (name) => act(() => api("POST", "/api/profiles/" + encodeURIComponent(name) + "/primary"), t("primaryDone", { name }));
 function primaryBtn(p, small) {
@@ -1031,43 +1022,59 @@ function deleteBtn(p, small) {
 function statCard(label, value, note, o) {
   o = o || {};
   return h("div", { class: "stat" + (o.tone ? " " + o.tone : ""), "data-level": o.level || null },
-    o.series && sparkline(o.series),
     h("div", { class: "stat-label" }, label), h("div", { class: "stat-value" }, value), h("div", { class: "stat-note" }, note));
 }
 
-function statusStrip(sum) {
-  const d = S.data || {}, n = d.network || {};
-  return h("section", { class: "status-strip", "data-level": sum.level, "aria-label": t("statusTitle") },
-    h("span", { class: "status-mark" }, icon(sum.icon, 22)),
-    h("div", { class: "status-body" },
-      h("div", { class: "status-head" }, h("span", {}, sum.head), h("span", { class: "status-level" }, t("level_" + sum.level))),
-      h("div", { class: "status-detail" }, sum.detail)),
-    h("div", { class: "status-facts" },
-      d.primary && h("span", { class: "fact" }, t("primary") + ":", h("b", {}, d.primary)),
-      n.gateway && h("span", { class: "fact" }, t("netKill") + ":", h("b", {}, n.kill_switch ? t("netOn") : t("netOff")))));
+function segWin(pfx) {
+  const win = String(S.monWin || 900);
+  return h("div", { class: "period", role: "group", "aria-label": t("ovPeriod") }, [["300", t("win5")], ["900", t("win15")], ["3600", t("win60")]]
+    .map(([v, l]) => h("button", { type: "button", id: pfx + v, "aria-pressed": String(v === win), onclick: () => { S.monWin = +v; loadMonitor(); renderMain(); } }, l)));
 }
+function statusStrip(sum, facts) {
+  return h("section", { class: "hero", "data-level": sum.level, "aria-label": t("statusTitle") },
+    h("span", { class: "hero-mark" }, h("i", {})),
+    h("div", { class: "hero-body" }, h("div", { class: "hero-head" }, sum.level === "ok" ? t("heroOk") : t("level_" + sum.level)), h("div", { class: "hero-sub" }, sum.level === "ok" ? sum.detail : sum.head + ". " + sum.detail)),
+    h("div", { class: "hero-facts" }, facts.map(([l, v]) => h("div", {}, h("span", { class: "eb" }, l), h("b", {}, v)))),
+    h("div", { class: "hero-ctl" }, segWin("hw"), h("span", { class: "hero-live" + (S.missed >= 3 ? " off" : "") }, h("i", {}), t(S.missed >= 3 ? "heroStale" : "heroLive"))));
+}
+// Плитка ресурса: заливка поднимается до текущей доли, цвет — уровень (как в панели).
+function kpi(label, pcts, value, note, lim) {
+  const v = pcts.length ? pcts[pcts.length - 1] : 0, lv = v >= lim[1] ? "crit" : v >= lim[0] ? "warn" : "ok";
+  const stale = S.missed >= 3; // по старым цифрам «норму» не показываем
+  const n = pcts.length, W = 300, H = 100, y = (q) => (H - Math.min(100, Math.max(0, q)) * 0.62 - 1).toFixed(1);
+  const pts = (n > 1 ? pcts : [v, v]).map((q, i, a) => (i ? "L" : "M") + ((i / (a.length - 1)) * W).toFixed(1) + " " + y(q)).join(" ");
+  const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", class: "kpi-svg", "aria-hidden": "true" });
+  svg.append(svgEl("path", { d: pts + " L" + W + " " + H + " L0 " + H + " Z", class: "area" }), svgEl("path", { d: pts, class: "line" }));
+  return h("div", { class: "kpi", "data-level": stale ? null : lv }, svg,
+    h("div", { class: "kpi-top" }, h("span", { class: "eb" }, label), stale ? null : h("span", { class: "kpi-pill" }, lv === "ok" ? t("lvOk") : lv === "warn" ? t("lvWarn") : t("lvCrit"))),
+    h("div", { class: "kpi-v" }, value), h("div", { class: "kpi-n" }, note));
+}
+function kpiRow() {
+  const m = S.mon; if (!m) return h("div", { class: "loading" }, t("loading"));
+  const ld = m.load || [], p = ld[ld.length - 1] || {}, hs = m.host || {}, r = hs.router;
+  const used = (hs.disk_total || 0) - (hs.disk_free || 0), dp = hs.disk_total ? (100 * used) / hs.disk_total : 0, f1 = (x) => x.toFixed(1) + "%";
+  return h("div", { class: "kpi-grid" },
+    kpi(t("kpiCpu"), ld.map((x) => x.cpu), f1(p.cpu || 0), r ? t("kpiRouter") + r.model : t("kpiHost"), [70, 90]),
+    kpi(r ? t("kpiMemR") : t("kpiMem"), ld.map((x) => memPct(x, "mem_used")), f1(memPct(p, "mem_used")), fmtBytes(p.mem_used || 0) + " / " + fmtBytes(p.mem_total || 0), [80, 92]),
+    kpi(t("kpiCt"), ld.map((x) => memPct(x, "ct_mem")), fmtBytes(p.ct_mem || 0), f1(memPct(p, "ct_mem")) + t("kpiOfMem"), [40, 70]),
+    kpi(t("kpiDisk"), [dp, dp], f1(dp), fmtBytes(used) + " / " + fmtBytes(hs.disk_total || 0), [75, 90]));
+}
+function factStrip(items) { return h("div", { class: "fact-strip" }, items.map(([l, v]) => h("div", {}, h("span", {}, l), h("b", {}, v)))); }
 
 function pageOverview() {
   const list = profiles(), c = fleet(list), up = c.live + c.wait;
-  let rx = 0, tx = 0, hs = 0;
-  for (const p of list) { const a = agg(p); rx += a.rx; tx += a.tx; hs = Math.max(hs, a.hs); }
+  const hs = list.reduce((q, p) => Math.max(q, agg(p).hs || 0), 0);
   const sum = summary(list, c);
   announce(t("level_" + sum.level) + ": " + sum.head);
-  const hist = S.hist, rate = (k) => (hist.length > 1 ? t("rateNow", { v: fmtRate(hist[hist.length - 1][k]) }) : t("statSumNote"));
-  const hsFresh = hs && Math.floor(Date.now() / 1000 - hs) <= HS_FRESH;
-  const stale = S.missed >= 3; // данные устарели: плитки без цветового уровня, чтобы не показывать «норму» по старым цифрам
+  const sysm = (S.mon && S.mon.host) || {}, rt = sysm.router, net0 = (S.data && S.data.network) || {};
+  const upt = (S.mon && S.mon.system && S.mon.system.uptime) || 0;
   return h("div", {},
     heading(t("console"), t("overviewTitle")),
-    statusStrip(sum),
-    h("div", { class: "grid-stats" },
-      statCard(t("statTunnels"), up + " / " + list.length, t("statTunnelsNote"), { level: stale ? null : sum.level }),
-      statCard(t("statRx"), fmtBytes(rx), rate("drx"), { tone: "rx", series: hist.slice(1).map((x) => x.drx) }),
-      statCard(t("statTx"), fmtBytes(tx), rate("dtx"), { tone: "tx", series: hist.slice(1).map((x) => x.dtx) }),
-      statCard(t("statHandshake"), hs ? fmtAgo(hs) : "—", t("statHandshakeNote"), { level: up && !stale ? (hsFresh ? "ok" : "warn") : null })),
-    ovCounters(),
-    ovSubs(),
+    statusStrip(sum, [[t("statTunnels"), up + t("ofWord") + list.length], [t("primary"), (S.data && S.data.primary) || "—"], ["Kill switch", net0.gateway && net0.kill_switch ? t("netOn") : t("netOff")], [t("statHandshake"), hs ? fmtAgo(hs) : "—"]]),
+    h("div", { class: "section-title" }, h("h2", {}, t("ovSystem"))),
+    kpiRow(),
+    factStrip([rt ? [t("ovModel"), rt.model || "—"] : [t("ovArch"), sysm.goarch || "—"], ["RouterOS", rt ? String(rt.version || "—").split(" ")[0] : t("ovRosOff")], [t("ovAppVer"), sysm.version || "—"], [t("factUptime"), fmtDur(upt)]]),
     list.length ? overviewCards(list) : null,
-    list.length ? null : ovLoadSystem(),
     h("div", { class: "section-title" }, h("h2", {}, t("profilesTitle")),
       h("a", { href: "#/profiles" }, t("manageAll") + " →")),
     list.length ? h("div", { class: "inst-grid" }, list.map(profileCard)) : emptyState());
@@ -1093,7 +1100,7 @@ function overviewCards(list) {
   const groups = (S.grp && S.grp.groups) || [];
   const grpRow = (g) => h("a", { class: "ov-row", href: "#/groups" },
     h("span", { class: "ov-ic" }, icon("merge", 15)),
-    h("span", { class: "ov-name" }, g.name, h("span", { class: "muted" }, " · " + g.members.length)),
+    h("span", { class: "ov-name ov-inline" }, g.name, h("span", { class: "muted" }, "· " + g.members.length)),
     h("span", { class: "ov-chip" }, icon("link", 13), outConns["out:" + g.name] != null ? String(outConns["out:" + g.name]) : "—"),
     h("span", { class: "ov-chip" }, t(g.mode === "balance" ? "ovBalance" : "ovOrdered")));
   // правила: самые нагруженные и куда идут
@@ -1104,14 +1111,15 @@ function overviewCards(list) {
   const devs = ((f && f.devices) || []).slice(0, 6);
   return [
     h("div", { class: "ov-grid" },
-      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, icon("activity", 18), " ", t("monTraffic")), more("#/monitor", t("navMonitor"))),
-        m ? ovTraffic(m) : h("div", { class: "loading" }, t("loading"))),
-      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, t("ovTunnels")), more("#/profiles", t("navAll"))),
+      h("div", { class: "card" }, m ? ovTraffic(m) : h("div", { class: "loading" }, t("loading"))),
+      ovConnCard()),
+    h("div", { class: "ov-grid ov-even" },
+      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("div", {}, h("div", { class: "eb" }, t("ebExit")), h("h2", {}, t("ovTunnels"))), more("#/profiles", t("navAll"))),
         ovRoute(),
-        h("div", { class: "ov-list" }, groups.map(grpRow), list.slice().sort((a, b) => (b.primary ? 1 : 0) - (a.primary ? 1 : 0) || (b.up ? 1 : 0) - (a.up ? 1 : 0)).slice(0, 8).map(tunRow)))),
-    ovLoadSystem(),
+        h("div", { class: "ov-list" }, groups.map(grpRow), list.slice().sort((a, b) => (b.primary ? 1 : 0) - (a.primary ? 1 : 0) || (b.up ? 1 : 0) - (a.up ? 1 : 0)).slice(0, 8).map(tunRow))),
+      ovSubs() || ovSystem(m)),
     f && f.source !== "none" && h("div", { class: "ov-grid" },
-      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, t("ovRules")), more("#/policy", t("ovAllRules"))),
+      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("div", {}, h("div", { class: "eb" }, t("ebRules")), h("h2", {}, t("ovRules"))), more("#/policy", t("ovAllRules"))),
         rules.length ? h("div", { class: "ov-list" }, rules.map((r) => {
           const info = monNodeInfo(r), outs = Object.entries(ruleOut[r.id] || {}).sort((a, b) => b[1] - a[1]), [ol, oc] = outs.length ? outLabel(outs[0][0]) : ["—", ""];
           return h("a", { class: "ov-row ov-rule", href: "#/policy" }, info.tile || h("span", { class: "ov-ic" }, info.ico),
@@ -1119,7 +1127,7 @@ function overviewCards(list) {
             h("span", { class: "rt-hits" }, String(r.conns)),
             h("span", { class: "ov-dest d-" + oc }, ol));
         })) : h("p", { class: "hint" }, t("ovNoRules"))),
-      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("h2", {}, t("navDevices")), more("#/devices", t("ovAllDevices"))),
+      h("div", { class: "card" }, h("div", { class: "heading-row" }, h("div", {}, h("div", { class: "eb" }, t("ebLan")), h("h2", {}, t("navDevices"))), more("#/devices", t("ovAllDevices"))),
         devs.length ? h("div", { class: "ov-list" }, devs.map((d) => h("a", { class: "ov-row", href: "#/monitor", onclick: () => { S.monSel = d.id; } },
           h("span", { class: "ov-ic" }, devIcon(d.kind, 15)), h("span", { class: "ov-name" }, d.name, h("span", { class: "sub mono" }, d.sub || "")),
           h("span", { class: "rt-hits" }, String(d.conns)), f.bytes ? h("span", { class: "ov-chip" }, fmtBytes(d.bytes)) : null))) : h("p", { class: "hint" }, t("monNoFlows")))),
@@ -1127,20 +1135,6 @@ function overviewCards(list) {
 }
 
 const capFirst = (x) => (x ? x[0].toUpperCase() + x.slice(1) : x);
-const ovSelect = (id, label, val, opts, on) => h("select", { id, class: "cell-input", "data-nodirty": "", "aria-label": label, onchange: (e) => on(e.target.value) },
-  opts.map(([v, l]) => h("option", { value: v, selected: v === val }, l)));
-
-// «Обзор», плитки-счётчики: соединения (TCP/UDP), правила, адреса по доменам, записи в RouterOS.
-function ovCounters() {
-  const f = S.flows, c = (S.mon && S.mon.counts) || {}, pol = c.policy, ros = c.ros;
-  const ct = f && f.source !== "none", bp = (f && f.by_proto) || {};
-  const rosOn = ros && ros.mode && ros.mode !== "off";
-  return h("div", { class: "grid-stats ov-counters" },
-    statCard(t("ovConns"), ct ? String(f.total) : "—", ct ? t("ovConnsNote", { tcp: bp.tcp || 0, udp: bp.udp || 0 }) : t("ovConnsNone")),
-    pol ? statCard(t("ovRulesT"), String(pol.rules), pol.enabled ? t("ovRulesNote", { n: pol.routes }) : t("ovRulesOff")) : null,
-    pol ? statCard(t("ovLearned"), String(pol.learned), t("ovLearnedNote")) : null,
-    ros ? statCard(t("ovRos"), rosOn ? String(ros.static + ros.dynamic) : "—", rosOn ? t("ovRosNote", { s: ros.static, d: ros.dynamic }) : t("ovRosOff"), { level: rosOn && ros.error ? "warn" : null }) : null);
-}
 
 // «Обзор», трафик: канал (весь, через туннели, один туннель), направление и период.
 function ovSeries(pts, ch) {
@@ -1153,16 +1147,24 @@ function ovTraffic(m) {
   for (const p of m.traffic || []) for (const k of Object.keys(p.tun || {})) names.add(k);
   for (const p of profiles()) if (p.up) names.add(p.name);
   const ch = S.ovCh === "vpn" || names.has(S.ovCh) ? S.ovCh : "all";
-  const dir = S.ovDir === "down" || S.ovDir === "up" ? S.ovDir : "both";
-  const win = S.monWin || 900;
   const pts = ovSeries(m.traffic || [], ch);
-  const only = dir === "both" ? "" : dir;
+  const last = pts[pts.length - 1] || { down: 0, up: 0 }, a2 = profiles().filter((p) => !names.has(ch) || p.name === ch).map(agg), rx = a2.reduce((q, x) => q + x.rx, 0), tx = a2.reduce((q, x) => q + x.tx, 0);
+  const peak = pts.length ? Math.max(...pts.map((p) => Math.max(p.down, p.up))) : 0;
   return [
-    h("div", { class: "ov-ctl" },
-      ovSelect("ov-ch", t("ovChannel"), ch, [["all", t("ovChAll")], ["vpn", t("ovChVpn")], ...[...names].sort().map((n) => [n, n])], (v) => { S.ovCh = v; renderMain(); }),
-      ovSelect("ov-dir", t("ovDir"), dir, [["both", t("ovDirBoth")], ["down", capFirst(t("monDown"))], ["up", capFirst(t("monUp"))]], (v) => { S.ovDir = v; renderMain(); }),
-      ovSelect("ov-win", t("ovPeriod"), String(win), MON_WINDOWS(), (v) => { S.monWin = +v; loadMonitor(); })),
-    trafficHead(pts, only), trafficChart(pts, { compact: true, only, vpn: ch === "all" })];
+    h("div", { class: "tc-head" }, h("div", {}, h("div", { class: "eb" }, t("ebTraffic")), h("h2", {}, t("tcTitle"))),
+      h("div", { class: "tc-now" }, h("span", {}, h("i", { class: "legend rx" }), t("tcRx"), h("b", {}, fmtRate(last.down))), h("span", {}, h("i", { class: "legend tx" }), t("tcTx"), h("b", {}, fmtRate(last.up))))),
+    h("div", { class: "tc-ch", role: "group", "aria-label": t("ovChannel") }, [["all", t("ovChAll")], ["vpn", t("ovChVpn")], ...[...names].sort().map((n) => [n, n])].map(([v, l]) => h("button", { type: "button", "aria-pressed": String(v === ch), onclick: () => { S.ovCh = v; renderMain(); } }, l))),
+    trafficChart(pts, { compact: true, vpn: ch === "all" }),
+    h("div", { class: "tc-foot" }, [[t("tcGot"), fmtBytes(rx)], [t("tcSent"), fmtBytes(tx)], [t("tcPeak"), fmtRate(peak)]].map(([l, v]) => h("div", {}, h("span", {}, l), h("b", {}, v))))];
+}
+function ovConnCard() {
+  const f = S.flows, bp = (f && f.by_proto) || {}, c = (S.mon && S.mon.counts) || {}, pol = c.policy || {}, ros = c.ros || {}, tot = (bp.tcp || 0) + (bp.udp || 0) || 1;
+  const row = (l, v) => h("div", {}, h("span", {}, l), h("b", {}, v));
+  return h("div", { class: "card cn" }, h("div", { class: "eb" }, t("ebConns")), h("h2", {}, t("ovConns")),
+    h("div", { class: "cn-v" }, f && f.source !== "none" ? String(f.total) : "—"), h("div", { class: "kpi-n" }, f && f.source === "none" ? t("ovConnsNone") : t("cnFrom")),
+    h("div", { class: "cn-leg" }, h("span", {}, h("i", { class: "legend tx" }), "TCP ", h("b", {}, String(bp.tcp || 0))), h("span", {}, h("i", { class: "legend rx" }), "UDP ", h("b", {}, String(bp.udp || 0)))),
+    h("div", { class: "cn-bar" + (bp.tcp || bp.udp ? "" : " none") }, h("span", { class: "sub-bar-fill w-" + Math.round((100 * (bp.tcp || 0)) / tot / 5) * 5 })),
+    h("div", { class: "cn-rows" }, row(t("ovRulesT"), pol.enabled === false ? t("netOff") : String(pol.rules || 0)), row(t("cnRoutes"), String(pol.routes || 0)), row(t("ovLearned"), String(pol.learned || 0)), row(t("ovRos"), ros.mode && ros.mode !== "off" ? String(ros.static + ros.dynamic) : "—")));
 }
 const MON_WINDOWS = () => [["300", t("ovWin5")], ["900", t("monWin15")], ["1800", t("ovWin30")], ["3600", t("monWin60")]];
 
@@ -1185,7 +1187,7 @@ function ovRoute() {
   return h("div", { class: "field ov-route" }, h("label", { for: "ov-route" }, t("ovRoute")), sel, h("p", { class: "hint" }, t("ovRouteHint")));
 }
 
-// «Обзор»: нагрузка (CPU, ОЗУ системы и контейнера) и строка «Система».
+// «Мониторинг»: нагрузка (CPU, ОЗУ системы и контейнера) и строка «Система».
 function ovLoadSystem() {
   const m = S.mon;
   return h("div", { class: "ov-grid" },
@@ -1271,7 +1273,7 @@ function subUsageBlock(name, u) {
 function ovSubs() {
   const list = profiles().filter((p) => p.subscription && p.subscription.usage);
   if (!list.length) return null;
-  return h("div", { class: "card ov-subs" }, h("div", { class: "heading-row" }, h("h2", {}, icon("link", 18), " ", t("ovSubs"))),
+  return h("div", { class: "card ov-subs" }, h("div", { class: "heading-row" }, h("div", {}, h("div", { class: "eb" }, t("ebSubs")), h("h2", {}, t("ovSubs")))),
     h("div", { class: "sub-usage-grid" }, list.map((p) => h("a", { class: "sub-usage-link", href: "#/p/" + encodeURIComponent(p.name) + "/sub" }, subUsageBlock(p.name, p.subscription.usage)))));
 }
 
@@ -2690,7 +2692,6 @@ async function loadMonitor(quiet) {
   const win = S.monWin || 900;
   try { S.mon = await api("GET", "/api/monitor?window=" + win); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
   if (S.route.page === "monitor" || S.route.page === "overview") { if (!S.busy && !document.querySelector(".row-menu[open]") && !S.monHover) renderMain(); }
-  renderSideStatus();
 }
 async function loadFlows(quiet) {
   try { S.flows = await api("GET", "/api/monitor/flows"); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
@@ -2896,6 +2897,7 @@ function pageMonitor() {
         h("select", { class: "cell-input", "data-nodirty": "", "aria-label": t("monTraffic"), onchange: (e) => setWin(+e.target.value) },
           MON_WINDOWS().map(([v, l]) => h("option", { value: v, selected: String(win) === v }, l)))),
       trafficHead(m.traffic), trafficChart(m.traffic)),
+    ovLoadSystem(),
     h("div", { class: "card" },
       h("div", { class: "heading-row" }, h("h2", {}, t("monTopo")),
         f && f.bytes ? h("div", { class: "seg" },

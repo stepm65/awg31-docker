@@ -114,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.Handle("GET /app.js", files)
 	mux.Handle("GET /app.css", files)
+	mux.Handle("GET /chev.svg", files)
 	mux.Handle("GET /services.css", files)
 	mux.Handle("GET /services.js", files)
 	mux.Handle("GET /rules.js", files)
