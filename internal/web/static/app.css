@@ -281,7 +281,7 @@ select.cell-input{width:auto;min-width:200px}
 .rt-switch[aria-checked="true"]::before{border-color:var(--primary);background:var(--primary-container)}
 .rt-switch[aria-checked="true"] .rt-knob{left:34px;background:var(--primary)}
 .rt-notes .info-line{margin-bottom:12px}
-.rt-head,.rt-row{display:grid;grid-template-columns:44px minmax(170px,1.1fr) minmax(0,2fr) minmax(120px,.6fr) minmax(170px,.9fr) 56px 44px;gap:12px;align-items:center}
+.rt-head,.rt-row{display:grid;grid-template-columns:32px minmax(205px,1.4fr) minmax(0,1.9fr) minmax(118px,.5fr) minmax(155px,.7fr) 48px 44px;gap:12px;align-items:center}
 .rt-head{padding:0 15px;color:var(--muted2);font:700 12px/1.2 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
 .rt-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 .rt-row{position:relative;padding:10px 14px;border:1px solid var(--line-soft);border-radius:var(--r-l);background:var(--surface-mid)}
@@ -293,7 +293,7 @@ select.cell-input{width:auto;min-width:200px}
 .rt-grip:disabled{cursor:not-allowed;opacity:.4}
 .rt-svc{display:flex;align-items:center;gap:12px;min-width:0}
 .rt-name{min-width:0;display:grid}
-.rt-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:620}
+.rt-name b{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:1.25;font-weight:620}
 .rt-name span{font-size:12px;color:var(--muted2)}
 .rt-row.is-off .rt-name b{color:var(--on-surface-var)}
 .rt-row.is-off .svc-tile{filter:grayscale(1);opacity:.6}
@@ -311,7 +311,7 @@ select.cell-input{width:auto;min-width:200px}
 .hue-7{color:hsl(335 72% 80%);background:hsl(335 32% 22%)}
 .rt-conds{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .rt-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:3px 10px;border:1px solid var(--outline-var);border-radius:999px;background:var(--surface-low);color:var(--on-surface);font:12px/1.3 var(--font-mono);overflow-wrap:anywhere}
-.rt-chip i{font-style:normal;color:var(--muted2)}
+.rt-chip i{flex:none;white-space:nowrap;font-style:normal;color:var(--muted2)}
 .rt-chip b{padding-left:6px;border-left:1px solid var(--outline-var);color:var(--on-surface-var);font-weight:600}
 .rt-chip.is-off{text-decoration:line-through;color:var(--on-surface-var)}
 .rt-chip.is-missing{border-color:rgba(248,180,68,.55);color:var(--amber-bright)}
