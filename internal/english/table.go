@@ -345,6 +345,7 @@ var pairs = [...]struct{ ru, en string }{
 	{"🔀 Основной туннель: %s → %s%s", "Primary tunnel: %s -> %s%s"},
 	{"🛑 Нет исправных туннелей%s", "No healthy tunnels%s"},
 	{"выпуск %s ещё собирается: проверьте позже", "release %s is still being built: check again later"},
+	{"кеш значков заполнен", "the icon cache is full"},
 	{"GitHub не ответил: %w", "GitHub did not respond: %w"},
 	{"GitHub ответил кодом %d", "GitHub responded with code %d"},
 	{"GitHub прислал непонятный ответ о выпусках", "GitHub sent an unclear answer about releases"},

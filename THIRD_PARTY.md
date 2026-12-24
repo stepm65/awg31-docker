@@ -28,4 +28,4 @@ The files are the unmodified variable `woff2` subsets (latin, cyrillic) publishe
 
 ## Service icons in the routing editor
 
-The routing-rule editor labels rules with the logos of popular services. Their SVG paths are taken from **Simple Icons** 16.38.1 (https://github.com/simple-icons/simple-icons), released under CC0 1.0, and compiled into `internal/web/static/services.js` by `scripts/gen-services.mjs`; nothing is fetched at runtime. The logos are trademarks of their owners and are used only to identify the service a rule refers to.
+The routing-rule editor labels rules with the logos of popular services. Their SVG paths are taken from **Simple Icons** 16.41.0 (https://github.com/simple-icons/simple-icons), released under CC0 1.0, and compiled into `internal/web/static/services.js` by `scripts/gen-services.mjs`; nothing is fetched at runtime. With the IPList source, icons of other sites come from the list server through the container. The topics and the site names in them follow the `config` directories of **iplist** (https://github.com/rekryt/iplist, MIT). The logos are trademarks of their owners and are used only to identify the service a rule refers to.
