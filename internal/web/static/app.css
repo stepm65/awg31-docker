@@ -873,3 +873,5 @@ table:has(td:last-child :is(.row-actions,.btn,.icon-btn)) th:last-child{text-ali
 .pk-form .rt-cond-list .icon-btn{width:32px;height:32px;min-height:32px}
 .pk-form .rt-cond-list li.rt-cond-none{display:block;padding:14px;border-style:dashed;background:transparent;color:var(--on-surface-var);text-align:center}
 @media(max-width:760px){.rt-hits.zero{display:none}}
+/* длинное имя устройства обрезается, а не выезжает на соседний столбец */
+.rt-dev,.rt-devpop{min-width:0}.rt-devpop summary{max-width:100%}.rt-devpop summary .icon{flex:none}.rt-devpop summary>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

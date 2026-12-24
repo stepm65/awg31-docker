@@ -26,10 +26,10 @@ awg31 работает контейнером на роутерах MikroTik с 
 Вставьте в терминал RouterOS (WinBox: New Terminal, SSH или serial):
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.13/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.14/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 ```
 
-Ссылка ведёт на файл фиксированной версии (тег `v0.9.13`), без перенаправлений. Скрипт сам:
+Ссылка ведёт на файл фиксированной версии (тег `v0.9.14`), без перенаправлений. Скрипт сам:
 
 1. проверяет всё заранее, до первого изменения на роутере: пакет `container` и режим контейнеров, версию RouterOS (7.20+), свободное место (60 МиБ на выбранном диске или во внутренней памяти), пересечение подсети `192.168.253.0/30` с адресами на других интерфейсах; предупреждает, если в device-mode выключен `fetch`. Если чего-то не хватает, говорит, что сделать, и останавливается;
 2. выбирает диск: первый не tmpfs со свободными 100 МиБ и более, иначе внутреннюю память с предупреждением (вручную: `:global AWG31DISK "usb1"` перед запуском);
@@ -61,13 +61,13 @@ awg31 работает контейнером на роутерах MikroTik с 
 Добавьте магазин с приложением и установите его из WebFig или WinBox (раздел Apps):
 
 ```
-/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.13/routeros/store.yaml"
+/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.14/routeros/store.yaml"
 ```
 
 `store.yaml` — тот же `app.yaml`, но массивом из одного приложения (так RouterOS ждёт магазин; файл собирает `scripts/gen-store-yaml.py`, CI проверяет, что они не расходятся). Для одного приложения без магазина:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.13/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.14/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
 ```
 
 Параметра `yaml-url=` у `/app/add` в документации MikroTik нет: в версиях до 0.9.9 здесь стояла именно такая команда, на неё не стоит полагаться. Если образ с `ghcr.io` не скачивается (таймаут), укажите зеркало: `/app/settings/set registry-mirrors=...`.
@@ -102,7 +102,7 @@ awg31 работает контейнером на роутерах MikroTik с 
 
 ### Обновление до новой версии
 
-Профили, правила, устройства и пароль лежат в томе `/data` (`<диск>/awg31/data`) отдельно от образа и при обновлении сохраняются.
+Профили, правила, устройства и пароль лежат в томе `/data` (`<диск>/awg31/data`) отдельно от образа и при обновлении сохраняются. Значки сайтов для окна выбора хранятся там же одним файлом `geo/icons.cache` (до 0.9.14 на каждый сайт был свой файл в `geo/icons`; при первом запуске новой версии они переносятся сами).
 
 - **Начиная с 0.9.1:** задайте `:global AWG31UPGRADE true` и выполните команду из варианта 1 со ссылкой на новую версию (с 0.9.9 она скачивает и образ, и `.tar` при необходимости). Скрипт сам остановит и удалит старый контейнер и поставит новый. Офлайн: загрузите новый `.tar` и новый `install-container.rsc`, задайте `:global AWG31TAR "<путь к новому .tar>"` и выполните `/import install-container.rsc`.
 - **До 0.9.1** скрипт не трогал уже установленный контейнер: повторный запуск оставлял старую версию. Обновление вручную:

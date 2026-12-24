@@ -1994,7 +1994,7 @@ function rtDevicesCell(b, info) {
   if (!sc || !sc.src.length) return h("span", { class: "rt-alldev" }, icon("devices", 15), t("rtAllDevices"));
   const list = scopeDevs(sc);
   return h("details", { class: "rt-devpop" },
-    h("summary", { "aria-label": t("rtDevicesOf", { name: info.name }) }, icon("devices", 15), list.length === 1 ? list[0].name : t("rtNDevices", { n: list.length }), icon("chevron", 14)),
+    h("summary", { title: list.map((d) => d.name).join(", "), "aria-label": t("rtDevicesOf", { name: info.name }) }, icon("devices", 15), h("span", {}, list.length === 1 ? list[0].name : t("rtNDevices", { n: list.length })), icon("chevron", 14)),
     h("div", { class: "rt-devpop-list" }, h("b", {}, t("rtColDevices") + " · " + list.length),
       list.map((d) => h("div", { class: "rt-devpop-item" + (d.missing ? " is-missing" : "") }, devIcon(d.kind, 15), h("span", {}, d.name), h("span", { class: "mono" }, d.addr)))));
 }
