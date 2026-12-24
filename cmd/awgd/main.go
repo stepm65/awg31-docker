@@ -251,6 +251,7 @@ func run() error {
 	fo.Keep = func(name string) bool { return grp.Members()[name] }
 	fo.IsGroup = grp.Has
 	geoStore := &geo.Store{Dir: filepath.Join(dataDir, "geo")}
+	geoStore.PrepareIcons()
 	pol := &policy.Engine{Store: st, Geo: geoStore, Tunnels: router, Runner: runner, Dir: topts.RunDir, Logf: logf}
 	if err := pol.Reload(); err != nil {
 		logf("policy: geo databases: %v", err)

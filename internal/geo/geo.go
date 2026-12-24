@@ -408,6 +408,9 @@ type Store struct {
 	keepFull  bool     // хранить базы целиком (см. compact.go)
 	needSites []string // категории из правил, по ним собирается компактный файл
 	needIPs   []string
+
+	iconMu sync.Mutex
+	icons  *iconCache // кеш значков, открывается при первом обращении
 }
 
 func (s *Store) sitePath() string { return filepath.Join(s.Dir, "geosite.dat") }
