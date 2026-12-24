@@ -80,7 +80,9 @@ type Server struct {
 
 	// pwSem — сколько паролей проверяется одновременно: PBKDF2 дорог, и без предела любой мог бы
 	// занять процессор роутера параллельными запросами без входа.
-	pwSem chan struct{}
+	pwSem   chan struct{}
+	pwMu    sync.Mutex
+	pwQueue map[string]int // проверки по адресам: идущая и ожидающие
 }
 
 // New создаёт сервер.
@@ -88,7 +90,7 @@ func New(cfg Config) *Server {
 	if cfg.Logf == nil {
 		cfg.Logf = func(string, ...any) {}
 	}
-	return &Server{cfg: cfg, setupToken: cfg.SetupToken, pwSem: make(chan struct{}, 1)}
+	return &Server{cfg: cfg, setupToken: cfg.SetupToken, pwSem: make(chan struct{}, 1), pwQueue: map[string]int{}}
 }
 
 func (s *Server) cookieName() string {

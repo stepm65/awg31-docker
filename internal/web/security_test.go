@@ -54,6 +54,9 @@ func TestLoginLimitHoldsForParallelRequests(t *testing.T) {
 	if codes[http.StatusUnauthorized] > 4 || codes[http.StatusTooManyRequests] < 20 {
 		t.Fatalf("ответы: %v", codes)
 	}
+	if len(e.srv.pwQueue) != 0 {
+		t.Errorf("очередь не освобождена: %v", e.srv.pwQueue)
+	}
 }
 
 func TestLimitKeyGroupsIPv6Network(t *testing.T) {

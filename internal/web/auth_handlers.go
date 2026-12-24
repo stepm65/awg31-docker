@@ -117,14 +117,24 @@ func (s *Server) SetupToken() string {
 // ok=false — ответ уже отправлен; fail вызывается при неверном пароле (blocked — адрес заблокирован).
 func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, password string, extra bool, fail func(blocked bool, wait time.Duration)) bool {
 	key := limitKey(s.clientIP(r))
+	busy := func() {
+		w.Header().Set("Retry-After", "10")
+		writeErr(w, http.StatusTooManyRequests, "слишком много проверок пароля одновременно, повторите позже")
+	}
+	// Один адрес держит в очереди не больше двух проверок: на медленном процессоре проверка длится
+	// секунды, и пачка запросов с одного устройства не пустила бы к консоли администратора.
+	if !s.pwEnter(key) {
+		busy()
+		return false
+	}
+	defer s.pwLeave(key)
 	select {
 	case s.pwSem <- struct{}{}:
 		defer func() { <-s.pwSem }()
 	case <-r.Context().Done():
 		return false
 	case <-time.After(10 * time.Second):
-		w.Header().Set("Retry-After", "10")
-		writeErr(w, http.StatusServiceUnavailable, "слишком много проверок пароля одновременно, повторите позже")
+		busy()
 		return false
 	}
 	if s.limited(w, key) {
@@ -136,6 +146,24 @@ func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, password 
 		return false
 	}
 	return true
+}
+
+func (s *Server) pwEnter(key string) bool {
+	s.pwMu.Lock()
+	defer s.pwMu.Unlock()
+	if s.pwQueue[key] >= 2 {
+		return false
+	}
+	s.pwQueue[key]++
+	return true
+}
+
+func (s *Server) pwLeave(key string) {
+	s.pwMu.Lock()
+	defer s.pwMu.Unlock()
+	if s.pwQueue[key]--; s.pwQueue[key] <= 0 {
+		delete(s.pwQueue, key)
+	}
 }
 
 // limitKey — по чему считаются попытки: адрес IPv4 целиком, у IPv6 — сеть /64 (её целиком получает
