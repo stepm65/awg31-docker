@@ -25,7 +25,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 		s.Policy = &p
 		return nil
 	})
-	resp, err := e.client.Get(e.ts.URL + "/api/backup")
+	resp, err := e.backup("correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestBackupDoesNotCarryDeviceID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := e.client.Get(e.ts.URL + "/api/backup")
+	resp, err := e.backup("correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestBackupCarriesSecretsButNotTheirKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ключ секретов создан: %v", err)
 	}
-	resp, err := e.client.Get(e.ts.URL + "/api/backup")
+	resp, err := e.backup("correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}

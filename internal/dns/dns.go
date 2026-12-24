@@ -9,6 +9,7 @@ package dns
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"encoding/binary"
 	"errors"
@@ -114,15 +115,19 @@ type Server struct {
 	// Now — часы кэша (в тестах подменяются).
 	Now func() time.Time
 
-	sem   chan struct{}
-	once  sync.Once
-	doh   *dohClients
-	cache *cache
+	sem chan struct{}
+	// tcpSem — соединения TCP отдельно: простаивающие соединения одного устройства не должны
+	// занимать места, нужные обычным запросам по UDP.
+	tcpSem chan struct{}
+	once   sync.Once
+	doh    *dohClients
+	cache  *cache
 }
 
 func (s *Server) init() {
 	s.once.Do(func() {
 		s.sem = make(chan struct{}, 256)
+		s.tcpSem = make(chan struct{}, 64)
 		if s.Allow == nil {
 			s.Allow = DefaultAllow
 		}
@@ -256,19 +261,25 @@ func (s *Server) Handle(ctx context.Context, query []byte) []byte {
 			}
 		}
 	}
+	// Наружу уходит свой случайный ID, а не ID клиента: угадать его для подмены ответа труднее.
+	id := dnswire.ID(query)
+	_, _, qEnd, _ := dnswire.Question(query)
+	out := append([]byte(nil), query...)
+	dnswire.SetID(out, randomID())
 	var lastErr error
 	for _, up := range r.Ups {
 		qctx, cancel := context.WithTimeout(ctx, 4*time.Second)
-		resp, err := s.Exchange(qctx, query, up, r.Mark)
+		resp, err := s.Exchange(qctx, out, up, r.Mark)
 		cancel()
 		if err != nil {
 			lastErr = err
 			continue
 		}
-		if !dnswire.IsResponseTo(resp, dnswire.ID(query)) {
+		if !answers(out, resp, qEnd) {
 			lastErr = errors.New("ответ не на этот запрос")
 			continue
 		}
+		dnswire.SetID(resp, id)
 		if cacheable {
 			s.cache.put(ck, qi, query, resp)
 		}
@@ -387,13 +398,13 @@ func (s *Server) serveTCP(ctx context.Context, ln net.Listener) {
 			continue
 		}
 		select {
-		case s.sem <- struct{}{}:
+		case s.tcpSem <- struct{}{}:
 		default:
 			_ = c.Close()
 			continue
 		}
 		go func() {
-			defer func() { <-s.sem }()
+			defer func() { <-s.tcpSem }()
 			defer c.Close()
 			for i := 0; i < 16; i++ {
 				_ = c.SetDeadline(time.Now().Add(10 * time.Second))
@@ -436,6 +447,25 @@ func writeTCP(w io.Writer, msg []byte) error {
 
 // --- обмен с серверами ---
 
+// randomID — непредсказуемый ID запроса.
+func randomID() uint16 {
+	var b [2]byte
+	_, _ = rand.Read(b[:]) // crypto/rand в Go ошибок не возвращает
+	return binary.BigEndian.Uint16(b[:])
+}
+
+// answers — ответ на этот запрос: тот же ID и тот же вопрос. Ответ с ошибкой может прийти без
+// вопроса, адресов в нём нет.
+func answers(q, resp []byte, qEnd int) bool {
+	if !dnswire.IsResponseTo(resp, dnswire.ID(q)) {
+		return false
+	}
+	if binary.BigEndian.Uint16(resp[4:6]) == 0 && dnswire.Rcode(resp) != 0 {
+		return binary.BigEndian.Uint16(resp[6:8]) == 0
+	}
+	return dnswire.SameQuestion(q, resp, qEnd)
+}
+
 func dialer(mark int) *net.Dialer {
 	d := &net.Dialer{Timeout: 4 * time.Second}
 	if mark != 0 {
@@ -473,13 +503,14 @@ func exchangeUDP(ctx context.Context, q []byte, addr string, mark int) ([]byte, 
 	if _, err := c.Write(q); err != nil {
 		return nil, err
 	}
+	_, _, qEnd, _ := dnswire.Question(q)
 	buf := make([]byte, 65535)
 	for {
 		n, err := c.Read(buf)
 		if err != nil {
 			return nil, err
 		}
-		if dnswire.IsResponseTo(buf[:n], dnswire.ID(q)) {
+		if answers(q, buf[:n], qEnd) {
 			return append([]byte(nil), buf[:n]...), nil
 		}
 	}
@@ -560,7 +591,7 @@ func (d *dohClients) resolve(ctx context.Context, host string, mark int) (string
 	if v, ok := d.cache.Load(key); ok && v.(resolved).expires.After(time.Now()) {
 		return v.(resolved).addr, nil
 	}
-	q, ok := dnswire.Query(uint16(time.Now().UnixNano()), host, dnswire.TypeA)
+	q, ok := dnswire.Query(randomID(), host, dnswire.TypeA)
 	if !ok {
 		return "", fmt.Errorf("недопустимое имя DoH-сервера %q", host)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"time"
 
@@ -27,8 +28,8 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) limited(w http.ResponseWriter, ip string) bool {
-	if blocked, wait := s.cfg.Limiter.Check(ip); blocked {
+func (s *Server) limited(w http.ResponseWriter, key string) bool {
+	if blocked, wait := s.cfg.Limiter.Check(key); blocked {
 		sec := int(wait/time.Second) + 1
 		w.Header().Set("Retry-After", fmt.Sprint(sec))
 		writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("слишком много попыток, повторите через %d с", sec))
@@ -42,7 +43,7 @@ func (s *Server) limited(w http.ResponseWriter, ip string) bool {
 // порт, не получает управление.
 func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
-	if s.limited(w, ip) {
+	if s.limited(w, limitKey(ip)) {
 		return
 	}
 	var body struct {
@@ -62,7 +63,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !auth.TokenEqual(body.SetupToken, s.setupToken) {
-		s.cfg.Limiter.Fail(ip)
+		s.cfg.Limiter.Fail(limitKey(ip))
 		s.cfg.Logf("first-time setup: wrong token, ip=%s", ip)
 		writeErr(w, http.StatusForbidden, "неверный токен первичной настройки (он выведен в журнале контейнера)")
 		return
@@ -111,14 +112,77 @@ func (s *Server) SetupToken() string {
 	return s.setupToken
 }
 
-func (s *Server) dummy() string {
-	s.dummyOnce.Do(func() { s.dummyHash, _ = auth.HashPassword("dummy-password-for-timing") })
-	return s.dummyHash
+// checkPassword проверяет пароль администратора: по одному за раз и с учётом неудач. Блокировка
+// смотрится и после ожидания очереди: иначе пачка одновременных запросов прошла бы мимо лимита.
+// ok=false — ответ уже отправлен; fail вызывается при неверном пароле (blocked — адрес заблокирован).
+func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, password string, extra bool, fail func(blocked bool, wait time.Duration)) bool {
+	key := limitKey(s.clientIP(r))
+	busy := func() {
+		w.Header().Set("Retry-After", "10")
+		writeErr(w, http.StatusTooManyRequests, "слишком много проверок пароля одновременно, повторите позже")
+	}
+	// Один адрес держит в очереди не больше двух проверок: на медленном процессоре проверка длится
+	// секунды, и пачка запросов с одного устройства не пустила бы к консоли администратора.
+	if !s.pwEnter(key) {
+		busy()
+		return false
+	}
+	defer s.pwLeave(key)
+	select {
+	case s.pwSem <- struct{}{}:
+		defer func() { <-s.pwSem }()
+	case <-r.Context().Done():
+		return false
+	case <-time.After(10 * time.Second):
+		busy()
+		return false
+	}
+	if s.limited(w, key) {
+		return false
+	}
+	// Пароль проверяется всегда, чтобы время ответа не выдавало верность логина.
+	if !auth.VerifyPassword(s.cfg.Store.Snapshot().PassHash, password) || !extra {
+		fail(s.cfg.Limiter.Fail(key))
+		return false
+	}
+	return true
+}
+
+func (s *Server) pwEnter(key string) bool {
+	s.pwMu.Lock()
+	defer s.pwMu.Unlock()
+	if s.pwQueue[key] >= 2 {
+		return false
+	}
+	s.pwQueue[key]++
+	return true
+}
+
+func (s *Server) pwLeave(key string) {
+	s.pwMu.Lock()
+	defer s.pwMu.Unlock()
+	if s.pwQueue[key]--; s.pwQueue[key] <= 0 {
+		delete(s.pwQueue, key)
+	}
+}
+
+// limitKey — по чему считаются попытки: адрес IPv4 целиком, у IPv6 — сеть /64 (её целиком получает
+// одно устройство, и адреса в ней можно менять бесконечно).
+func limitKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	a = a.Unmap().WithZone("")
+	if a.Is4() {
+		return a.String()
+	}
+	return netip.PrefixFrom(a, 64).Masked().String()
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
-	if s.limited(w, ip) {
+	if s.limited(w, limitKey(ip)) {
 		return
 	}
 	var body struct {
@@ -133,20 +197,18 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, "сначала выполните первичную настройку")
 		return
 	}
-	// Пароль проверяется всегда, чтобы время ответа не выдавало верность логина.
 	userOK := subtle.ConstantTimeCompare([]byte(body.User), []byte(st.User)) == 1
-	passOK := auth.VerifyPassword(st.PassHash, body.Password)
-	if !userOK || !passOK {
-		blocked, wait := s.cfg.Limiter.Fail(ip)
+	if !s.checkPassword(w, r, body.Password, userOK, func(blocked bool, wait time.Duration) {
 		s.cfg.Logf("failed login, ip=%s", ip)
 		if blocked {
 			writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("неверный логин или пароль; адрес заблокирован на %d с", int(wait/time.Second)))
 			return
 		}
 		writeErr(w, http.StatusUnauthorized, "неверный логин или пароль")
+	}) {
 		return
 	}
-	s.cfg.Limiter.Reset(ip)
+	s.cfg.Limiter.Reset(limitKey(ip))
 	if err := s.setSession(w, st.User); err != nil {
 		writeErr(w, http.StatusInternalServerError, "не удалось создать сессию")
 		return
@@ -164,7 +226,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, user string) {
 	ip := s.clientIP(r)
-	if s.limited(w, ip) {
+	if s.limited(w, limitKey(ip)) {
 		return
 	}
 	var body struct {
@@ -174,10 +236,9 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, user str
 	if !decode(w, r, &body, 4096) {
 		return
 	}
-	st := s.cfg.Store.Snapshot()
-	if !auth.VerifyPassword(st.PassHash, body.CurrentPassword) {
-		s.cfg.Limiter.Fail(ip)
+	if !s.checkPassword(w, r, body.CurrentPassword, true, func(bool, time.Duration) {
 		writeErr(w, http.StatusUnauthorized, "неверный текущий пароль")
+	}) {
 		return
 	}
 	if err := auth.ValidatePassword(body.NewPassword); err != nil {
@@ -193,7 +254,7 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, user str
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.cfg.Limiter.Reset(ip)
+	s.cfg.Limiter.Reset(limitKey(ip))
 	s.cfg.Sessions.RevokeAll() // старые сессии (в том числе украденные) перестают действовать
 	_ = s.setSession(w, user)
 	s.cfg.Logf("administrator password changed, ip=%s", ip)

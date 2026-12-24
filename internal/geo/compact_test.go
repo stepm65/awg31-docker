@@ -22,7 +22,7 @@ func TestCompactStorage(t *testing.T) {
 	}))
 	defer srv.Close()
 	ctx := context.Background()
-	s := &Store{Dir: t.TempDir()}
+	s := &Store{AllowLoopback: true, Dir: t.TempDir()}
 	s.SetNeed([]string{"youtube", "missing-in-source"}, nil)
 	if err := s.Download(ctx, srv.URL+"/geosite.dat", "", true); err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestCompactLimitAndBrokenKeepOldFile(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	s := &Store{Dir: t.TempDir(), MaxSize: 1024}
+	s := &Store{AllowLoopback: true, Dir: t.TempDir(), MaxSize: 1024}
 	s.SetNeed([]string{"youtube"}, nil)
 	if err := s.Download(context.Background(), srv.URL+"/good.dat", "", true); err != nil {
 		t.Fatal(err)

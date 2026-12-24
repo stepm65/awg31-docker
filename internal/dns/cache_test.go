@@ -150,7 +150,9 @@ func TestCacheSkipsUnsuitableAnswersAndQueries(t *testing.T) {
 	reply := []byte(nil)
 	s.Exchange = func(_ context.Context, q []byte, _ Upstream, _ int) ([]byte, error) {
 		*calls++
-		return append([]byte(nil), reply...), nil
+		r := append([]byte(nil), reply...)
+		dnswire.SetID(r, dnswire.ID(q)) // наружу уходит свой ID, ответ несёт его же
+		return r, nil
 	}
 	ask := func(name string, id uint16) []byte {
 		q, _ := dnswire.Query(id, name, dnswire.TypeA)
@@ -286,10 +288,14 @@ func TestCacheRefusesAnswerToAnotherQuestion(t *testing.T) {
 		return r, nil
 	}
 	q, _ := dnswire.Query(7, "www.youtube.com", dnswire.TypeA)
-	s.Handle(context.Background(), q)
-	s.Handle(context.Background(), q)
-	if *calls != 2 {
-		t.Fatalf("ответ на другой вопрос в кэш не попадает: %d", *calls)
+	for i := 1; i <= 2; i++ {
+		// чужой ответ клиенту не отдаётся и не кэшируется: опрашиваются оба сервера, затем отказ
+		if resp := s.Handle(context.Background(), q); dnswire.Rcode(resp) != dnswire.RcodeServFail || len(dnswire.Answers(resp)) != 0 || dnswire.ID(resp) != 7 {
+			t.Fatalf("чужой ответ принят: %x", resp)
+		}
+		if *calls != 2*i {
+			t.Fatalf("ответ на другой вопрос в кэш не попадает: %d", *calls)
+		}
 	}
 }
 

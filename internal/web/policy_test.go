@@ -20,7 +20,7 @@ func policyEnv(t *testing.T, gateway bool) *env {
 		o.AutoRoute, o.LanIface = true, "eth0"
 	}
 	return newEnvOpts(t, o, func(c *Config) {
-		c.Geo = &geo.Store{Dir: filepath.Join(t.TempDir(), "geo")}
+		c.Geo = &geo.Store{AllowLoopback: true, Dir: filepath.Join(t.TempDir(), "geo")}
 		c.Policy = &policy.Engine{Store: c.Store, Geo: c.Geo, Tunnels: c.Tunnels}
 		c.AllowHTTPSubs = true
 	})

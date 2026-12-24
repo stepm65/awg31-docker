@@ -9,10 +9,12 @@ import (
 	"sort"
 	"time"
 
-	"awg31/internal/auth"
 	"awg31/internal/conf"
 	"awg31/internal/notify"
+	"awg31/internal/ros"
 	"awg31/internal/store"
+	"awg31/internal/subfetch"
+	"awg31/internal/subsync"
 	"awg31/internal/tunnel"
 	"awg31/internal/version"
 )
@@ -41,7 +43,15 @@ func (s *Server) handleExportRules(w http.ResponseWriter, _ *http.Request, _ str
 }
 
 // handleBackup отдаёт резервную копию: в ней закрытые ключи профилей, пароль роутера и токен уведомлений.
-func (s *Server) handleBackup(w http.ResponseWriter, _ *http.Request, _ string) {
+// В копии все закрытые ключи и пароли, которых API иначе не отдаёт, поэтому одной сессии мало:
+// нужен пароль, как и для восстановления.
+func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ string) {
+	var body struct {
+		Password string `json:"password"`
+	}
+	if !decode(w, r, &body, 4096) || !s.confirmPassword(w, r, body.Password) {
+		return
+	}
 	st := s.cfg.Store.Snapshot()
 	st.User, st.PassHash = "", ""
 	b := backupFile{Format: backupFormat, Version: version.Version, Created: time.Now().UTC(), State: st, Profiles: map[string]string{}}
@@ -65,10 +75,6 @@ func (s *Server) handleBackup(w http.ResponseWriter, _ *http.Request, _ string) 
 // заменяются (логин и пароль администратора остаются текущими), затем поднимаются
 // туннели, отмеченные в копии. Нужен текущий пароль.
 func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string) {
-	ip := s.clientIP(r)
-	if s.limited(w, ip) {
-		return
-	}
 	var body struct {
 		Password string          `json:"password"`
 		Backup   json.RawMessage `json:"backup"`
@@ -76,9 +82,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string)
 	if !decode(w, r, &body, 8<<20) {
 		return
 	}
-	if !auth.VerifyPassword(s.cfg.Store.Snapshot().PassHash, body.Password) {
-		s.cfg.Limiter.Fail(ip)
-		writeErr(w, http.StatusForbidden, "неверный пароль администратора")
+	if !s.confirmPassword(w, r, body.Password) {
 		return
 	}
 	var b backupFile
@@ -86,12 +90,15 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string)
 		writeErr(w, http.StatusBadRequest, "это не резервная копия awg31")
 		return
 	}
-	if err := checkBackup(b); err != nil {
+	if err := checkBackup(b, s.cfg.AllowHTTPSubs); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ctx, cancel := timeout(r, 4*time.Minute)
+	// Начатое доводится до конца, даже если страницу закрыли: на полпути туннели уже опущены, а
+	// часть профилей удалена. Ответу нужен свой срок: обычный короче.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 4*time.Minute)
 	defer cancel()
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
 	if err := s.restore(ctx, b); err != nil {
 		writeErr(w, http.StatusInternalServerError, "восстановление: "+err.Error())
 		return
@@ -100,7 +107,15 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string)
 	writeJSON(w, http.StatusOK, map[string]any{"profiles": len(b.Profiles), "version": b.Version})
 }
 
-func checkBackup(b backupFile) error {
+// confirmPassword — повторная проверка пароля перед опасным действием.
+func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, password string) bool {
+	return s.checkPassword(w, r, password, true, func(bool, time.Duration) {
+		writeErr(w, http.StatusForbidden, "неверный пароль администратора")
+	})
+}
+
+// checkBackup проверяет копию теми же правилами, что и ввод в интерфейсе: файл могли подменить.
+func checkBackup(b backupFile, allowHTTP bool) error {
 	if len(b.Profiles) > 64 {
 		return errors.New("в копии больше 64 профилей")
 	}
@@ -123,6 +138,35 @@ func checkBackup(b backupFile) error {
 	if n := b.State.Notify; n != nil {
 		if err := notify.Validate(*n, false); err != nil {
 			return fmt.Errorf("уведомления: %w", err)
+		}
+	}
+	if p := b.State.Policy; p != nil {
+		if errs := validatePolicy(*p, allowHTTP); len(errs) > 0 {
+			return fmt.Errorf("маршрутизация: %s", errs[0])
+		}
+	}
+	if r := b.State.Router; r != nil {
+		if errs := ros.Validate(*r); len(errs) > 0 {
+			return fmt.Errorf("роутер: %s", errs[0])
+		}
+	}
+	if f := b.State.Failover; f != nil {
+		if err := f.Validate(); err != nil {
+			return fmt.Errorf("резервирование: %w", err)
+		}
+	}
+	for n, sub := range b.State.Subs {
+		if !store.ValidName(n) {
+			return fmt.Errorf("недопустимое имя профиля «%s»", n)
+		}
+		if _, err := subfetch.ValidateURL(sub.URL, allowHTTP); err != nil {
+			return fmt.Errorf("подписка %s: %w", n, err)
+		}
+		if _, err := subfetch.NormalizePin(sub.PinSHA256); err != nil {
+			return fmt.Errorf("подписка %s: %w", n, err)
+		}
+		if sub.IntervalMin != 0 && (sub.IntervalMin < subsync.MinInterval || sub.IntervalMin > subsync.MaxInterval) {
+			return fmt.Errorf("подписка %s: интервал: 0 (выключено) или от 5 до 10080 минут", n)
 		}
 	}
 	return nil
@@ -180,6 +224,9 @@ func (s *Server) restore(ctx context.Context, b backupFile) error {
 	}
 	if s.cfg.Router != nil {
 		s.cfg.Router.Wake()
+	}
+	if err := s.cfg.Tunnels.SetInboundAllowed(ctx, b.State.TunnelInbound); err != nil {
+		s.cfg.Logf("restore: %v", err)
 	}
 	// 4. туннели из копии — вверх (как при запуске контейнера)
 	if s.cfg.Autostart != nil {

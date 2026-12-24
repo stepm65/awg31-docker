@@ -68,7 +68,7 @@ func TestIconFetchCacheAndRejects(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	st := &Store{Dir: t.TempDir()}
+	st := &Store{AllowLoopback: true, Dir: t.TempDir()}
 	ctx := context.Background()
 
 	data, ct, err := st.Icon(ctx, srv.URL+"/", "good.org", true)
@@ -103,7 +103,7 @@ func TestIconFetchCacheAndRejects(t *testing.T) {
 	}
 	// после перезапуска всё на месте, а на диске один файл
 	n = atomic.LoadInt32(&hits)
-	st = &Store{Dir: st.Dir}
+	st = &Store{AllowLoopback: true, Dir: st.Dir}
 	if data, _, err = st.Icon(ctx, srv.URL+"/", "good.org", true); err != nil || !bytes.Equal(data, good) || atomic.LoadInt32(&hits) != n {
 		t.Fatalf("после перезапуска: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestIconFetchCacheAndRejects(t *testing.T) {
 
 // Каталог icons прежних версий переносится в один файл и исчезает.
 func TestIconsImportOldDir(t *testing.T) {
-	st := &Store{Dir: t.TempDir()}
+	st := &Store{AllowLoopback: true, Dir: t.TempDir()}
 	dir := filepath.Join(st.Dir, "icons")
 	_ = os.MkdirAll(dir, 0o700)
 	img := testPNG(16, 16)
@@ -144,7 +144,7 @@ func TestIconsDamagedFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, iconFile)
 	img, now := testPNG(16, 16), time.Now()
-	st := &Store{Dir: dir}
+	st := &Store{AllowLoopback: true, Dir: dir}
 	st.PrepareIcons()
 	_, _ = st.icons.put("a.org", img, now), st.icons.put("b.org", img, now)
 	whole, _ := os.ReadFile(path)
@@ -152,7 +152,7 @@ func TestIconsDamagedFile(t *testing.T) {
 		if err := os.WriteFile(path, body, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		st := &Store{Dir: dir}
+		st := &Store{AllowLoopback: true, Dir: dir}
 		st.PrepareIcons()
 		want := map[string]int{"обрыв": 1, "нули": 2}[name]
 		if len(st.icons.idx) != want {
@@ -161,7 +161,7 @@ func TestIconsDamagedFile(t *testing.T) {
 		if err := st.icons.put("c.org", img, now); err != nil {
 			t.Fatal(err)
 		}
-		st = &Store{Dir: dir}
+		st = &Store{AllowLoopback: true, Dir: dir}
 		st.PrepareIcons()
 		if d, _, ok := st.icons.get("c.org"); !ok || !bytes.Equal(d, img) || len(st.icons.idx) != want+1 {
 			t.Fatalf("%s: после записи %v", name, st.icons.idx)
@@ -170,7 +170,7 @@ func TestIconsDamagedFile(t *testing.T) {
 }
 
 func TestPruneIcons(t *testing.T) {
-	st := &Store{Dir: t.TempDir()}
+	st := &Store{AllowLoopback: true, Dir: t.TempDir()}
 	st.PrepareIcons()
 	img, now := testPNG(16, 16), time.Now()
 	for _, n := range []string{"keep.org", "gone.org", "keep.org"} {
@@ -201,7 +201,7 @@ func TestPruneIcons(t *testing.T) {
 	if len(st.icons.idx) != 2 || !ok || !ok2 || !bytes.Equal(d, img) || st.icons.end >= size {
 		t.Fatalf("остались: %v", st.icons.idx)
 	}
-	again := &Store{Dir: st.Dir}
+	again := &Store{AllowLoopback: true, Dir: st.Dir}
 	again.PrepareIcons()
 	if len(again.icons.idx) != 2 {
 		t.Fatalf("с диска: %v", again.icons.idx)

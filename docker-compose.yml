@@ -36,6 +36,7 @@ services:
       # UI_TLS_SANS: "router.lan,192.168.1.10"   # дополнительные имена в сертификате
       AWG_AUTO_ROUTE: "on"    # режим шлюза: NAT, MSS-clamp, маршрутизация трафика LAN в туннель
       AWG_KILLSWITCH: "on"    # нет туннеля — трафик LAN отбрасывается, а не уходит мимо VPN
+      # AWG_TUNNEL_INBOUND: "allow"   # allow | block: доступ из туннеля к домашней сети; не задана — переключатель в консоли
       AWG_ENABLE_IPV6: "on"   # IPv6 в туннеле (NAT66); off — только IPv4
       # AWG_GROUP_IPV6_BALANCE: "on"  # делить IPv6 между участниками группы (ядро должно принять многопутевой маршрут)
       # AWG_LAN_IFACE: eth0   # по умолчанию интерфейс маршрута по умолчанию

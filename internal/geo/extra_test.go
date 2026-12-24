@@ -21,7 +21,7 @@ func TestExtraSets(t *testing.T) {
 		_, _ = w.Write(slim)
 	}))
 	defer srv.Close()
-	s := &Store{Dir: t.TempDir()}
+	s := &Store{AllowLoopback: true, Dir: t.TempDir()}
 	list := []Extra{{Tag: "slim", URL: srv.URL + "/site.dat", Kind: "geosite"}, {Tag: "slim", URL: srv.URL + "/ip.dat", Kind: "geoip"}}
 	if err := ValidateExtra(list, true); err != nil {
 		t.Fatal(err)

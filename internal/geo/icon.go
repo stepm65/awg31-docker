@@ -66,7 +66,7 @@ func (s *Store) Icon(ctx context.Context, base, site string, allowHTTP bool) ([]
 	case <-ctx.Done():
 		return nil, "", ctx.Err()
 	}
-	data, err := s.fetchIcon(ctx, strings.TrimRight(base, "/")+"/favicon?site="+url.QueryEscape(site))
+	data, err := s.fetchIcon(ctx, allowHTTP, strings.TrimRight(base, "/")+"/favicon?site="+url.QueryEscape(site))
 	if err != nil && !errors.Is(err, ErrNoIcon) {
 		return nil, "", err // сбой сети: ничего не запоминаем, в следующий раз попробуем снова
 	}
@@ -92,11 +92,8 @@ func (s *Store) cachedIcon(site string) ([]byte, time.Time, bool) {
 	return c.get(site)
 }
 
-func (s *Store) fetchIcon(ctx context.Context, rawURL string) ([]byte, error) {
-	client := s.Client
-	if client == nil {
-		client = &http.Client{Timeout: 20 * time.Second}
-	}
+func (s *Store) fetchIcon(ctx context.Context, allowHTTP bool, rawURL string) ([]byte, error) {
+	client := s.httpClient(20*time.Second, allowHTTP)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
