@@ -159,6 +159,30 @@ func ErrorReply(query []byte, rcode byte) []byte {
 	return resp
 }
 
+// AddrReply строит ответ с адресами addrs на запрос A или AAAA. На запрос другого типа и при
+// отсутствии адресов нужного семейства ответ пустой (имя есть, такой записи нет).
+func AddrReply(query []byte, qtype uint16, addrs []netip.Addr, ttl uint32) []byte {
+	r := ErrorReply(query, 0)
+	if len(r) <= headerLen {
+		return r
+	}
+	n := 0
+	for _, a := range addrs {
+		a = a.Unmap()
+		if (qtype == TypeA) != a.Is4() || (qtype != TypeA && qtype != TypeAAAA) {
+			continue
+		}
+		raw := a.AsSlice()
+		r = append(r, 0xC0, headerLen, byte(qtype>>8), byte(qtype), 0, 1)
+		r = binary.BigEndian.AppendUint32(r, ttl)
+		r = binary.BigEndian.AppendUint16(r, uint16(len(raw)))
+		r = append(r, raw...)
+		n++
+	}
+	binary.BigEndian.PutUint16(r[6:8], uint16(n))
+	return r
+}
+
 // Query строит запрос с одним вопросом (для разрешения имени DoH-сервера).
 func Query(id uint16, name string, qtype uint16) ([]byte, bool) {
 	name = strings.TrimSuffix(strings.ToLower(name), ".")

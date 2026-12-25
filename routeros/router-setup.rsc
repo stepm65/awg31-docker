@@ -13,7 +13,8 @@
 #   - srcnat для самого контейнера, разрешение ему выхода в интернет (правила awg31_icmp и
 #     awg31_out только для его veth) и запрет новых соединений к нему с WAN;
 #   - заготовка Netwatch по пробе здоровья :8081 (выключена);
-#   - домашний DNS через контейнер, пока работает VPN (AWG31HOMEDNS "on");
+#   - DNS-запросы клиентов к роутеру — в контейнер, пока работает VPN (AWG31HOMEDNS "router");
+#     серверы и DoH самого роутера (/ip/dns) не меняются никогда;
 #   - то же для IPv6, если он включён на роутере; если выключен, прежние правила IPv6 убираются.
 #
 #  container IP определяется сам: по veth контейнера (veth-awg31 из install-container.rsc,
@@ -49,7 +50,8 @@
 #    :global AWG31TABLE "awg31"      таблица маршрутов и метка соединений
 #    :global AWG31PREFIX "awg31_"    начало комментариев правил
 #    :global AWG31V6 "off"           не трогать IPv6
-#    :global AWG31HOMEDNS "on"       отправлять DNS роутера в контейнер, пока туннель работает
+#    :global AWG31HOMEDNS "router"   клиенты спрашивают DNS у роутера: их запросы идут в контейнер, пока
+#                                    работает VPN; "off" — не трогать (дома свой DNS, например AdGuard)
 #  Запуск: /import router-setup.rsc
 #
 #  ВНИМАНИЕ: скрипт не проверялся на живом роутере; логика повторяет
@@ -416,42 +418,74 @@
   /tool/netwatch/set [find comment=($pfx . "health")] host=$ip
 }
 
-# --- 8. DNS дома через контейнер (нужно правилам по именам сайтов) ---
-# Роутер спрашивает контейнер, только пока работает VPN: проба здоровья отвечает 200, когда есть живой
-# туннель. Упал туннель или контейнер — роутер возвращается к прежним серверам DNS, интернет дома не
-# пропадает. Прежние серверы хранятся в down-script этого Netwatch.
+# --- 8. DNS дома ---
+# /ip/dns (серверы и DoH роутера) скрипт не меняет. AWG31HOMEDNS "router": запросы клиентов к адресу
+# роутера уходят в контейнер правилом dstnat, и он видит имена сайтов. Netwatch держит правило
+# включённым, только пока есть живой туннель (проба здоровья отвечает 200); иначе клиентам отвечает
+# сам роутер, как раньше. "off": ничего (дома свой DNS-сервер, например AdGuard).
 :global AWG31HOMEDNS
-:if ([:typeof $AWG31HOMEDNS] = "str") do={
+:local home ""
+:if ([:typeof $AWG31HOMEDNS] = "str") do={ :set home $AWG31HOMEDNS }
+# 0.10.0 переключала серверы в /ip/dns: возвращаем прежние и убираем её Netwatch
+:do {
   :local nw [/tool/netwatch/find comment=($pfx . "dns")]
-  :local back ""
-  :if ([:len $nw] > 0) do={ :set back [/tool/netwatch/get [:pick $nw 0] down-script] }
-  :if ($AWG31HOMEDNS = "on") do={
-    :if ([:len $back] = 0) do={
-      :local srv ""
-      :foreach a in=[/ip/dns/get servers] do={
-        :if ([:tostr $a] != $ip) do={
-          :if ([:len $srv] > 0) do={ :set srv ($srv . ",") }
-          :set srv ($srv . [:tostr $a])
-        }
-      }
-      :set back ("/ip/dns/set servers=\"" . $srv . "\" use-doh-server=\"" . [:tostr [/ip/dns/get use-doh-server]] . "\"")
-    }
-    :local go ("/ip/dns/set use-doh-server=\"\" servers=" . $ip)
-    :if ([:len $nw] = 0) do={
-      /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s comment=($pfx . "dns") up-script=$go down-script=$back
-    } else={
-      /tool/netwatch/set $nw host=$ip up-script=$go down-script=$back
-    }
-    :put ("+ home DNS: goes to the container while the VPN works, otherwise as before (netwatch " . $pfx . "dns)")
-    :if ([:tostr [/ip/dns/get allow-remote-requests]] = "false") do={ :put "WARNING: the router does not answer DNS for your devices: /ip/dns/set allow-remote-requests=yes" }
-  } else={
-    :if ([:len $nw] > 0) do={
-      /tool/netwatch/remove $nw
+  :if ([:len $nw] > 0) do={
+    :local back [/tool/netwatch/get [:pick $nw 0] down-script]
+    :local was [:tostr [/tool/netwatch/get [:pick $nw 0] host]]
+    /tool/netwatch/remove $nw
+    :if ([:tostr [/ip/dns/get servers]] = $was) do={
       :local undo [:parse $back]
       $undo
-      :put "- home DNS: previous servers are restored"
     }
+    :put "- DNS of the router: servers and DoH are back as they were before 0.10.0, they are not changed any more"
   }
+} on-error={ :put "WARNING: check /ip/dns/print, the previous servers could not be restored" }
+:if ($home = "router") do={
+  # только с домашних интерфейсов: заданный список, иначе всё, кроме WAN и самого контейнера
+  :local src $iifl
+  :if ([:len $src] = 0) do={ :set src "!WAN" }
+  :local wan [:len [/interface/list/member/find list="WAN"]]
+  :if (($src = "!WAN") && ($wan = 0)) do={
+    :put "WARNING: home DNS is not set up: interface list WAN is empty, so the rule would also answer the internet. Add the WAN port to the list and run the script again"
+  } else={
+    :foreach pr in={"udp"; "tcp"} do={
+      :local c ($pfx . "dns_" . $pr)
+      :if ([:len [/ip/firewall/nat/find comment=$c]] = 0) do={
+        /ip/firewall/nat/add chain=dstnat action=dst-nat protocol=$pr dst-port=53 dst-address-type=local in-interface-list=$src \
+          to-addresses=$ip disabled=yes comment=$c
+      } else={
+        /ip/firewall/nat/set [find comment=$c] in-interface-list=$src to-addresses=$ip
+      }
+      # запросы самого контейнера к роутеру (домашние имена) возвращать ему же нельзя
+      /ip/firewall/nat/set [find comment=$c] src-address=("!" . $ip)
+      # выше чужих правил для порта 53 (например, redirect на сам роутер)
+      :do { /ip/firewall/nat/move numbers=[find comment=$c] destination=[:pick [/ip/firewall/nat/find] 0] } on-error={}
+      # контейнер спрашивает у роутера домашние имена (поле в консоли): стандартный firewall это режет
+      :local ci ($pfx . "dns_in_" . $pr)
+      :if ([:len [/ip/firewall/filter/find comment=$ci]] = 0) do={
+        :local first [/ip/firewall/filter/find]
+        :if ([:len $first] > 0) do={
+          /ip/firewall/filter/add chain=input action=accept protocol=$pr dst-port=53 src-address=$ip comment=$ci place-before=[:pick $first 0]
+        } else={
+          /ip/firewall/filter/add chain=input action=accept protocol=$pr dst-port=53 src-address=$ip comment=$ci
+        }
+      } else={
+        /ip/firewall/filter/set [find comment=$ci] src-address=$ip
+      }
+    }
+    :local on ("/ip/firewall/nat/enable [find comment~\"^" . $pfx . "dns_\"]")
+    :local off ("/ip/firewall/nat/disable [find comment~\"^" . $pfx . "dns_\"]")
+    # новая проба сразу выполнит нужный скрипт: правило включится, если VPN уже работает
+    /tool/netwatch/remove [find comment=($pfx . "homedns")]
+    /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s comment=($pfx . "homedns") up-script=$on down-script=$off
+    :put ("+ home DNS: requests of your devices to the router go to the container while the VPN works (" . $pfx . "dns_udp, " . $pfx . "dns_tcp)")
+  }
+}
+:if ($home = "off") do={
+  :if ([:len [/tool/netwatch/find comment=($pfx . "homedns")]] > 0) do={ :put "- home DNS: the router answers your devices itself again" }
+  /tool/netwatch/remove [find comment=($pfx . "homedns")]
+  /ip/firewall/nat/remove [find comment~("^" . $pfx . "dns_")]
+  /ip/firewall/filter/remove [find comment~("^" . $pfx . "dns_in_")]
 }
 
 :put "==="
@@ -460,6 +494,6 @@
 :if ([:len $ip6] > 0) do={ :put ("  /ipv6/firewall/address-list/add list=" . $alist . " address=example.com") }
 :put ("Netwatch: /tool/netwatch/enable [find comment=\"" . $pfx . "health\"]")
 :put ("Check the mangle order: /ip/firewall/mangle/print where comment~\"^" . $pfx . "\" (accept_veth, accept_container, mark_conn, route)")
-:put ("DNS through the container (for domain rules): /ip/dns/set servers=" . $ip)
+:if ($home != "router") do={ :put ("Own DNS server at home (AdGuard, Pi-hole): set its upstream to " . $ip . " and the servers it uses now as fallback; do not change bootstrap") }
 :put ("Server mode: /ip/firewall/nat/enable [find comment=\"" . $pfx . "server_dstnat\"]; /ip/firewall/filter/enable [find comment=\"" . $pfx . "server_accept\"]")
 }

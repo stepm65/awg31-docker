@@ -160,11 +160,15 @@ func ValidProbeTarget(t string) error {
 
 // Policy — маршрутизация по правилам и DNS (этап 3). Проверяется пакетом policy.
 type Policy struct {
-	Enabled        bool   `json:"enabled"`
-	DefaultAction  string `json:"default_action"` // proxy | direct
-	Rules          string `json:"rules"`
-	ProxyDNS       string `json:"proxy_dns"`  // через VPN: IP[:порт] или https://…/dns-query, через запятую
-	DirectDNS      string `json:"direct_dns"` // мимо VPN
+	Enabled       bool   `json:"enabled"`
+	DefaultAction string `json:"default_action"` // proxy | direct
+	Rules         string `json:"rules"`
+	ProxyDNS      string `json:"proxy_dns"`  // через VPN: IP[:порт] или https://…/dns-query, через запятую
+	DirectDNS     string `json:"direct_dns"` // мимо VPN; ещё tls://хост и отпечаток: …#sha256=…
+	// Hosts — статические записи: имя и его адреса, без запросов к DNS.
+	Hosts []DNSHost `json:"dns_hosts,omitempty"`
+	// LocalNames — домашние имена через запятую («lan, home.arpa»): их знает роутер.
+	LocalNames     string `json:"dns_local,omitempty"`
 	GeoSiteURL     string `json:"geosite_url"`
 	GeoIPURL       string `json:"geoip_url"`
 	GeoUpdateHours int    `json:"geo_update_hours"` // 0 — обновлять только вручную
@@ -173,6 +177,12 @@ type Policy struct {
 	GeoKeepFull bool `json:"geo_keep_full,omitempty"`
 	// GeoExtra — дополнительные наборы geodata: в правилах geosite:тег:категория.
 	GeoExtra []GeoExtra `json:"geo_extra,omitempty"`
+}
+
+// DNSHost — статическая запись DNS (проверяется пакетом dns).
+type DNSHost struct {
+	Name string `json:"name"`
+	IPs  string `json:"ips"` // через запятую
 }
 
 // GeoExtra — дополнительный набор geodata (проверяется пакетом geo).
@@ -188,6 +198,15 @@ func DefaultPolicy() Policy {
 		GeoSiteURL:     "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat",
 		GeoIPURL:       "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat",
 		GeoUpdateHours: 24}
+}
+
+// newPolicy — настройки новой установки: DNS сразу шифрованный. DefaultPolicy остаётся прежней: по
+// ней живут установки, где эти настройки ни разу не сохраняли, и обновление их не меняет.
+func newPolicy() *Policy {
+	p := DefaultPolicy()
+	p.ProxyDNS = "https://cloudflare-dns.com/dns-query, https://dns.quad9.net/dns-query"
+	p.DirectDNS = "https://common.dot.dns.yandex.net/dns-query"
+	return &p
 }
 
 // PolicySettings возвращает действующие настройки политики.
@@ -332,6 +351,7 @@ func (s State) clone() State {
 	if s.Policy != nil {
 		p := *s.Policy
 		p.GeoExtra = append([]GeoExtra(nil), p.GeoExtra...)
+		p.Hosts = append([]DNSHost(nil), p.Hosts...)
 		c.Policy = &p
 	}
 	if s.Router != nil {
@@ -393,6 +413,7 @@ func Open(dir string) (*Store, error) {
 			_ = s.Update(func(*State) error { return nil })
 		}
 	case errors.Is(err, os.ErrNotExist):
+		s.st.Policy = newPolicy()
 	default:
 		return nil, err
 	}

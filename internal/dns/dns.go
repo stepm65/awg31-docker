@@ -2,25 +2,19 @@
 // проверяется правилами политики: DROP — NXDOMAIN; DIRECT — к серверам «мимо
 // VPN»; PROXY — к серверам «через VPN», и сам запрос уходит через основной
 // (или указанный в правиле) туннель по метке SO_MARK. Поддерживаются обычный
-// DNS (UDP с переходом на TCP) и DNS-over-HTTPS (RFC 8484). Адреса из ответов
+// DNS (UDP с переходом на TCP), DNS-over-HTTPS (RFC 8484) и DNS-over-TLS (RFC 7858). Адреса из ответов
 // для доменных правил передаются политике, чтобы трафик к ним шёл тем же путём.
 package dns
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"net/netip"
-	"net/url"
-	"strconv"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -30,54 +24,6 @@ import (
 	"awg31/internal/store"
 	"awg31/internal/tunnel"
 )
-
-// Upstream — сервер DNS: Addr (IP:порт) или DoH (https-адрес).
-type Upstream struct {
-	Addr string
-	DoH  *url.URL
-}
-
-func (u Upstream) String() string {
-	if u.DoH != nil {
-		return u.DoH.String()
-	}
-	return u.Addr
-}
-
-// ParseUpstreams разбирает список через запятую или пробел:
-// «1.1.1.1», «8.8.8.8:53», «[2606:4700:4700::1111]:53», «https://dns.google/dns-query».
-func ParseUpstreams(s string) ([]Upstream, error) {
-	var out []Upstream
-	for _, item := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' || r == ';' }) {
-		if strings.HasPrefix(strings.ToLower(item), "https://") {
-			u, err := url.Parse(item)
-			if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" {
-				return nil, fmt.Errorf("DoH-сервер «%s»: нужен адрес вида https://хост/dns-query", item)
-			}
-			if u.Path == "" {
-				u.Path = "/dns-query"
-			}
-			out = append(out, Upstream{DoH: u})
-			continue
-		}
-		if a, err := netip.ParseAddr(item); err == nil {
-			out = append(out, Upstream{Addr: netip.AddrPortFrom(a, 53).String()})
-			continue
-		}
-		ap, err := netip.ParseAddrPort(item)
-		if err != nil || ap.Port() == 0 {
-			return nil, fmt.Errorf("DNS-сервер «%s»: нужен IP, IP:порт или https://…/dns-query", item)
-		}
-		out = append(out, Upstream{Addr: ap.String()})
-	}
-	if len(out) == 0 {
-		return nil, errors.New("нужен хотя бы один DNS-сервер")
-	}
-	if len(out) > 8 {
-		return nil, errors.New("не больше 8 DNS-серверов")
-	}
-	return out, nil
-}
 
 // DefaultAllow — от кого принимаются запросы: частные сети и loopback.
 // Форвардер не должен становиться открытым резолвером.
@@ -108,7 +54,9 @@ type Server struct {
 	Logf    func(format string, args ...any)
 	// Exchange по умолчанию — настоящий обмен по сети (UDP/TCP/DoH).
 	Exchange Exchanger
-	// TLSConfig для DoH (nil — системные корневые сертификаты; задаётся в тестах).
+	// Router — адрес роутера: он знает «домашние имена» (nil — неизвестен).
+	Router func() netip.Addr
+	// TLSConfig для DoH и DoT (nil — системные корневые сертификаты; задаётся в тестах).
 	TLSConfig *tls.Config
 	// CacheSize — сколько ответов хранить в кэше (0 — кэша нет).
 	CacheSize int
@@ -120,7 +68,8 @@ type Server struct {
 	// занимать места, нужные обычным запросам по UDP.
 	tcpSem chan struct{}
 	once   sync.Once
-	doh    *dohClients
+	secure *secure
+	status sync.Map // адрес сервера -> UpStatus
 	cache  *cache
 }
 
@@ -131,7 +80,7 @@ func (s *Server) init() {
 		if s.Allow == nil {
 			s.Allow = DefaultAllow
 		}
-		s.doh = &dohClients{m: map[int]*http.Client{}, tls: s.TLSConfig}
+		s.secure = newSecure(s.TLSConfig, s.staticHosts, s.rememberHost)
 		if s.Exchange == nil {
 			s.Exchange = s.exchange
 		}
@@ -233,16 +182,39 @@ func (s *Server) Decide(name string) Route {
 	return r
 }
 
-// Handle отвечает на один запрос.
-func (s *Server) Handle(ctx context.Context, query []byte) []byte {
+// Handle отвечает на один запрос клиента.
+func (s *Server) Handle(ctx context.Context, query []byte) []byte { return s.handle(ctx, query, false) }
+
+// handle отвечает на запрос; self — спрашивает сам контейнер (запрос с loopback).
+func (s *Server) handle(ctx context.Context, query []byte, self bool) []byte {
 	s.init()
-	name, _, _, ok := dnswire.Question(query)
+	name, qtype, _, ok := dnswire.Question(query)
 	if !ok {
 		return dnswire.ErrorReply(query, 1) // FORMERR
 	}
-	r := s.Decide(name)
-	if s.Policy != nil {
-		s.Policy.Note(r.Action)
+	p := s.Store.Snapshot().PolicySettings()
+	if addrs := hostAddrs(p.Hosts, name); len(addrs) > 0 {
+		resp := dnswire.AddrReply(query, qtype, addrs, staticTTL)
+		if !self {
+			if r := s.Decide(name); r.Refuse == 0 {
+				s.observe(name, r, resp) // адрес может быть и публичным: правило по имени действует
+			}
+		}
+		return resp
+	}
+	var r Route
+	switch ups := s.localUps(p, name); {
+	case ups != nil:
+		r = Route{Action: policy.Direct, By: "default", Ups: ups}
+	case self:
+		// Имена серверов VPN и списков нужны до туннелей: правила к ним не применяются
+		r = Route{Action: policy.Direct, By: "default"}
+		r.Ups, _ = ParseUpstreams(p.DirectDNS)
+	default:
+		r = s.Decide(name)
+		if s.Policy != nil {
+			s.Policy.Note(r.Action)
+		}
 	}
 	if r.Refuse != 0 {
 		return dnswire.ErrorReply(query, r.Refuse)
@@ -267,10 +239,14 @@ func (s *Server) Handle(ctx context.Context, query []byte) []byte {
 	out := append([]byte(nil), query...)
 	dnswire.SetID(out, randomID())
 	var lastErr error
-	for _, up := range r.Ups {
+	for _, up := range s.order(r.Ups) {
 		qctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		start := time.Now()
 		resp, err := s.Exchange(qctx, out, up, r.Mark)
 		cancel()
+		if ctx.Err() == nil {
+			s.note(up, time.Since(start), err)
+		}
 		if err != nil {
 			lastErr = err
 			continue
@@ -320,24 +296,36 @@ func (s *Server) observe(name string, r Route, resp []byte) {
 
 // ListenAndServe слушает UDP и TCP до отмены ctx.
 func (s *Server) ListenAndServe(ctx context.Context) error {
+	serve, err := s.Bind(ctx)
+	if err != nil {
+		return err
+	}
+	serve()
+	return nil
+}
+
+// Bind занимает порты и возвращает функцию обслуживания. Отдельно от неё — чтобы контейнер, который
+// сам спрашивает этот форвардер (dns=127.0.0.1), не начал искать имена раньше, чем порт открыт.
+func (s *Server) Bind(ctx context.Context) (func(), error) {
 	s.init()
 	pc, err := net.ListenPacket("udp", s.Listen)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ln, err := net.Listen("tcp", s.Listen)
 	if err != nil {
 		_ = pc.Close()
-		return err
+		return nil, err
 	}
 	go func() {
 		<-ctx.Done()
 		_ = pc.Close()
 		_ = ln.Close()
 	}()
-	go s.serveTCP(ctx, ln)
-	s.serveUDP(ctx, pc)
-	return nil
+	return func() {
+		go s.serveTCP(ctx, ln)
+		s.serveUDP(ctx, pc)
+	}, nil
 }
 
 func (s *Server) serveUDP(ctx context.Context, pc net.PacketConn) {
@@ -362,7 +350,7 @@ func (s *Server) serveUDP(ctx context.Context, pc net.PacketConn) {
 		}
 		go func() {
 			defer func() { <-s.sem }()
-			resp := s.Handle(ctx, q)
+			resp := s.handle(ctx, q, ua.AddrPort().Addr().Unmap().IsLoopback())
 			if len(resp) > 512 && !hasEDNS(q) {
 				resp = truncated(q)
 			}
@@ -412,7 +400,7 @@ func (s *Server) serveTCP(ctx context.Context, ln net.Listener) {
 				if err != nil {
 					return
 				}
-				if err := writeTCP(c, s.Handle(ctx, q)); err != nil {
+				if err := writeTCP(c, s.handle(ctx, q, ta.AddrPort().Addr().Unmap().IsLoopback())); err != nil {
 					return
 				}
 			}
@@ -481,8 +469,8 @@ func dialer(mark int) *net.Dialer {
 }
 
 func (s *Server) exchange(ctx context.Context, q []byte, up Upstream, mark int) ([]byte, error) {
-	if up.DoH != nil {
-		return s.doh.exchange(ctx, q, up.DoH, mark)
+	if up.Secure() {
+		return s.secure.exchange(ctx, q, up, mark)
 	}
 	resp, err := exchangeUDP(ctx, q, up.Addr, mark)
 	if err == nil && len(resp) > 2 && resp[2]&0x02 != 0 { // TC: повтор по TCP
@@ -529,119 +517,4 @@ func exchangeTCP(ctx context.Context, q []byte, addr string, mark int) ([]byte, 
 		return nil, err
 	}
 	return readTCP(c)
-}
-
-// dohClients — по клиенту на метку (у каждого свои соединения).
-type dohClients struct {
-	tls   *tls.Config
-	mu    sync.Mutex
-	m     map[int]*http.Client
-	cache sync.Map // хост -> resolved
-}
-
-type resolved struct {
-	addr    string
-	expires time.Time
-}
-
-func (d *dohClients) client(mark int) *http.Client {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if c := d.m[mark]; c != nil {
-		return c
-	}
-	dl := dialer(mark)
-	tr := &http.Transport{
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			host, port, err := net.SplitHostPort(addr)
-			if err != nil {
-				return nil, err
-			}
-			ip, err := d.resolve(ctx, host, mark)
-			if err != nil {
-				return nil, err
-			}
-			return dl.DialContext(ctx, network, net.JoinHostPort(ip, port))
-		},
-		TLSClientConfig:     d.tlsConfig(),
-		ForceAttemptHTTP2:   true,
-		MaxIdleConns:        8,
-		IdleConnTimeout:     90 * time.Second,
-		TLSHandshakeTimeout: 4 * time.Second,
-	}
-	c := &http.Client{Transport: tr, Timeout: 6 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	d.m[mark] = c
-	return c
-}
-
-func (d *dohClients) tlsConfig() *tls.Config {
-	if d.tls != nil {
-		return d.tls.Clone()
-	}
-	return &tls.Config{MinVersion: tls.VersionTLS12}
-}
-
-// resolve находит адрес DoH-сервера: IP — как есть, имя — запросом A к 1.1.1.1
-// через тот же путь (та же метка), без системного резолвера.
-func (d *dohClients) resolve(ctx context.Context, host string, mark int) (string, error) {
-	if a, err := netip.ParseAddr(host); err == nil {
-		return a.String(), nil
-	}
-	key := host + "|" + strconv.Itoa(mark)
-	if v, ok := d.cache.Load(key); ok && v.(resolved).expires.After(time.Now()) {
-		return v.(resolved).addr, nil
-	}
-	q, ok := dnswire.Query(randomID(), host, dnswire.TypeA)
-	if !ok {
-		return "", fmt.Errorf("недопустимое имя DoH-сервера %q", host)
-	}
-	var lastErr error
-	for _, boot := range []string{"1.1.1.1:53", "8.8.8.8:53"} {
-		resp, err := exchangeUDP(ctx, q, boot, mark)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		for _, a := range dnswire.Answers(resp) {
-			if a.Addr.Is4() {
-				d.cache.Store(key, resolved{a.Addr.String(), time.Now().Add(10 * time.Minute)})
-				return a.Addr.String(), nil
-			}
-		}
-		lastErr = fmt.Errorf("нет адреса для %s", host)
-	}
-	return "", lastErr
-}
-
-func (d *dohClients) exchange(ctx context.Context, q []byte, u *url.URL, mark int) ([]byte, error) {
-	// RFC 8484: ID = 0 повышает попадания в кэш; вернём исходный ID в ответе
-	id := dnswire.ID(q)
-	body := append([]byte(nil), q...)
-	body[0], body[1] = 0, 0
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/dns-message")
-	req.Header.Set("Accept", "application/dns-message")
-	resp, err := d.client(mark).Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DoH: ответ %d", resp.StatusCode)
-	}
-	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/dns-message") {
-		return nil, fmt.Errorf("DoH: неожиданный тип %q", ct)
-	}
-	out, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
-	if err != nil {
-		return nil, err
-	}
-	if len(out) < 12 {
-		return nil, errors.New("DoH: короткий ответ")
-	}
-	binary.BigEndian.PutUint16(out[0:2], id)
-	return out, nil
 }

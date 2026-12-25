@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -226,5 +227,26 @@ func TestGroupAffinityValidationAndClone(t *testing.T) {
 	c := st.clone()
 	if c.Groups[0].Affinity != GroupAffinityClient {
 		t.Fatalf("копия состояния теряет привязку: %+v", c.Groups[0])
+	}
+}
+
+// Новая установка начинает с шифрованного DNS, прежняя без сохранённых настроек остаётся с открытым.
+func TestNewInstallEncryptedDNS(t *testing.T) {
+	st, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := st.Snapshot().PolicySettings(); !strings.HasPrefix(p.ProxyDNS, "https://") || !strings.HasPrefix(p.DirectDNS, "https://") {
+		t.Fatalf("%q %q", p.ProxyDNS, p.DirectDNS)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "state.json"), []byte(`{"user":"admin"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if st, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	if p := st.Snapshot().PolicySettings(); p.ProxyDNS != "1.1.1.1, 8.8.8.8" || p.DirectDNS != "77.88.8.8, 1.1.1.1" {
+		t.Fatalf("%q %q", p.ProxyDNS, p.DirectDNS)
 	}
 }

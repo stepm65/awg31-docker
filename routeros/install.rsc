@@ -2,7 +2,7 @@
 #  install.rsc — установка awg31 с меню: все настройки видны сразу, любую можно поменять.
 #  arm64, arm (ARMv7) и x86_64 (CHR), RouterOS 7.20+.
 #
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.1/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 #
 #  Enter — установить с тем, что показано; номер — поменять строку. Повторный запуск предлагает
 #  обновить, изменить настройки или удалить.
@@ -17,7 +17,7 @@
 #  RouterOS не разбирает весь блок. Поэтому здесь они встречаются только внутри :parse.
 # ============================================================================
 {
-:local ver "0.10.0"
+:local ver "0.10.1"
 :local src ("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/")
 :global AWG31SRC
 :if ([:typeof $AWG31SRC] = "str") do={ :if ([:len $AWG31SRC] > 0) do={ :set src $AWG31SRC } }
@@ -121,7 +121,7 @@
 :global AWG31BOOT
 :global AWG31DISK
 :global AWG31DATADIR
-:local s {"name"="awg31"; "table"="awg31"; "prefix"="awg31_"; "alist"="awg31"; "net"="192.168.253.0/30"; "v6"="on"; "dns"="1.1.1.1"; "port"="8443"; "all"=false; "iif"=""; "home"="on"; "mem"="64"; "priv"=true; "tz"="router"; "boot"="yes"; "place"="auto"; "data"=""}
+:local s {"name"="awg31"; "table"="awg31"; "prefix"="awg31_"; "alist"="awg31"; "net"="192.168.253.0/30"; "v6"="on"; "dns"="127.0.0.1"; "port"="8443"; "all"=false; "iif"=""; "home"="off"; "mem"="64"; "priv"=true; "tz"="router"; "boot"="yes"; "place"="auto"; "data"=""}
 :if ([:len $AWG31NAME] > 0) do={ :set ($s->"name") $AWG31NAME }
 :if ([:len $AWG31TABLE] > 0) do={ :set ($s->"table") $AWG31TABLE }
 :if ([:len $AWG31PREFIX] > 0) do={ :set ($s->"prefix") $AWG31PREFIX }
@@ -132,7 +132,20 @@
 :if ([:len $AWG31MEM] > 0) do={ :set ($s->"mem") $AWG31MEM }
 :if ([:len $AWG31TZ] > 0) do={ :set ($s->"tz") $AWG31TZ }
 :if ([:len $AWG31BOOT] > 0) do={ :set ($s->"boot") $AWG31BOOT }
-:if ([:len $AWG31HOMEDNS] > 0) do={ :set ($s->"home") $AWG31HOMEDNS }
+:if ($AWG31HOMEDNS = "router") do={ :set ($s->"home") "router" }
+# DNS, который ваши устройства получают по DHCP: сам роутер или отдельный сервер (AdGuard, Pi-hole)
+:local dhSelf false
+:local dhOther ""
+:do {
+  :foreach n in=[/ip/dhcp-server/network/find] do={
+    :foreach a in=[/ip/dhcp-server/network/get $n dns-server] do={
+      :local as [:tostr $a]
+      :if ([:len $as] > 0) do={
+        :if ([:len [/ip/address/find where address~("^" . $as . "/")]] > 0) do={ :set dhSelf true } else={ :set dhOther $as }
+      }
+    }
+  }
+} on-error={}
 :if ([:typeof $AWG31PRIVILEGED] = "bool") do={ :set ($s->"priv") $AWG31PRIVILEGED }
 :if ([:typeof $AWG31DISK] = "str") do={ :set ($s->"place") $AWG31DISK }
 :if ([:len $AWG31DATADIR] > 0) do={ :set ($s->"data") $AWG31DATADIR }
@@ -167,7 +180,15 @@
 :if ([:typeof $AWG31ALL] = "bool") do={ :set ($s->"all") $AWG31ALL }
 :if ($inst && !$known) do={
   # установлено прежней версией без меню: список адресов, режим и подсеть читаем из правил роутера
-  :if ([:len $AWG31HOMEDNS] = 0) do={ :set ($s->"home") "off" }
+  :if ([:len $AWG31DNS] = 0) do={
+    :set ($s->"dns") "1.1.1.1"
+    :do {
+      :local f [:parse (":return [/container/get [find name=\"" . ($s->"name") . "\"] dns]")]
+      :local od ""
+      :foreach d in=[$f] do={ :if ([:len $od] = 0) do={ :set od [:tostr $d] } }
+      :if ([:len $od] > 0) do={ :set ($s->"dns") $od }
+    } on-error={}
+  }
   :do {
     :local mk [/ip/firewall/mangle/find comment=(($s->"prefix") . "mark_conn")]
     :if ([:len $mk] > 0) do={
@@ -238,8 +259,13 @@
     :if ($s->"all") do={ :set th "all internet traffic" }
     :local fr ($s->"iif")
     :if ([:len $fr] = 0) do={ :if ($s->"all") do={ :set fr "list LAN" } else={ :set fr "any, except the container" } }
-    :local hd "not changed"
-    :if (($s->"home") = "on") do={ :set hd "through the container while the VPN works" }
+    :local hd "not touched"
+    :if (($s->"home") = "off") do={
+      :if ([:len $dhOther] > 0) do={ :set hd ("not touched; your devices ask " . $dhOther) }
+      :if ($dhSelf) do={ :set hd "not touched; your devices ask the router: see 8" }
+    } else={ :set hd "requests to the router go to the container" }
+    :local cd ($s->"dns")
+    :if ($cd = "127.0.0.1") do={ :set cd "own, encrypted (servers: in the console)" }
     :local pr "no"
     :if ($s->"priv") do={ :set pr "yes" }
     :if (!$privOK) do={ :set pr "not available (RouterOS 7.24+)" }
@@ -251,7 +277,7 @@
     :put " NETWORK"
     :put ("   2  " . [$pad "Subnet" 18] . ($s->"net"))
     :put ("   3  " . [$pad "IPv6" 18] . $v6t)
-    :put ("   4  " . [$pad "DNS of container" 18] . ($s->"dns"))
+    :put ("   4  " . [$pad "DNS of container" 18] . $cd)
     :put ("   5  " . [$pad "Console port" 18] . ($s->"port"))
     :put " TRAFFIC"
     :put ("   6  " . [$pad "Through the VPN" 18] . $th)
@@ -367,9 +393,13 @@
   # 4. DNS контейнера
   :if ($a = "4") do={
     :set seen true
-    :local c [$ask (" DNS server for the container itself [" . ($s->"dns") . "]: ")]
+    :put "   own = the container finds names itself: static records, then the encrypted server from the console"
+    :put "   or an IPv4 address of a plain DNS server"
+    :local c [$ask " DNS for the container itself [keep]: "]
     :if ([:len $c] > 0) do={
-      :if ([:typeof [:toip $c]] = "ip") do={ :set ($s->"dns") $c; :put " ok" } else={ :put " Expected an IPv4 address" }
+      :if ($c = "own") do={ :set ($s->"dns") "127.0.0.1"; :put " ok" } else={
+        :if ([:typeof [:toip $c]] = "ip") do={ :set ($s->"dns") $c; :put " ok" } else={ :put " Expected own or an IPv4 address" }
+      }
     }
   }
 
@@ -412,7 +442,15 @@
   # 8. DNS дома
   :if ($a = "8") do={
     :set seen true
-    :if (($s->"home") = "on") do={ :set ($s->"home") "off"; :put " ok  DNS of the router will not be changed" } else={ :set ($s->"home") "on"; :put " ok  DNS goes to the container while the VPN works, otherwise as now" }
+    :put " Rules by site name work when the container sees DNS requests of your devices"
+    :if ($dhSelf) do={ :put "   DHCP gives your devices the address of this router: 2 fits" }
+    :if ([:len $dhOther] > 0) do={ :put ("   DHCP gives your devices " . $dhOther . ": a separate server, 1 fits") }
+    :put "   1  do not touch DNS; for a separate server (AdGuard, Pi-hole) you set its upstream yourself"
+    :put "   2  devices ask the router: their requests go to the container while the VPN works"
+    :put "   DNS servers and DoH of the router (IP - DNS) stay as they are in both cases"
+    :local c [$ask " Choice [keep]: "]
+    :if ($c = "1") do={ :set ($s->"home") "off"; :put " ok" }
+    :if ($c = "2") do={ :set ($s->"home") "router"; :put " ok" }
   }
 
   # 9. Имя контейнера: veth-<имя> — это и имя интерфейса внутри контейнера, предел ядра 15 знаков
@@ -509,7 +547,8 @@
     :put ("   routing table " . ($s->"table") . ", mangle, nat and filter rules with comment \"" . ($s->"prefix") . "...\"")
     :if (($s->"v6") = "on") do={ :put "   the same for IPv6" } else={ :put "   IPv6: nothing is added" }
     :put " Existing rules stay as they are, except fasttrack: it will skip VPN connections"
-    :if (($s->"home") = "on") do={ :put " DNS servers of the router change while the VPN works and return when it does not" }
+    :if (($s->"home") = "router") do={ :put " DNS requests of your devices to the router go to the container while the VPN works" }
+    :put " IP - DNS of the router is not changed"
     :local c [$ask " Install? [Y/n]: "]
     :if (($c = "") || ($c = "y") || ($c = "Y") || ($c = "yes")) do={ :if ($act = "install") do={ :set act "go" } else={ :set act "rego" } } else={ :set show true }
   }

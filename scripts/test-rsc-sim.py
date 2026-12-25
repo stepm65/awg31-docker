@@ -46,7 +46,7 @@ def test_enter_enter():
     out = r.run(RUN["install"], ["", "", ])
     c = r.t["/container"][0]
     eq((c["name"], c["state"], c["root-dir"]), ("awg31", "running", "awg31/root"))
-    eq(text(c["dns"]), "1.1.1.1")
+    eq(text(c["dns"]), "127.0.0.1")
     e = env(r)
     eq((e["CACHE_DIR"], e["AWG_ENABLE_IPV6"], e["TZ"], e["TZ_OFFSET"], e["UI_LISTEN"], e["GOMEMLIMIT"]), ("/cache", "on", "Asia/Novosibirsk", "25200", ":8443", "64MiB"))
     eq(sorted((m["src"], m["dst"]) for m in r.t["/container/mounts"]), [("awg31/data", "/data"), ("awg31ram/cache", "/cache")])
@@ -223,25 +223,77 @@ def test_button_not_pressed():
     assert "Not confirmed" in out and not r.t["/container"] and r.t["/system/scheduler"]
 
 
+DOH = "https://cloudflare-dns.com/dns-query"
+
+
+def dns_rules(r):
+    return [(text(x["comment"]), norm(x.get("disabled", False))) for x in r.t["/ip/firewall/nat"] if "dns_" in text(x["comment"])]
+
+
 def test_home_dns():
-    """DNS дома идёт в контейнер только при работающем VPN; прежние серверы и DoH возвращаются."""
+    """Клиенты спрашивают роутер: их запросы идут в контейнер только при живом VPN, /ip/dns не меняется."""
     r = router()
     d = r.single["/ip/dns"]
-    d["use-doh-server"] = "https://cloudflare-dns.com/dns-query"
-    r.run(RUN["install"], ["", ""])
-    eq(text(d["servers"]), "8.8.8.8;77.88.8.8", "до подключения VPN")
+    d["use-doh-server"] = DOH
+    r.add("/ip/dhcp-server/network", {"address": "192.168.88.0/24", "gateway": "192.168.88.1", "dns-server": ["192.168.88.1"]})
+    r.add("/ip/firewall/nat", {"chain": "dstnat", "action": "redirect", "protocol": "udp", "dst-port": "53", "comment": "mine"})
+    r.add("/interface/list/member", {"list": "WAN", "interface": "ether1"})
+    same = lambda: eq((text(d["servers"]), d["use-doh-server"]), ("8.8.8.8;77.88.8.8", DOH), "/ip/dns")
+    out = r.run(RUN["install"], ["8", "2", "", ""])
+    assert "see 8" in out and "2 fits" in out
+    eq(dns_rules(r), [("awg31_dns_tcp", "yes"), ("awg31_dns_udp", "yes")], "до подключения VPN")
+    n = r.t["/ip/firewall/nat"][0]
+    eq((n["dst-address-type"], n["in-interface-list"], text(n["to-addresses"]), text(n["src-address"])), ("local", "!WAN", "192.168.253.2", "!192.168.253.2"))
+    eq(len([x for x in r.t["/ip/firewall/filter"] if "dns_in_" in text(x["comment"])]), 2)
     r.vpn(True)
-    eq((text(d["servers"]), d["use-doh-server"]), ("192.168.253.2", ""))
-    r.run(RUN["install"], ["1"])  # обновление, пока DNS указывает на контейнер
+    eq({x[1] for x in dns_rules(r)}, {"no"}, "VPN работает")
+    same()
+    r.run(RUN["install"], ["1"])
+    eq((len(dns_rules(r)), len(r.rows("/tool/netwatch", comment="awg31_homedns"))), (2, 1), "обновление не дублирует")
     r.vpn(False)
-    eq((text(d["servers"]), d["use-doh-server"]), ("8.8.8.8;77.88.8.8", "https://cloudflare-dns.com/dns-query"))
-    r.vpn(True)
-    r.run(RUN["install"], ["2", "8", "", ""])
-    eq(text(d["servers"]), "8.8.8.8;77.88.8.8", "выключили в меню")
-    r.run(RUN["install"], ["2", "8", "", ""])
-    r.vpn(True)
+    eq({x[1] for x in dns_rules(r)}, {"yes"}, "VPN упал")
+    same()
+    r.run(RUN["install"], ["2", "8", "1", "", ""])
+    eq((dns_rules(r), r.rows("/tool/netwatch", comment="awg31_homedns"), [x for x in r.t["/ip/firewall/filter"] if "dns_" in text(x["comment"])]), ([], [], []), "выключили в меню")
+    r.run(RUN["install"], ["2", "8", "2", "", ""])
     r.run(RUN["install"], ["3", "y", "n"])
-    eq(text(d["servers"]), "8.8.8.8;77.88.8.8", "после удаления")
+    eq((comments(r), r.rows("/tool/netwatch")), ([], []), "после удаления")
+    same()
+
+
+def test_home_dns_adguard():
+    """Дома отдельный DNS: на роутере ничего не появляется, меню подсказывает вариант 1 и что вписать."""
+    r = router()
+    r.add("/ip/dhcp-server/network", {"address": "192.168.88.0/24", "gateway": "192.168.88.1", "dns-server": ["192.168.88.5"]})
+    out = r.run(RUN["install"], ["8", "", "", ""])
+    assert "your devices ask 192.168.88.5" in out and "1 fits" in out and "set its upstream to 192.168.253.2" in out
+    eq((dns_rules(r), r.rows("/tool/netwatch", comment="awg31_homedns")), ([], []))
+
+
+def test_home_dns_needs_wan():
+    """Список WAN пуст и маршрута по умолчанию нет: правило отвечало бы интернету, поэтому не ставится."""
+    r = router()
+    r.t["/ip/route"].clear()
+    out = r.run(RUN["install"], ["8", "2", "", ""])
+    assert "home DNS is not set up" in out
+    eq(dns_rules(r), [])
+
+
+def test_home_dns_after_0_10_0():
+    """0.10.0 переключала /ip/dns: обновление возвращает серверы и DoH, а выбранное потом руками не трогает."""
+    for cur, want in (("192.168.253.2", ("9.9.9.9", DOH)), ("1.0.0.1", ("1.0.0.1", ""))):
+        r = router()
+        r.run(RUN["install"], ["", ""])
+        d = r.single["/ip/dns"]
+        s = r.t["/system/script"][0]
+        s["source"] = s["source"].replace('set AWG31HOMEDNS "off"', 'set AWG31HOMEDNS "on"').replace('set AWG31DNS "127.0.0.1"', 'set AWG31DNS "1.1.1.1"')
+        assert '"on"' in s["source"]
+        d["servers"] = type(d["servers"])([type(d["servers"][0])(cur)])
+        r.add("/tool/netwatch", {"type": "http-get", "host": "192.168.253.2", "port": 8081, "comment": "awg31_dns",
+                                 "up-script": '/ip/dns/set use-doh-server="" servers=192.168.253.2', "down-script": f'/ip/dns/set servers="9.9.9.9" use-doh-server="{DOH}"'})
+        r.run(RUN["install"], ["1"])
+        eq((text(d["servers"]), d["use-doh-server"]), want)
+        eq((r.rows("/tool/netwatch", comment="awg31_dns"), dns_rules(r), text(r.t["/container"][0]["dns"])), ([], [], "1.1.1.1"))
 
 
 def test_offline_changes_nothing():
