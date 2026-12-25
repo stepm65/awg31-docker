@@ -351,6 +351,11 @@ func (m *Monitor) evaluate(ctx context.Context, cfg store.Failover, now time.Tim
 		} else if !grace {
 			failed, reason = true, "проба "+cfg.ProbeTarget+": "+shortErr(err)
 		}
+	} else if cfg.Trigger == "handshake" && newest > 0 && !failed {
+		// на исправность не влияет: время ответа нужно только для показа
+		if rtt, via, err := m.probe(ctx, h.Name, cfg.ProbeTarget); err == nil {
+			h.ProbeMs, h.ProbeVia = max(1, rtt.Milliseconds()), via
+		}
 	}
 
 	m.mu.Lock()

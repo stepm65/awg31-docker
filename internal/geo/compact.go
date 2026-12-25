@@ -119,13 +119,6 @@ func (s *Store) stale(path string) bool {
 	return false
 }
 
-// ExtraStale — набор e нужно скачать заново (см. stale).
-func (s *Store) ExtraStale(e Extra) bool { return s.stale(s.extraPath(e.Kind, e.Tag)) }
-
-// SiteStale и IPStale — основные базы нужно скачать заново (см. stale).
-func (s *Store) SiteStale() bool { return s.stale(s.sitePath()) }
-func (s *Store) IPStale() bool   { return s.stale(s.ipPath()) }
-
 // writeCompact читает базу из r и пишет в dst только категории need, а в dst.cats —
 // имена всех категорий. Текстовый список (одна «категория» на файл) сохраняется целиком.
 // Возвращает, сколько байт прочитано из r.

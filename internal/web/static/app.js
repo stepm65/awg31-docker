@@ -93,6 +93,9 @@ function icon(name, size = 18) {
 /* ---------- тексты RU/EN ---------- */
 const I18N = {
   ru: {
+    geoIndep: "Источники работают одновременно и не мешают друг другу. Из какого источника взять сервис, выбирается при добавлении правила.", geoOptions: "Параметры", geoDefSrc: "Источник тегов без имени", geoDefSrcHint: "Для тегов вида geosite:youtube. При смене прежние правила остаются со своим источником.",
+    geoUsed: "Условий в правилах", geoKept: "{kept} из {total}", geoCatSite: "Категории доменов", geoCatIp: "Категории адресов", geoReady: "Готов", geoBusy: "Скачивается", geoFail: "Ошибка", geoIdle: "Не скачан", geoDef: "По умолчанию", geoWhole: "целиком", geoUpd: "Обновить", geoGet: "Скачать", geoDrop: "Удалить файлы", geoRemoved: "{name}: файлы удалены.", geoStarted: "Скачивание началось.", geoBusyNote: "Списки скачиваются. Правила подключатся сами, как только они будут готовы.",
+    pkLoading: "Скачиваю список {name}…", pkLoadFail: "Список {name} не скачан", pkRetry: "Повторить", pingMs: "{n} мс", pingTitle: "Время ответа {via} через этот туннель", pingNone: "Время ответа ещё не измерено",
     console: "AWG CONSOLE", refresh: "Обновить", logout: "Выход", save: "Сохранить", delete: "Удалить",
     up: "Включить", down: "Выключить", running: "Запущен", stopped: "Остановлен", never: "не было",
     ago_s: "{n} с назад", ago_m: "{n} мин назад", ago_h: "{n} ч назад", ago_d: "{n} дн назад",
@@ -145,7 +148,7 @@ const I18N = {
     subBindShort: "Ссылка привяжется к этому контейнеру при первом запросе.", modeConfH: "Готовый файл от вашего сервера", modeSubH: "Ссылка из AWG Console, обновляется сама", accSession: "Сеанс",
     foInterval1: "Проверка", foTuneSum: "Проверка раз в {a} с, сбой после {b} неудач, пауза {c} с", grpNameHint: "В правилах пишется как PROXY@{name}.", grpHashNow: "Соединения распределяются {v}.",
     dnsHint: "Серверы, у которых контейнер спрашивает адреса доменов.", geoCustom: "Свои ссылки", 
-    geoRetag: "Теги в правилах", polGeoEvery1: "Обновлять базы",
+    polGeoEvery1: "Обновлять базы",
     uHours: "ч", traceHint: "Показывает, по какому правилу и через какой выход пойдёт адрес. Трафик не отправляется.", mapHint: "Кто из устройств куда ходит, по какому правилу и через какой туннель.", mapVpn: "Через VPN",
     mapIdle: "Показывать без трафика", mapSummary: "Сейчас", mapPick: "Нажмите на карточку, чтобы увидеть её путь и соединения.", mapLegend: "Толщина линии — число соединений, цвет — выход: янтарный через VPN, зелёный напрямую, красный заблокировано.",
     mapGroup: "группа туннелей", mapFiltered: "Только: {name}", mapName: "Дать имя устройству",
@@ -154,10 +157,10 @@ const I18N = {
     ntWhere: "Куда отправлять", ntCounts: "Отправлено / ошибок / пропущено", devNone: "Устройств пока нет", 
     mapEmpty: "Карта пока пуста", mapEmptyHint: "Здесь появятся устройства, правила и туннели, как только через контейнер пойдёт трафик.",
     pkTopics: "Темы", pkPop: "Популярные", pkTopic: "тема", pkInTopic: "входит в тему", pkInRules: "уже есть в правилах", pkWhole: "Вся тема «{name}»", pkWholeHint: "{n} сайтов одним условием, новые добавятся сами",
-    pkShowMore: "Показать ещё, осталось {n}", pkOpenLists: "Открыть «Списки и DNS»", pkMany: "{a} и ещё {n}", pkManual: "Добавить вручную", pkManualHint: "Домен, сеть или категория", pkScope: "Устройства и порты", pkScopeHint: "Сузить правило: кому и на какие порты", rtSec_other: "Другие",
+    pkShowMore: "Показать ещё, осталось {n}", pkMany: "{a} и ещё {n}", pkManual: "Добавить вручную", pkManualHint: "Домен, сеть или категория", pkScope: "Устройства и порты", pkScopeHint: "Сузить правило: кому и на какие порты", rtSec_other: "Другие",
     tp_ai: "Нейросети", tp_socials: "Соцсети", tp_messengers: "Мессенджеры", tp_video: "Кино и видео", tp_music: "Музыка", tp_games: "Игры", tp_news: "Новости", tp_education: "Образование", tp_art: "Книги и арт", tp_anime: "Аниме", tp_tools: "Сервисы", tp_hosting: "Хостинг", tp_finance: "Финансы", tp_shop: "Магазины", tp_torrent: "Торренты", tp_casino: "Казино", tp_porn: "Для взрослых",
-    geoAbout_loyal: "Популярные сервисы, страны, реклама", geoAbout_iplist: "Сайты по темам, со значками", geoAbout_runet: "Заблокированное в России и популярные сервисы", geoAbout_custom: "Свои файлы geosite и geoip", geoSite: "Сайт проекта", geoTags: "Как пишутся теги",
-    geoFiles: "Файлы", geoWhatSite: "домены", geoWhatIp: "адреса и сети", geoRetagHint: "{n} условий записаны тегами другого источника и не сработают.", polGeoCats: "Категории",
+    geoAbout_loyalsoldier: "Популярные сервисы, страны, реклама", geoAbout_iplist: "Сайты по темам, со значками", geoAbout_runetfreedom: "Заблокированное в России и популярные сервисы", geoAbout_custom: "Свои файлы geosite и geoip", 
+    geoWhatSite: "домены", geoWhatIp: "адреса и сети", 
     extraNav: "Свои наборы", pkBoth: "домены и адреса",
     peersT: "Пиры", bkMake: "Создать копию",
     ovChAll: "Весь трафик", ovChVpn: "Через туннели", ovChannel: "Канал", ovPeriod: "Период", ovWin5: "5 минут", ovWin30: "30 минут",
@@ -316,19 +319,19 @@ const I18N = {
     rtOffCond: "выключено", rtMissing: "категории нет в загруженных базах",
     rtUnsaved: "Не сохранено", rtRevert: "Отменить", rtReverted: "Изменения отменены.",
     rtAdv: "Текст правил", rtAdvHint: "Те же правила одним текстом: удобно копировать и править списком",
-    rtPresetLabel: "Источник списков", rtPresetLoyal: "Loyalsoldier", rtPresetIplist: "IPList", rtPresetRunet: "runetfreedom",
+    rtPresetLabel: "Источники списков", 
     svcRu: "Россия (IP)", svcPrivate: "Локальные сети", rtDlgAdd: "Добавить сервис", rtDlgEdit: "Изменить: {name}", rtCatalog: "Каталог сервисов", 
-    rtCatalogSearch: "Найти сайт или тему", rtRetagBtn: "Заменить теги", rtRetagDone: "Заменено условий: {n}. Сохраните правила.",
+    rtCatalogSearch: "Найти сайт или тему", 
     rtSec_groups: "Группы", rtSec_sites: "Сайты", rtSec_svc: "Все сервисы", rtSec_cats: "Категории", rtSec_countries: "Страны и сети",
     rtCatNone: "Ничего не найдено.",
-    rtCatalogNoDb: "Темы и все сайты появятся, когда загружена база источника.", rtName: "Название", rtConds: "Что входит в правило", rtKind: "Тип условия", rtKindAuto: "Автоопределение",
+    rtName: "Название", rtConds: "Что входит в правило", rtKind: "Тип условия", rtKindAuto: "Автоопределение",
     rtKindDomain: "Домен и поддомены", rtKindFull: "Только это имя", rtKindKeyword: "Часть имени", rtKindCidr: "Сеть или IP",
     rtCondValue: "Домены, сети или категории", rtCondAdd: "Добавить", rtCondRemove: "Убрать условие {v}", rtCondNone: "Отметьте сайты или темы слева",
     rtCondNeed: "Добавьте хотя бы одно условие.", rtCondBad: "Не понял: {v}", rtCondDup: "уже есть: {v}",
     rtDest: "Куда направить трафик", rtDone: "Готово", rtCancel: "Отмена", rtAdded: "Добавлено: {name}",
-    polGeoTitle: "Источник и файлы", polGeoUpdate: "Обновить базы", polGeoUpdated: "Базы geo обновлены.",
-    polGeoFile: "Файл", polGeoSize: "Размер", polGeoDate: "Обновлён", 
-    polGeoHave: "Есть", polGeoNone: "Нет", polGeoMissing: "Нет в базе",
+    polGeoTitle: "Источники", 
+    polGeoSize: "Размер", polGeoDate: "Обновлён", 
+    polGeoHave: "Есть", polGeoMissing: "Нет в базе",
     navRouter: "RouterOS", rosSub: "Контейнер сам передаёт роутеру адреса для VPN и забирает на себя DNS нужных доменов.",
     rosNoGateway: "Интеграция работает только в режиме шлюза: включите AWG_AUTO_ROUTE и проверьте LAN-интерфейс.",
     rosSyncNow: "Синхронизировать", rosSynced: "Синхронизация выполнена.", rosSaved: "Настройки RouterOS сохранены.", rosTest: "Проверить подключение", rosTestOk: "Подключение работает: {who}.",
@@ -387,6 +390,9 @@ const I18N = {
     aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
   },
   en: {
+    geoIndep: "Sources work at the same time and do not affect each other. You pick the source of a service when you add a rule.", geoOptions: "Settings", geoDefSrc: "Source of unnamed tags", geoDefSrcHint: "For tags such as geosite:youtube. Existing rules keep their source when you change it.",
+    geoUsed: "Conditions in rules", geoKept: "{kept} of {total}", geoCatSite: "Domain categories", geoCatIp: "Address categories", geoReady: "Ready", geoBusy: "Downloading", geoFail: "Error", geoIdle: "Not downloaded", geoDef: "Default", geoWhole: "whole file", geoUpd: "Update", geoGet: "Download", geoDrop: "Delete files", geoRemoved: "{name}: files deleted.", geoStarted: "Download started.", geoBusyNote: "Lists are being downloaded. The rules start working by themselves once they are ready.",
+    pkLoading: "Downloading the {name} list…", pkLoadFail: "The {name} list is not downloaded", pkRetry: "Try again", pingMs: "{n} ms", pingTitle: "Response time of {via} through this tunnel", pingNone: "Response time is not measured yet",
     console: "AWG CONSOLE", refresh: "Refresh", logout: "Sign out", save: "Save", delete: "Delete",
     up: "Turn on", down: "Turn off", running: "Running", stopped: "Stopped", never: "never",
     ago_s: "{n}s ago", ago_m: "{n}m ago", ago_h: "{n}h ago", ago_d: "{n}d ago",
@@ -439,7 +445,7 @@ const I18N = {
     subBindShort: "The link binds to this container on the first request.", modeConfH: "A ready file from your server", modeSubH: "A link from AWG Console, updates itself", accSession: "Session",
     foInterval1: "Check", foTuneSum: "Check every {a} s, failure after {b} misses, pause {c} s", grpNameHint: "Used in rules as PROXY@{name}.", grpHashNow: "Connections are distributed {v}.",
     dnsHint: "Servers the container asks for domain addresses.", geoCustom: "Custom links", 
-    geoRetag: "Tags in rules", polGeoEvery1: "Update the databases",
+    polGeoEvery1: "Update the databases",
     uHours: "h", traceHint: "Shows which rule and which exit an address takes. No traffic is sent.", mapHint: "Which device goes where, by which rule and through which tunnel.", mapVpn: "Through VPN",
     mapIdle: "Show idle", mapSummary: "Now", mapPick: "Select a card to see its path and connections.", mapLegend: "Line width is the number of connections; colour is the exit: amber through the VPN, green direct, red blocked.",
     mapGroup: "tunnel group", mapFiltered: "Only: {name}", mapName: "Name this device",
@@ -448,10 +454,10 @@ const I18N = {
     ntWhere: "Where to send", ntCounts: "Sent / failed / skipped", devNone: "No devices yet", 
     mapEmpty: "The map is empty", mapEmptyHint: "Devices, rules and tunnels appear here once traffic goes through the container.",
     pkTopics: "Topics", pkPop: "Popular", pkTopic: "topic", pkInTopic: "part of the topic", pkInRules: "already in the rules", pkWhole: "The whole \"{name}\" topic", pkWholeHint: "{n} sites in one condition, new ones are added on their own",
-    pkShowMore: "Show more, {n} left", pkOpenLists: "Open Lists and DNS", pkMany: "{a} and {n} more", pkManual: "Add by hand", pkManualHint: "Domain, network or category", pkScope: "Devices and ports", pkScopeHint: "Narrow the rule to devices and ports", rtSec_other: "Other",
+    pkShowMore: "Show more, {n} left", pkMany: "{a} and {n} more", pkManual: "Add by hand", pkManualHint: "Domain, network or category", pkScope: "Devices and ports", pkScopeHint: "Narrow the rule to devices and ports", rtSec_other: "Other",
     tp_ai: "AI", tp_socials: "Social", tp_messengers: "Messengers", tp_video: "Films and video", tp_music: "Music", tp_games: "Games", tp_news: "News", tp_education: "Education", tp_art: "Books and art", tp_anime: "Anime", tp_tools: "Tools", tp_hosting: "Hosting", tp_finance: "Finance", tp_shop: "Shops", tp_torrent: "Torrents", tp_casino: "Casino", tp_porn: "Adult",
-    geoAbout_loyal: "Popular services, countries, ads", geoAbout_iplist: "Sites by topic, with icons", geoAbout_runet: "What is blocked in Russia, plus popular services", geoAbout_custom: "Your own geosite and geoip files", geoSite: "Project site", geoTags: "How tags are written",
-    geoFiles: "Files", geoWhatSite: "domains", geoWhatIp: "addresses and networks", geoRetagHint: "{n} conditions use tags of another source and will not match.", polGeoCats: "Categories",
+    geoAbout_loyalsoldier: "Popular services, countries, ads", geoAbout_iplist: "Sites by topic, with icons", geoAbout_runetfreedom: "What is blocked in Russia, plus popular services", geoAbout_custom: "Your own geosite and geoip files", 
+    geoWhatSite: "domains", geoWhatIp: "addresses and networks", 
     extraNav: "Extra sets", pkBoth: "domains and addresses",
     peersT: "Peers", bkMake: "Make a backup",
     ovChAll: "All traffic", ovChVpn: "Through tunnels", ovChannel: "Channel", ovPeriod: "Period", ovWin5: "5 minutes", ovWin30: "30 minutes",
@@ -602,19 +608,19 @@ const I18N = {
     rtOffCond: "off", rtMissing: "category is not in the loaded databases",
     rtUnsaved: "Not saved", rtRevert: "Discard", rtReverted: "Changes discarded.",
     rtAdv: "Rules text", rtAdvHint: "The same rules as plain text, handy for copying and bulk edits",
-    rtPresetLabel: "List source", rtPresetLoyal: "Loyalsoldier", rtPresetIplist: "IPList", rtPresetRunet: "runetfreedom",
+    rtPresetLabel: "List sources", 
     svcRu: "Russia (IP)", svcPrivate: "Local networks", rtDlgAdd: "Add service", rtDlgEdit: "Edit: {name}", rtCatalog: "Service catalog", 
-    rtCatalogSearch: "Find a site or topic", rtRetagBtn: "Replace tags", rtRetagDone: "Conditions replaced: {n}. Save the rules.",
+    rtCatalogSearch: "Find a site or topic", 
     rtSec_groups: "Groups", rtSec_sites: "Sites", rtSec_svc: "All services", rtSec_cats: "Categories", rtSec_countries: "Countries and networks",
     rtCatNone: "Nothing found.",
-    rtCatalogNoDb: "Topics and all sites appear once the source database is downloaded.", rtName: "Name", rtConds: "What the rule covers", rtKind: "Condition type", rtKindAuto: "Auto-detect",
+    rtName: "Name", rtConds: "What the rule covers", rtKind: "Condition type", rtKindAuto: "Auto-detect",
     rtKindDomain: "Domain and subdomains", rtKindFull: "This exact name", rtKindKeyword: "Part of a name", rtKindCidr: "Network or IP",
     rtCondValue: "Domains, networks or categories", rtCondAdd: "Add", rtCondRemove: "Remove condition {v}", rtCondNone: "Pick sites or topics on the left",
     rtCondNeed: "Add at least one condition.", rtCondBad: "Not understood: {v}", rtCondDup: "already there: {v}",
     rtDest: "Where to send the traffic", rtDone: "Done", rtCancel: "Cancel", rtAdded: "Added: {name}",
-    polGeoTitle: "Source and files", polGeoUpdate: "Update databases", polGeoUpdated: "Geo databases updated.",
-    polGeoFile: "File", polGeoSize: "Size", polGeoDate: "Updated", 
-    polGeoHave: "Present", polGeoNone: "Missing", polGeoMissing: "Not in the database",
+    polGeoTitle: "Sources", 
+    polGeoSize: "Size", polGeoDate: "Updated", 
+    polGeoHave: "Present", polGeoMissing: "Not in the database",
     navRouter: "RouterOS", rosSub: "The container gives the router the addresses for the VPN and takes over DNS for the needed domains.",
     rosNoGateway: "The integration works only in gateway mode: turn on AWG_AUTO_ROUTE and check the LAN interface.",
     rosSyncNow: "Sync now", rosSynced: "Sync done.", rosSaved: "RouterOS settings saved.", rosTest: "Test connection", rosTestOk: "Connection works: {who}.",
@@ -835,7 +841,7 @@ function enterPage(page) {
   S.why = null;
   if (page === "failover") { S.foEdit = null; loadFailover(true); }
   if (page === "groups") { S.grpEdit = null; loadGroups(true); }
-  if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; S.geoCustom = false; loadPolicy(true); }
+  if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; loadPolicy(true); }
   if (page === "router") { S.rosEdit = null; loadRouter(true); }
   if (page === "notify") { S.ntEdit = null; loadNotify(true); }
   if (page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
@@ -958,7 +964,7 @@ function renderSide() {
     link(r.page === "overview", "home", t("navOverview"), "/"), secLink("tunnels"), secLink("routing"), secLink("monitor"),
     list.length > 0 && [h("div", { class: "side-title side-group" }, h("span", {}, t("navProfiles")), h("span", { class: "badge" }, String(list.length))),
       list.map((p) => h("a", { class: "side-inst", href: "#/p/" + encodeURIComponent(p.name), "aria-current": r.page === "profile" && r.name === p.name ? "page" : null, title: p.name },
-        sideDot(p), h("span", { class: "names" }, h("span", { class: "n" }, p.name), h("span", { class: "a" }, addrOf(p))), h("span", { class: "side-chev" }, icon("chevron", 15))))],
+        sideDot(p), h("span", { class: "names" }, h("span", { class: "n" }, p.name), h("span", { class: "a" }, addrOf(p))), pingBadge(p), h("span", { class: "side-chev" }, icon("chevron", 15))))],
     h("div", { class: "side-title" }, h("span", {}, t("navSystem"))),
     link(r.page === "router", "link", t("navRouter"), "/router"), secLink("service"),
     h("div", { class: "side-foot" }, icon("tag", 16), h("span", { class: "ver" }, "v" + ((S.data && S.data.version) || "…"))),
@@ -1114,6 +1120,12 @@ function tunnelState(p) {
     : k === "wait" ? { key: k, cls: "pill-warn", label: t("stWaiting") } : { key: k, cls: "pill-idle", label: t("stopped") };
 }
 function pill(p) { const s = tunnelState(p); return h("span", { class: "pill " + s.cls }, s.label); }
+// Время ответа через туннель: замер контейнера (раз в 15 секунд), не ping браузера.
+function pingBadge(p) {
+  if (!p.up || p.server) return null;
+  const ms = p.ping_ms, title = ms ? t("pingTitle", { via: p.ping_via || "" }) : t("pingNone");
+  return h("span", { class: "ping" + (!ms ? " is-none" : ms < 100 ? " is-good" : ms < 250 ? " is-mid" : " is-bad"), title }, ms ? t("pingMs", { n: ms }) : "—");
+}
 function sideDot(p) {
   const s = tunnelState(p);
   return [h("span", { class: "dot" + ({ live: " on", wait: " warn", error: " crit" }[s.key] || "") }), h("span", { class: "sr-only" }, s.label)];
@@ -1838,15 +1850,29 @@ function pageGroups() {
 // Редактор правил: блоки-сервисы поверх того же текста правил. Модель текст <-> блоки лежит в
 // static/rules.js, каталог и значки — в static/services.js (Simple Icons, CC0). Хранилище одно: текст.
 const RULES = window.AWG_RULES, SVC = window.AWG_SERVICES;
-const GEO_PRESETS = {
-  loyal: ["https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat", "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"],
-  iplist: ["https://iplist.opencck.org/?format=geosite&data=domains", "https://iplist.opencck.org/?format=geoip&data=cidr4"],
-  // runetfreedom: теги как у Loyalsoldier (v2fly) плюс ru-blocked, ru-available-only-inside и др.
-  runet: ["https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release/geosite.dat", "https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release/geoip.dat"],
+// Встроенные источники списков. Они независимы: источник записан в самом условии
+// (geosite:runetfreedom:ru-blocked). Тег без имени относится к источнику по умолчанию.
+const GEO_SRC = {
+  iplist: { name: "IPList", url: "https://iplist.opencck.org", tags: "geosite:iplist:youtube.com", files: ["https://iplist.opencck.org/?format=geosite&data=domains", "https://iplist.opencck.org/?format=geoip&data=cidr4"] },
+  loyalsoldier: { name: "Loyalsoldier", url: "https://github.com/Loyalsoldier/v2ray-rules-dat", tags: "geosite:loyalsoldier:youtube",
+    files: ["https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat", "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"] },
+  runetfreedom: { name: "runetfreedom", url: "https://github.com/runetfreedom/russia-v2ray-rules-dat", tags: "geosite:runetfreedom:ru-blocked",
+    files: ["https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release/geosite.dat", "https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release/geoip.dat"] },
 };
-const GEO_PRESET_KEYS = ["loyal", "iplist", "runet"];
+const geoSettings = () => S.polEdit || (S.pol && S.pol.settings) || {};
+// Источник тегов без имени: "" — свои ссылки.
+const geoDefault = () => Object.keys(GEO_SRC).find((k) => geoSettings().geosite_url === GEO_SRC[k].files[0]) || "";
+// Разбирает значение условия: "runetfreedom:ru-blocked" или "ru-blocked".
+function geoTag(v) {
+  const i = v.indexOf(":"), src = i > 0 ? v.slice(0, i) : "";
+  if (src && (GEO_SRC[src] || (geoSettings().geo_extra || []).some((x) => x.tag === src))) return { src, tag: v.slice(i + 1) };
+  return { src: geoDefault(), tag: v };
+}
+// Условие "geosite:тег" для источника src: у источника по умолчанию имя не пишется.
+const geoCond = (cond, src) => { const i = cond.indexOf(":"); return src === geoDefault() ? cond : cond.slice(0, i + 1) + src + ":" + cond.slice(i + 1); };
+const geoName = (src) => (GEO_SRC[src] ? GEO_SRC[src].name : src || t("geoCustom"));
 // У IPList теги называются иначе: это имя портала (telegram.org) или группы (messengers), а не
-// «telegram» как у Loyalsoldier. Пока выбран IPList, каталог подставляет его имена. Сервисов,
+// «telegram» как у Loyalsoldier. Для IPList каталог подставляет его имена. Сервисов,
 // которых в IPList нет (Google, Apple, Steam и др.), здесь нет, для них остаются обычные теги.
 const SVC_IPLIST = {
   youtube: ["geosite:youtube.com", "geoip:youtube.com"],
@@ -1864,61 +1890,21 @@ const SVC_IPLIST = {
   signal: ["geosite:signal.org", "geoip:signal.org"],
   linkedin: ["geosite:linkedin.com", "geoip:linkedin.com"],
 };
-// Замена тегов при смене источника: для сервисов каталога, у которых в IPList свои имена, пары
-// «тег Loyalsoldier ↔ тег IPList» одного вида (geosite с geosite, geoip с geoip). Тег, у которого
-// пары нет (у Loyalsoldier нет geoip:youtube), при переходе в эту сторону убирается.
-function tagPairs(toIplist) {
-  const map = {}, drop = {};
-  SVC.catalog.forEach((s) => {
-    const alt = SVC_IPLIST[s.id];
-    if (!alt) return;
-    const from = toIplist ? s.conds : alt, to = toIplist ? alt : s.conds;
-    from.forEach((c) => {
-      const k = c.split(":")[0], m = to.find((x) => x.split(":")[0] === k);
-      if (m && m !== c) map[c] = m;
-    });
-    if (!toIplist) alt.forEach((c) => { if (!s.conds.some((x) => x.split(":")[0] === c.split(":")[0])) drop[c] = true; });
-  });
-  return { map, drop };
-}
-// Сколько условий в правилах записано тегами другого источника; с fix — заменяет их.
-function retag(toIplist, fix) {
-  const { map, drop } = tagPairs(toIplist);
-  let n = 0;
+// Условия записи каталога для источника src.
+const svcConds = (s, src) => ((src === "iplist" && SVC_IPLIST[s.id]) || s.conds).map((c) => geoCond(c, src));
+// Источник — список сайтов по темам (IPList или своя ссылка того же вида).
+const iplistLike = (src) => src === "iplist" || (src === "" && /[?&]format=geosite\b/.test(geoSettings().geosite_url || ""));
+// Смена источника по умолчанию: теги без имени получают имя прежнего источника и продолжают работать.
+function nameTags(src) {
   if (!S.rt || !S.rt.model) return 0;
-  RULES.blocks(S.rt.model).forEach((b) => {
-    const keep = [];
-    b.lines.forEach((l) => {
-      const key = l.kind + ":" + l.value;
-      if (drop[key]) { n++; if (fix) return; }
-      else if (map[key]) {
-        n++;
-        if (fix) {
-          const nv = map[key];
-          if (b.lines.some((o) => o !== l && o.kind + ":" + o.value === nv) || keep.some((o) => o.kind + ":" + o.value === nv)) return;
-          l.value = nv.slice(nv.indexOf(":") + 1); l.raw = null;
-        }
-      }
-      keep.push(l);
-    });
-    if (fix) b.lines = keep;
-  });
+  let n = 0;
+  RULES.blocks(S.rt.model).forEach((b) => b.lines.forEach((l) => {
+    if ((l.kind !== "geosite" && l.kind !== "geoip") || l.value.includes(":")) return;
+    l.value = src + ":" + l.value; l.raw = null; n++;
+  }));
+  if (n) S.polEdit.rules = RULES.serialize(S.rt.model);
   return n;
 }
-// IPList выбран на странице (ссылки обеих баз совпадают с его набором).
-const iplistChosen = () => { const ed = S.polEdit || {}; return ed.geosite_url === GEO_PRESETS.iplist[0] && ed.geoip_url === GEO_PRESETS.iplist[1]; };
-// Условия записи каталога под источник баз, который сейчас выбран на странице.
-function svcConds(s) {
-  const alt = SVC_IPLIST[s.id];
-  return alt && iplistChosen() ? alt : s.conds;
-}
-// База в виде списка сервисов: источник вида IPList (ссылка с format=geosite) и совпадает ли загруженная
-// база с источником, выбранным на странице.
-const iplistLike = () => /[?&]format=geosite\b/.test((S.polEdit || {}).geosite_url || "");
-const dbMatches = () => {
-  const g = (S.pol && S.pol.geo) || {}, ed = S.polEdit || {};
-  return !!(g.geosite && g.geosite.present && (!g.geosite.source || g.geosite.source === ed.geosite_url));
-};
 const iconUrl = (tag) => "/api/geo/icon?site=" + encodeURIComponent(tag);
 // Значок сайта IPList отдаёт контейнер; его просят только для тегов, похожих на имя сайта.
 const isSiteTag = (v) => /^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(v);
@@ -1930,9 +1916,9 @@ const topicName = (k) => (k === "discord" ? "Discord" : k === "youtube" ? "YouTu
 // Весь список из скачанной базы: теги geosite и geoip одним списком, разложенные по разделам окна выбора.
 // Известным сервисам достаются название и значок каталога, прочим — знак из SVC.marks, значок сайта
 // (IPList) или буква. Условия: geosite и, если у тега есть адреса, geoip.
-function fullEntries(sites, ips) {
-  const known = {}, sset = new Set(sites), iset = new Set(ips), ipl = iplistLike(), regions = regionNames();
-  SVC.catalog.forEach((s) => svcConds(s).forEach((c) => { known[c.replace(/^geo(?:site|ip):/, "")] = s; }));
+function fullEntries(sites, ips, src) {
+  const known = {}, sset = new Set(sites), iset = new Set(ips), ipl = iplistLike(src), regions = regionNames();
+  SVC.catalog.forEach((s) => ((src === "iplist" && SVC_IPLIST[s.id]) || s.conds).forEach((c) => { known[c.replace(/^geo(?:site|ip):/, "")] = s; }));
   return Array.from(new Set(sites.concat(ips))).sort().map((tag) => {
     const s = known[tag], two = /^[a-z]{2}$/.test(tag), topic = ipl && SVC.topics[tag] ? tag : "";
     let name = topic ? topicName(topic) : s ? svcName(s) : tag;
@@ -1941,14 +1927,14 @@ function fullEntries(sites, ips) {
     if (ipl) sec = topic || TOPIC_OF[tag] || "other";
     else if (!sset.has(tag) && two) sec = "countries";
     else if (/^(category|geolocation|tld)-/.test(tag) || tag === "cn" || tag === "private") sec = "cats";
-    return { key: tag, id: s && !topic ? s.id : "", name, sec, topic, tile: tagTile(tag, name, s),
-      conds: (sset.has(tag) ? ["geosite:" + tag] : []).concat(iset.has(tag) ? ["geoip:" + tag] : []),
+    return { key: src + ":" + tag, tag, id: s && !topic ? s.id : "", name, sec, topic, tile: tagTile(tag, name, s, src),
+      conds: (sset.has(tag) ? ["geosite:" + tag] : []).concat(iset.has(tag) ? ["geoip:" + tag] : []).map((c) => geoCond(c, src)),
       n: (tag + " " + name + (topic ? " " + topic : "")).toLowerCase() };
   });
 }
-// Чем подписать тег: знак сервиса, значок темы IPList, значок сайта или первая буква.
-function tagTile(tag, name, s) {
-  const ipl = iplistLike(), slug = s && s.icon ? s.icon : SVC.marks[tag] || (SVC.icons[tag] ? tag : null);
+// Чем подписать тег источника src: знак сервиса, значок темы IPList, значок сайта или первая буква.
+function tagTile(tag, name, s, src) {
+  const ipl = iplistLike(src), slug = s && s.icon ? s.icon : SVC.marks[tag] || (SVC.icons[tag] ? tag : null);
   const topic = ipl && SVC.topics[tag] && !slug ? tag : "";
   return { slug, id: s ? s.id : "", name, topic, ico: ipl && !slug && !topic && isSiteTag(tag) ? iconUrl(tag) : "" };
 }
@@ -1979,13 +1965,16 @@ const svcName = (s) => (s.id === "ru" ? t("svcRu") : s.id === "private" ? t("svc
 
 // Название, значок и условия блока для показа.
 function rtInfo(b) {
-  const svc = RULES.service(b, SVC.catalog), conds = RULES.conds(b);
+  const conds = RULES.conds(b), geos = conds.filter((c) => c.kind === "geosite" || c.kind === "geoip").map((c) => geoTag(c.value));
+  const plain = { ...b, lines: b.lines.map((l) => (l.kind === "geosite" || l.kind === "geoip" ? { ...l, value: geoTag(l.value).tag } : l)) }; // каталог имён источников не знает
+  const svc = RULES.service(plain, SVC.catalog), one = geos.length === conds.length && geos.length > 0 && geos.every((x) => x.tag === geos[0].tag && x.src === geos[0].src) ? geos[0] : null;
   let name = b.name;
   if (!name && svc) name = svcName(svc);
-  if (!name && conds.length && iplistLike() && SVC.topics[conds[0].value] && conds.every((c) => c.value === conds[0].value)) name = topicName(conds[0].value);
+  if (!name && one && iplistLike(one.src) && SVC.topics[one.tag]) name = topicName(one.tag);
+  if (!name && one) name = one.tag;
   if (!name) name = conds.length === 1 ? conds[0].value : conds.length ? t("rtCustom", { n: conds.length }) : t("rtEmpty");
   const slug = svc ? svc.icon : (b.icon && SVC.icons[b.icon] ? b.icon : null);
-  const geo = !slug && conds.find((x) => x.kind === "geosite" || x.kind === "geoip"), tl = geo ? tagTile(geo.value, name, null) : null;
+  const geo = !slug && geos[0], tl = geo ? tagTile(geo.tag, name, null, geo.src) : null;
   return { svc, name, slug: slug || (tl && tl.slug), id: svc ? svc.id : "", conds, ico: tl ? tl.ico : "", topic: tl ? tl.topic : "" };
 }
 function rtTile(info, size) {
@@ -2074,16 +2063,16 @@ function rtCondPairs(conds) {
 }
 function rtCondChip(c, g) {
   if (c.pair) {
-    const name = SVC.topics[c.value] && iplistLike() ? topicName(c.value) : c.value, miss2 = [c, c.pair].some((x) => (g.missing || []).includes(x.key));
+    const gt = geoTag(c.value), name = SVC.topics[gt.tag] && iplistLike(gt.src) ? topicName(gt.tag) : gt.tag, miss2 = [c, c.pair].some((x) => (g.missing || []).includes(x.key));
     const num = (g.site_loaded || {})[c.value], nip = (g.ip_loaded || {})[c.value];
     return h("span", { class: "rt-chip k-geosite" + (c.off ? " is-off" : "") + (miss2 ? " is-missing" : ""), title: c.key + ", " + c.pair.key + (num != null || nip != null ? " (" + fmtNum(num || 0) + " / " + fmtNum(nip || 0) + ")" : "") },
-      h("i", {}, "geo"), name, miss2 && icon("alert", 13),
+      h("i", {}, geoName(gt.src)), name, miss2 && icon("alert", 13),
       (c.off || miss2) && h("span", { class: "sr-only" }, " (" + [c.off && t("rtOffCond"), miss2 && t("rtMissing")].filter(Boolean).join(", ") + ")"));
   }
   const loaded = c.kind === "geosite" ? (g.site_loaded || {})[c.value] : c.kind === "geoip" ? (g.ip_loaded || {})[c.value] : undefined;
-  const miss = (g.missing || []).includes(c.key);
-  return h("span", { class: "rt-chip k-" + c.kind + (c.off ? " is-off" : "") + (miss ? " is-missing" : "") },
-    h("i", {}, c.kind === "cidr" ? "net" : c.kind), c.value,
+  const miss = (g.missing || []).includes(c.key), gt = c.kind === "geosite" || c.kind === "geoip" ? geoTag(c.value) : null;
+  return h("span", { title: gt ? c.key : null, class: "rt-chip k-" + c.kind + (c.off ? " is-off" : "") + (miss ? " is-missing" : "") },
+    h("i", {}, gt ? geoName(gt.src) + (c.kind === "geoip" ? " ip" : "") : c.kind === "cidr" ? "net" : c.kind), gt ? gt.tag : c.value,
     loaded != null && h("b", {}, fmtNum(loaded)),
     miss && icon("alert", 13),
     (c.off || miss) && h("span", { class: "sr-only" }, " (" + [c.off && t("rtOffCond"), miss && t("rtMissing")].filter(Boolean).join(", ") + ")"));
@@ -2268,7 +2257,13 @@ function rtDialog(b) {
   // несколько; повторное нажатие снимает отметку. Пока база источника не загружена, есть только «Популярные».
   const grid = h("div", { class: "pk-list", role: "group", "aria-label": t("rtCatalog") });
   const nav = h("div", { class: "pk-nav", role: "group", "aria-label": t("pkTopics") });
-  const cat = { all: [], pop: [], secs: [], sec: "pop", shown: 0, full: false };
+  const cat = { all: [], pop: [], secs: [], sec: "pop", shown: 0, full: false, state: "" };
+  // Источник, из которого сейчас выбирают. Отмеченное в других источниках остаётся.
+  const firstGeo = b && RULES.conds(b).map((c) => (c.kind === "geosite" || c.kind === "geoip" ? geoTag(c.value).src : null)).find((x) => x != null);
+  ui.src = firstGeo != null && (firstGeo === "" || GEO_SRC[firstGeo]) ? firstGeo : S.pkSrc != null ? S.pkSrc : geoDefault();
+  const srcBar = h("div", { class: "pk-srcs", role: "radiogroup", "aria-label": t("rtPresetLabel") });
+  const drawSrcs = () => srcBar.replaceChildren(...Object.keys(GEO_SRC).concat(geoDefault() === "" ? [""] : []).map((k) => h("button", { type: "button", class: "pk-src", role: "radio", "aria-checked": String(ui.src === k), title: t("geoAbout_" + (k || "custom")),
+    onclick: () => { if (ui.src === k) return; ui.src = S.pkSrc = k; cat.sec = "pop"; find.value = ""; openSource(); const el = srcBar.querySelector('[aria-checked="true"]'); if (el) el.focus(); } }, geoName(k))));
   const PAGE = 120;
   const find = h("input", { type: "search", id: "rt-find", "aria-label": t("rtCatalogSearch"), placeholder: t("rtCatalogSearch"), autocomplete: "off", oninput: () => { clearTimeout(cat.timer); cat.timer = setTimeout(() => { cat.shown = PAGE; drawCatalog(); }, 120); } });
   const inUse = new Set();
@@ -2296,36 +2291,37 @@ function rtDialog(b) {
   function drawCatalog() {
     const top = grid.scrollTop, q = find.value.trim().toLowerCase();
     let list = q ? cat.all.filter((e) => e.n.includes(q)) : cat.sec === "pop" ? cat.pop : cat.all.filter((e) => e.sec === cat.sec && !e.topic);
-    if (q) list = list.map((e) => [e.key.startsWith(q) || e.name.toLowerCase().startsWith(q) ? 0 : 1, e]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    if (q) list = list.map((e) => [(e.tag || "").startsWith(q) || e.name.toLowerCase().startsWith(q) ? 0 : 1, e]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
     const whole = !q && cat.all.find((e) => e.topic === cat.sec), wholeOn = whole && picked(whole);
     const secName = (e) => (cat.secs.find((x) => x[0] === e.sec) || [])[1] || "";
     const el = (e) => {
       const on = picked(e), inTopic = !on && !e.topic && cat.all.some((x) => x.topic === e.sec && picked(x));
       const note = inTopic ? t("pkInTopic") : !on && e.conds.some((c) => inUse.has(c)) ? t("pkInRules") : q && e.topic ? t("pkTopic") : q ? secName(e) : "";
-      return h("button", { type: "button", class: "pk-item", "aria-pressed": String(on), disabled: inTopic, title: e.key, "data-key": e.key, onclick: () => { toggle(e); const f = grid.querySelector('[data-key="' + CSS.escape(e.key) + '"]'); if (f) f.focus({ preventScroll: true }); } },
+      return h("button", { type: "button", class: "pk-item", "aria-pressed": String(on), disabled: inTopic, title: e.tag || e.name, "data-key": e.key, onclick: () => { toggle(e); const f = grid.querySelector('[data-key="' + CSS.escape(e.key) + '"]'); if (f) f.focus({ preventScroll: true }); } },
         rtTile(e.tile), h("span", { class: "pk-name" }, h("span", {}, e.name), note && h("small", {}, note)), h("span", { class: "pk-mark" }, (on || inTopic) && icon("check", 14)));
     };
     grid.replaceChildren(...[
+      !cat.full && !q && cat.state === "busy" && h("p", { class: "hint pk-more", role: "status" }, t("pkLoading", { name: geoName(ui.src) })),
+      !cat.full && !q && cat.state === "error" && h("p", { class: "hint pk-more", role: "alert" }, t("pkLoadFail", { name: geoName(ui.src) }) + (cat.err ? ": " + cat.err : ""), " ", h("button", { type: "button", class: "linklike", onclick: () => openSource(true) }, t("pkRetry"))),
       whole && h("button", { type: "button", class: "pk-item pk-whole", "aria-pressed": String(wholeOn), "data-key": whole.key, onclick: () => toggle(whole) },
         rtTile(whole.tile), h("span", { class: "pk-name" }, h("span", {}, t("pkWhole", { name: whole.name })), h("small", {}, t("pkWholeHint", { n: list.length }))), h("span", { class: "pk-mark" }, wholeOn && icon("check", 14))),
       ...list.slice(0, cat.shown).map(el),
       list.length > cat.shown && h("button", { type: "button", class: "btn btn-secondary pk-more", onclick: () => { cat.shown += PAGE * 2; drawCatalog(); } }, t("pkShowMore", { n: fmtNum(list.length - cat.shown) })),
       !list.length && h("p", { class: "hint pk-more" }, t("rtCatNone")),
-      !cat.full && !q && h("p", { class: "hint pk-more" }, t("rtCatalogNoDb"), " ", h("a", { href: "#/lists/geo", onclick: () => close() }, t("pkOpenLists"))),
     ].filter(Boolean));
     grid.scrollTop = top;
     nav.replaceChildren(...cat.secs.map(([k, name, n, tile]) => h("button", { type: "button", class: "pk-sec", "aria-pressed": String(!q && cat.sec === k), onclick: () => { cat.sec = k; cat.shown = PAGE; find.value = ""; drawCatalog(); grid.scrollTop = 0; } },
       tile, h("span", {}, name), h("small", {}, fmtNum(n)))));
   }
   function setCatalog(sites, ips) {
-    const pop = SVC.catalog.map((s) => ({ key: s.id, id: s.id, name: svcName(s), sec: "pop", tile: tagTile(svcConds(s)[0].replace(/^geo(site|ip):/, ""), svcName(s), s), conds: svcConds(s), n: (svcName(s) + " " + s.name + " " + s.id).toLowerCase() }));
+    const src = ui.src, pop = SVC.catalog.map((s) => ({ key: src + "|" + s.id, id: s.id, name: svcName(s), sec: "pop", tile: tagTile(s.id, svcName(s), s, src), conds: svcConds(s, src), n: (svcName(s) + " " + s.name + " " + s.id).toLowerCase() }));
     if (sites) {
-      const have = new Set(sites.map((x) => "geosite:" + x).concat(ips.map((x) => "geoip:" + x)));
-      cat.full = true; cat.all = fullEntries(sites, ips);
+      const have = new Set(sites.map((x) => "geosite:" + x).concat(ips.map((x) => "geoip:" + x)).map((c) => geoCond(c, src)));
+      cat.full = true; cat.all = fullEntries(sites, ips, src);
       cat.pop = pop.map((e) => ({ ...e, conds: e.conds.filter((c) => have.has(c)) })).filter((e) => e.conds.length);
-    } else cat.all = cat.pop = pop;
-    const count = (k) => cat.all.filter((e) => e.sec === k && !e.topic).length, order = iplistLike() ? Object.keys(SVC.topics).concat("other") : ["svc", "cats", "countries"];
-    const ico = (k) => (SVC.topics[k] ? rtTile(tagTile(k, topicName(k), SVC.icons[k] ? { icon: k, id: "" } : null)) : h("span", { class: "svc-tile is-topic" }, icon({ pop: "star", svc: "layers", cats: "tag", countries: "globe", other: "more" }[k], 18)));
+    } else { cat.full = false; cat.all = cat.pop = pop; }
+    const count = (k) => cat.all.filter((e) => e.sec === k && !e.topic).length, order = iplistLike(src) ? Object.keys(SVC.topics).concat("other") : ["svc", "cats", "countries"];
+    const ico = (k) => (SVC.topics[k] ? rtTile(tagTile(k, topicName(k), SVC.icons[k] ? { icon: k, id: "" } : null, src)) : h("span", { class: "svc-tile is-topic" }, icon({ pop: "star", svc: "layers", cats: "tag", countries: "globe", other: "more" }[k], 18)));
     cat.secs = [["pop", t("pkPop"), cat.pop.length, ico("pop")]];
     if (sites) for (const k of order) { const n = count(k); if (n) cat.secs.push([k, SVC.topics[k] ? topicName(k) : t("rtSec_" + k), n, ico(k)]); }
     const cur = !isNew && cat.full && cat.all.find(picked); // правка: сразу открыта тема того, что выбрано
@@ -2334,10 +2330,31 @@ function rtDialog(b) {
     cat.shown = PAGE;
     drawCatalog();
   }
-  if (dbMatches()) {
-    Promise.all(["geosite", "geoip"].map((k) => api("GET", "/api/geo/categories?kind=" + k + "&all=1").then((r) => r.items || []).catch(() => []))).then(([sites, ips]) => {
-      if (dlg.isConnected && sites.length) setCatalog(sites, ips);
-    });
+  // Каталог источника. Если его списки ещё не скачаны, контейнер качает их в фоне, а окно ждёт:
+  // пока их нет, доступны «Популярные».
+  let srcSeq = 0;
+  async function openSource(retry) {
+    const src = ui.src, seq = ++srcSeq, alive = () => seq === srcSeq && dlg.isConnected;
+    const load = () => Promise.all(["geosite", "geoip"].map((k) => api("GET", "/api/geo/categories?kind=" + k + "&all=1&source=" + src).then((r) => r.items || []).catch(() => [])));
+    cat.state = ""; cat.err = ""; drawSrcs(); setCatalog(null);
+    let [sites, ips] = await load();
+    if (!alive()) return;
+    if (sites.length) return setCatalog(sites, ips);
+    cat.state = "busy"; drawCatalog();
+    const fail = (m) => { cat.state = "error"; cat.err = m || ""; drawCatalog(); };
+    if (!src) return fail(""); // свои ссылки: каталога нет, пока файлы не скачаны
+    try { await api("POST", "/api/geo/update", { tag: src, missing: !retry }); } catch (e) { if (alive()) fail(e.message); return; }
+    for (let i = 0; i < 200; i++) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      if (!alive()) return;
+      let st;
+      try { st = ((await api("GET", "/api/policy")).geo_sources || []).find((x) => x.tag === src); } catch (_) { continue; }
+      if (st && st.busy) continue;
+      [sites, ips] = await load();
+      if (!alive()) return;
+      return sites.length ? setCatalog(sites, ips) : fail(st && st.error);
+    }
+    fail("");
   }
 
   // условия
@@ -2350,10 +2367,11 @@ function rtDialog(b) {
       if (same) same.conds.push(c); else items.push({ geo, value: c.value, conds: [c] });
     }
     list.replaceChildren(...(items.length ? items.map((x) => {
-      const e = x.geo && cat.all.find((y) => y.conds.some((k) => k === x.conds[0].key)), name = e ? e.name : x.value;
+      const gt = x.geo ? geoTag(x.value) : null, e = x.geo && cat.all.find((y) => y.conds.some((k) => k === x.conds[0].key)), was = x.geo && !e && ui.picks.find((y) => y.conds.includes(x.conds[0].key));
+      const topic = gt && iplistLike(gt.src) && SVC.topics[gt.tag], name = e ? e.name : was ? was.name : topic ? topicName(gt.tag) : gt ? gt.tag : x.value;
       const kind = x.conds.length > 1 ? t("pkBoth") : x.geo ? t(x.conds[0].kind === "geosite" ? "geoWhatSite" : "geoWhatIp") : t("rtKind" + { domain: "Domain", full: "Full", keyword: "Keyword", cidr: "Cidr" }[x.conds[0].kind]);
       return h("li", { class: x.conds.every((c) => c.off) ? "is-off" : "", title: x.conds.map((c) => c.key).join(", ") },
-        x.geo ? rtTile(e ? e.tile : tagTile(x.value, x.value, null)) : null, h("span", { class: "pk-name" }, h("span", {}, name), h("small", {}, kind)),
+        x.geo ? rtTile(e ? e.tile : was ? was.tile : tagTile(gt.tag, gt.tag, null, gt.src)) : null, h("span", { class: "pk-name" }, h("span", {}, name), h("small", {}, (gt ? geoName(gt.src) + " · " : "") + kind)),
         h("button", { type: "button", class: "icon-btn", "aria-label": t("rtCondRemove", { v: x.value }), onclick: () => {
           for (const c of x.conds) { const n = RULES.conds(draft).findIndex((y) => y.key === c.key); if (n >= 0) RULES.removeCond(draft, n); }
           ui.picks = ui.picks.filter(picked); autoName(); drawConds(); drawTile(); drawCatalog(); showErr("");
@@ -2487,7 +2505,7 @@ function rtDialog(b) {
     h("header", {}, h("h2", { id: "rt-dlg-title" }, isNew ? t("rtDlgAdd") : t("rtDlgEdit", { name: info.name })),
       h("button", { type: "button", class: "icon-btn", "aria-label": t("close"), onclick: close }, icon("x", 18))),
     h("div", { class: "rt-dlg-body" },
-      h("section", { class: "pk" }, h("label", { class: "search" }, icon("search", 16), find), nav, grid),
+      h("section", { class: "pk" }, srcBar, h("label", { class: "search" }, icon("search", 16), find), nav, grid),
       h("section", { class: "pk-form" },
         h("div", { class: "rt-name-row" }, tileSlot, h("div", { class: "field" }, h("label", { for: "rt-name" }, t("rtName")), nameInp)),
         h("div", { class: "field" }, h("label", { for: "rt-dest" }, t("rtDest")), destSel),
@@ -2511,7 +2529,7 @@ function rtDialog(b) {
       h("button", { type: "button", class: "btn btn-secondary", onclick: close }, t("rtCancel")),
       h("button", { type: "submit", class: "btn btn-primary" }, icon("check", 16), t("rtDone")))));
   document.body.append(dlg);
-  setCatalog(null); drawConds(); drawTile(); drawDevs();
+  openSource(); drawTile(); drawDevs();
   dlg.showModal();
   if (window.matchMedia("(pointer: fine)").matches) (isNew ? find : nameInp).focus();
 }
@@ -2539,6 +2557,7 @@ async function loadPolicy(quiet) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
   if (onPage("policy", "lists") && !S.dirty && !S.busy && !interacting()) renderMain();
+  if (S.pol && S.pol.geo_busy && onPage("policy", "lists")) { clearTimeout(S.geoTimer); S.geoTimer = setTimeout(() => { if (!S.busy && !S.dirty) loadPolicy(true); }, 1500); }
 }
 
 /* ---------- журнал ---------- */
@@ -2645,7 +2664,7 @@ function pagePolicy() {
     } });
   const some = RULES.blocks(R.model).length > 0;
   const page = h("div", { class: "stack" }, sectionHead("policy"),
-    !v.gateway && note("warn", t("polNoGateway")), st.last_error && note("error", st.last_error),
+    !v.gateway && note("warn", t("polNoGateway")), st.last_error && note("error", st.last_error), v.geo_busy && note("info", t("geoBusyNote")),
     factStrip([[t("ovRulesT"), String(st.rules || 0)], [t("cnRoutes"), String(st.routes || 0)], [t("polLearned"), String(st.learned || 0)], [t("polQueries"), v.dns ? String(st.queries || 0) : t("netOff")]]),
     panel({ hint: t("polSub"), actions: [
       dots(t("moreActions"), [h("a", { href: "/api/policy/export", download: "" }, icon("download", 16), t("toolExport")), h("button", { type: "button", onclick: (e) => { e.currentTarget.closest("details").open = false; file.click(); } }, icon("upload", 16), t("toolImport"))]), file,
@@ -2672,60 +2691,57 @@ function pageLists(r) {
   const v = S.pol, ed = S.polEdit, g = v.geo || {};
   if (!S.extraEdit) S.extraEdit = (ed.geo_extra || []).map((x) => ({ ...x }));
   const ex = S.extraEdit, dirty = () => { S.dirty = true; };
-  const reset = () => { S.polEdit = { ...S.pol.settings }; S.extraEdit = null; S.geoCustom = false; rtReset(); };
-  // Новые ссылки и наборы сразу скачиваются: иначе правила ссылались бы на то, чего ещё нет.
-  const save = (force) => act(async () => {
+  const reset = () => { S.polEdit = { ...S.pol.settings }; S.extraEdit = null; rtReset(); };
+  // Скачивание идёт в фоне: сохранение его не ждёт, состояние видно у каждого источника.
+  const save = () => act(async () => {
     const extra = ex.map((x) => ({ tag: String(x.tag || "").trim().toLowerCase(), url: String(x.url || "").trim(), kind: x.kind }));
     const old = S.pol.settings, urls = old.geosite_url !== ed.geosite_url || old.geoip_url !== ed.geoip_url || !!old.geo_keep_full !== !!ed.geo_keep_full || JSON.stringify((old.geo_extra || []).map((x) => [x.tag, x.url, x.kind])) !== JSON.stringify(extra.map((x) => [x.tag, x.url, x.kind]));
     polGen++;
-    if (S.dirty) try { S.pol = await api("PUT", "/api/policy", { ...ed, geo_extra: extra, geo_update_hours: parseInt(ed.geo_update_hours, 10) || 0 }); } catch (e) { throw new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message); }
-    if (force === true || urls) S.pol = await api("POST", "/api/geo/update");
+    try { S.pol = await api("PUT", "/api/policy", { ...ed, geo_extra: extra, geo_update_hours: parseInt(ed.geo_update_hours, 10) || 0 }); } catch (e) { throw new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message); }
+    if (urls) S.pol = await api("POST", "/api/geo/update");
     reset();
-  }, force === true ? t("polGeoUpdated") : t("polSaved"));
+  }, t("polSaved"));
   const text = (id, key, ph) => h("input", { id, type: "text", class: "mono", value: ed[key] || "", spellcheck: "false", placeholder: ph || "", oninput: (e) => { ed[key] = e.target.value; dirty(); } });
-  const body = { geo: () => listsGeo(ed, g, dirty, text, () => save(true)), extra: () => listsExtra(ex, v, dirty),
+  const body = { geo: () => listsGeo(ed, v, dirty, text), extra: () => listsExtra(ex, v, dirty),
     dns: () => panel({ title: "DNS", hint: t("dnsHint") }, !v.dns && note("info", t("polDnsOff")), rows(null, row("pol-pdns", t("polProxyDNS"), t("polDnsHint"), text("pol-pdns", "proxy_dns")), row("pol-ddns", t("polDirectDNS"), null, text("pol-ddns", "direct_dns")))) }[r.tab]();
   return h("div", { class: "stack" }, sectionHead("lists"),
-    h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, railed(t("tabLists"), [["#/lists/geo", "layers", t("polGeoTitle"), r.tab === "geo", g.last_error || (g.missing && g.missing.length) ? "warn" : ""], ["#/lists/extra", "plus", t("extraNav"), r.tab === "extra"], ["#/lists/dns", "link", "DNS", r.tab === "dns"]], body)),
+    h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, railed(t("tabLists"), [["#/lists/geo", "layers", t("polGeoTitle"), r.tab === "geo", (v.geo_sources || []).some((x) => x.error) || (g.missing && g.missing.length && !v.geo_busy) ? "warn" : ""], ["#/lists/extra", "plus", t("extraNav"), r.tab === "extra"], ["#/lists/dns", "link", "DNS", r.tab === "dns"]], body)),
     savebar(() => save(), revertPage(reset)));
 }
-// Откуда берутся списки: сайт проекта и примеры тегов для страницы «Списки и DNS».
-const GEO_ABOUT = {
-  loyal: { url: "https://github.com/Loyalsoldier/v2ray-rules-dat", tags: "geosite:youtube, geoip:telegram" },
-  iplist: { url: "https://iplist.opencck.org", tags: "geosite:youtube.com, geosite:ai" },
-  runet: { url: "https://github.com/runetfreedom/russia-v2ray-rules-dat", tags: "geosite:ru-blocked, geoip:telegram" },
-};
-function listsGeo(ed, g, dirty, text, update) {
-  const cur = GEO_PRESET_KEYS.find((k) => ed.geosite_url === GEO_PRESETS[k][0] && ed.geoip_url === GEO_PRESETS[k][1]), custom = S.geoCustom || !cur, sel = custom ? "custom" : cur;
-  // у runetfreedom теги те же, что у Loyalsoldier
-  const n = cur ? retag(cur === "iplist", false) : 0;
-  const choose = (k) => {
-    if (k === sel) return;
-    S.geoCustom = k === "custom"; dirty();
-    if (GEO_PRESETS[k]) { ed.geosite_url = GEO_PRESETS[k][0]; ed.geoip_url = GEO_PRESETS[k][1]; }
-    renderMain(); const el = document.querySelector(".src-card[aria-checked=true]"); if (el) el.focus();
+// Каждый источник живёт сам по себе: свои файлы, своё состояние, своя кнопка.
+function listsGeo(ed, v, dirty, text) {
+  const g = v.geo || {}, def = geoDefault(), saved = !S.dirty;
+  const upd = (tag) => act(async () => { S.pol = await api("POST", "/api/geo/update", { tag }); }, t("geoStarted"));
+  const del = (tag) => act(async () => { S.pol = await api("DELETE", "/api/geo/source/" + tag); }, t("geoRemoved", { name: geoName(tag) }));
+  const setDefault = (k) => {
+    if (k === def) return;
+    if (def) nameTags(def);
+    const f = GEO_SRC[k] ? GEO_SRC[k].files : ["", ""];
+    ed.geosite_url = f[0]; ed.geoip_url = f[1];
+    dirty(); renderMain(); const el = document.getElementById("pol-def-src"); if (el) el.focus();
   };
-  const about = GEO_ABOUT[sel];
-  const geoRow = (label, what, f, loaded) => h("tr", {}, h("td", {}, h("span", { class: "mono" }, label), h("div", { class: "sub" }, what)),
-    h("td", { "data-label": t("colState") }, f && f.present ? h("span", { class: "pill pill-on" }, t("polGeoHave")) : h("span", { class: "pill pill-idle" }, t("polGeoNone"))),
-    h("td", { class: "num", "data-label": t("polGeoSize") }, f && f.present ? fmtBytes(f.size) : "—"),
-    h("td", { "data-label": t("polGeoDate") }, f && f.present ? fmtDate(f.updated) : "—"),
-    h("td", { "data-label": t("polGeoCats"), title: Object.keys(loaded || {}).join(", ") || null }, f && f.present ? (f.compact ? t("polGeoCompactOf", { kept: f.kept, total: f.total }) : Object.keys(loaded || {}).length + "") : "—"));
+  const cats = (f) => (!f || !f.present ? "—" : f.compact ? t("geoKept", { kept: f.kept || 0, total: f.total || 0 }) : t("geoWhole"));
+  const row1 = (x) => {
+    const have = [x.geosite, x.geoip].filter((f) => f && f.present), date = have.map((f) => f.updated).sort()[0], about = GEO_SRC[x.tag];
+    const pill = x.busy ? ["pill-warn", "geoBusy"] : x.error ? ["pill-off", "geoFail"] : have.length ? ["pill-on", "geoReady"] : ["pill-idle", "geoIdle"];
+    return h("li", { class: "src-row" },
+      h("div", { class: "src-main" }, h("div", { class: "src-name" }, h("b", {}, geoName(x.tag)), h("span", { class: "pill " + pill[0] }, t(pill[1])), x.default && h("span", { class: "pill pill-idle" }, t("geoDef"))),
+        h("div", { class: "sub" }, t("geoAbout_" + (x.tag || "custom")), about && [" · ", h("a", { href: about.url, target: "_blank", rel: "noreferrer noopener" }, about.url.replace("https://", ""))]),
+        x.error && h("div", { class: "src-err", role: "alert" }, x.error)),
+      h("dl", { class: "src-facts" }, [[t("geoUsed"), fmtNum(x.used)], [t("geoCatSite"), cats(x.geosite)], [t("geoCatIp"), cats(x.geoip)], [t("polGeoSize"), have.length ? fmtBytes(have.reduce((n, f) => n + f.size, 0)) : "—"], [t("polGeoDate"), date ? fmtDate(date) : "—"]].map(([k, val]) => h("div", {}, h("dt", {}, k), h("dd", {}, val)))),
+      h("div", { class: "actions src-act" },
+        h("button", { type: "button", class: "btn btn-secondary btn-small", disabled: S.busy || x.busy || !saved, onclick: () => upd(x.tag) }, icon(have.length ? "restart" : "download", 16), t(have.length ? "geoUpd" : "geoGet")),
+        have.length > 0 && !x.used && !x.default && h("button", { type: "button", class: "icon-btn", title: t("geoDrop"), "aria-label": t("geoDrop") + ": " + geoName(x.tag), disabled: S.busy || x.busy || !saved, onclick: () => del(x.tag) }, icon("trash", 16))));
+  };
   return h("div", { class: "stack" },
-    panel({ title: t("rtPresetLabel") },
-      h("div", { class: "src-cards", role: "radiogroup", "aria-label": t("rtPresetLabel") }, [["loyal", "rtPresetLoyal"], ["iplist", "rtPresetIplist"], ["runet", "rtPresetRunet"], ["custom", "geoCustom"]].map(([k, l]) =>
-        h("button", { type: "button", class: "src-card", role: "radio", "aria-checked": String(k === sel), onclick: () => choose(k) }, h("b", {}, t(l)), h("span", {}, t("geoAbout_" + k))))),
-      custom ? rows(null, row("pol-gs", "geosite.dat", t("geoWhatSite"), text("pol-gs", "geosite_url", "https://…/geosite.dat")), row("pol-gi", "geoip.dat", t("geoWhatIp"), text("pol-gi", "geoip_url", "https://…/geoip.dat")))
-        : defs([t("geoSite"), h("a", { href: about.url, target: "_blank", rel: "noreferrer noopener" }, about.url.replace("https://", ""))], [t("geoTags"), h("span", { class: "mono" }, about.tags)]),
-      n > 0 && rows(null, row(null, t("geoRetag"), t("geoRetagHint", { n }), h("button", { type: "button", class: "btn btn-secondary", onclick: () => {
-        const done = retag(cur === "iplist", true); S.polEdit.rules = RULES.serialize(S.rt.model); dirty(); say("ok", t("rtRetagDone", { n: done })); renderMain();
-      } }, t("rtRetagBtn"))))),
-    panel({ title: t("geoFiles"), cls: "pnl-table", actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: update }, icon("restart", 16), t("polGeoUpdate")) },
-      g.last_error && note("error", g.last_error), g.missing && g.missing.length > 0 && note("warn", t("polGeoMissing") + ": " + g.missing.join(", ")),
-      h("div", { class: "table-scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["polGeoFile", "colState", "polGeoSize", "polGeoDate", "polGeoCats"].map((k) => h("th", { scope: "col" }, t(k))))),
-        h("tbody", {}, geoRow("geosite.dat", t("geoWhatSite"), g.geosite, g.site_loaded), geoRow("geoip.dat", t("geoWhatIp"), g.geoip, g.ip_loaded)))),
-      rows(null, row("pol-upd", t("polGeoEvery1"), t("polGeoEveryHint"), unit(h("input", { id: "pol-upd", type: "number", min: "0", max: "720", value: String(ed.geo_update_hours ?? 24), oninput: (e) => { ed.geo_update_hours = e.target.value; dirty(); } }), t("uHours"))),
-        row("pol-full", t("polGeoKeepFull"), t("polGeoKeepFullHint"), sw("pol-full", ed.geo_keep_full, (on) => { ed.geo_keep_full = on; dirty(); })))));
+    panel({ title: t("rtPresetLabel"), hint: t("geoIndep") },
+      g.missing && g.missing.length > 0 && !v.geo_busy && note("warn", t("polGeoMissing") + ": " + g.missing.join(", ")),
+      h("ul", { class: "src-list" }, (v.geo_sources || []).map(row1))),
+    panel({ title: t("geoOptions") }, rows(null,
+      row("pol-upd", t("polGeoEvery1"), t("polGeoEveryHint"), unit(h("input", { id: "pol-upd", type: "number", min: "0", max: "720", value: String(ed.geo_update_hours ?? 24), oninput: (e) => { ed.geo_update_hours = e.target.value; dirty(); } }), t("uHours"))),
+      row("pol-full", t("polGeoKeepFull"), t("polGeoKeepFullHint"), sw("pol-full", ed.geo_keep_full, (on) => { ed.geo_keep_full = on; dirty(); })),
+      row("pol-def-src", t("geoDefSrc"), t("geoDefSrcHint"), h("select", { id: "pol-def-src", onchange: (e) => setDefault(e.target.value) }, Object.keys(GEO_SRC).concat("").map((k) => h("option", { value: k, selected: k === def }, geoName(k))))),
+      def === "" && row("pol-gs", "geosite.dat", t("geoWhatSite"), text("pol-gs", "geosite_url", "https://…/geosite.dat")), def === "" && row("pol-gi", "geoip.dat", t("geoWhatIp"), text("pol-gi", "geoip_url", "https://…/geoip.dat")))));
 }
 function listsExtra(ex, v, dirty) {
   const exStat = {};
@@ -2737,7 +2753,7 @@ function listsExtra(ex, v, dirty) {
       h("td", { "data-label": "URL" }, h("input", { type: "text", class: "mono", value: x.url || "", placeholder: "https://…/geosite.dat", "aria-label": "URL", spellcheck: "false", oninput: (e) => { x.url = e.target.value; dirty(); } })),
       h("td", { "data-label": t("toolKind") }, h("select", { "aria-label": t("toolKind"), onchange: (e) => { x.kind = e.target.value; dirty(); } }, ["geosite", "geoip"].map((k) => h("option", { value: k, selected: x.kind === k }, k === "geosite" ? "GeoSite" : "GeoIP")))),
       h("td", { "data-label": t("toolTag") }, h("input", { type: "text", class: "mono", value: x.tag || "", placeholder: "slim", "aria-label": t("toolTag"), maxlength: "24", spellcheck: "false", oninput: (e) => { x.tag = e.target.value; dirty(); } })),
-      h("td", { "data-label": t("colState") }, st && st.file && st.file.present ? h("div", {}, h("span", { class: "pill pill-on" }, t("polGeoHave")), h("div", { class: "sub" }, fmtBytes(st.file.size) + " · " + (st.file.compact ? t("polGeoCompactOf", { kept: st.file.kept, total: st.file.total }) : t("toolCats", { n: st.categories })))) : h("span", { class: "pill pill-idle" }, t("toolNotLoaded"))),
+      h("td", { "data-label": t("colState") }, st && st.file && st.file.present ? h("div", {}, h("span", { class: "pill pill-on" }, t("polGeoHave")), h("div", { class: "sub" }, fmtBytes(st.file.size) + " · " + (st.file.compact ? t("polGeoCompactOf", { kept: st.file.kept || 0, total: st.file.total }) : t("toolCats", { n: st.categories })))) : h("span", { class: "pill pill-idle" }, t("toolNotLoaded"))),
       h("td", {}, h("div", { class: "row-actions" }, h("button", { type: "button", class: "icon-btn", "aria-label": t("delete"), title: t("delete"), onclick: () => { ex.splice(i, 1); dirty(); renderMain(); } }, icon("trash", 16)))));
   };
   const x = ex[0];

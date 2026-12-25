@@ -370,4 +370,7 @@ var pairs = [...]struct{ ru, en string }{
 	{"задано переменной AWG_TUNNEL_INBOUND: уберите её, чтобы менять настройку здесь", "set by the AWG_TUNNEL_INBOUND variable: remove it to change the setting here"},
 	{"настройка действует только в режиме шлюза", "the setting works only in gateway mode"},
 	{"настройка сохранена, но правила поставить не удалось: ", "the setting is saved, but the rules could not be applied: "},
+	{"неизвестный источник", "unknown source"},
+	{"источник нужен правилам: сначала уберите из них его условия", "the rules use this source: remove its conditions from them first"},
+	{"идёт скачивание баз, повторите позже", "databases are being downloaded, try again later"},
 }

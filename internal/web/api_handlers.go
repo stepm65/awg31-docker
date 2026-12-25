@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"awg31/internal/conf"
+	"awg31/internal/failover"
 	"awg31/internal/store"
 	"awg31/internal/subfetch"
 	"awg31/internal/subsync"
@@ -41,11 +42,14 @@ type ProfileView struct {
 	Autostart bool          `json:"autostart"`
 	// Inbound — из туннеля разрешены новые соединения к домашней сети; Server — профиль-сервер,
 	// к нему подключаются свои клиенты, и настройка к нему не относится.
-	Inbound      bool          `json:"inbound"`
-	InboundError string        `json:"inbound_error,omitempty"`
-	Server       bool          `json:"server,omitempty"`
-	Iface        *tunnel.Iface `json:"iface,omitempty"`
-	Sub          *SubView      `json:"subscription,omitempty"`
+	Inbound      bool   `json:"inbound"`
+	InboundError string `json:"inbound_error,omitempty"`
+	Server       bool   `json:"server,omitempty"`
+	// PingMs — время ответа через туннель до PingVia (0 — замера нет).
+	PingMs  int64         `json:"ping_ms,omitempty"`
+	PingVia string        `json:"ping_via,omitempty"`
+	Iface   *tunnel.Iface `json:"iface,omitempty"`
+	Sub     *SubView      `json:"subscription,omitempty"`
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user string) {
@@ -96,6 +100,12 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 	primary := s.cfg.Tunnels.Primary()
 	resp["primary"] = primary
 	profiles := make([]ProfileView, 0, len(names))
+	ping := map[string]failover.Health{}
+	if s.cfg.Failover != nil {
+		for _, h := range s.cfg.Failover.Status().Tunnels {
+			ping[h.Name] = h
+		}
+	}
 	for _, n := range names {
 		pv := ProfileView{Name: n, Autostart: st.Up[n], Primary: n == primary,
 			Inbound: s.cfg.Tunnels.InboundAllowed(n), InboundError: s.cfg.Tunnels.InboundError(n)}
@@ -109,6 +119,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		}
 		if i, ok := byName[n]; ok {
 			pv.Up = true
+			pv.PingMs, pv.PingVia = ping[n].ProbeMs, ping[n].ProbeVia
 			iface := i
 			pv.Iface = &iface
 		}

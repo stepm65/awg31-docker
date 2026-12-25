@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -21,10 +20,13 @@ type policyView struct {
 	Stats    policy.Stats      `json:"stats"`
 	Geo      *geo.Status       `json:"geo,omitempty"`
 	GeoExtra []geo.ExtraStatus `json:"geo_extra"`
-	Gateway  bool              `json:"gateway"`
-	DNS      bool              `json:"dns"`
-	DNSCache *dns.CacheStats   `json:"dns_cache,omitempty"`
-	Errors   []string          `json:"errors,omitempty"`
+	// GeoSources — встроенные источники (и свои ссылки), каждый со своим состоянием.
+	GeoSources []geo.SourceStatus `json:"geo_sources"`
+	GeoBusy    bool               `json:"geo_busy"` // базы скачиваются в фоне
+	Gateway    bool               `json:"gateway"`
+	DNS        bool               `json:"dns"`
+	DNSCache   *dns.CacheStats    `json:"dns_cache,omitempty"`
+	Errors     []string           `json:"errors,omitempty"`
 }
 
 func (s *Server) policyView() policyView {
@@ -38,11 +40,11 @@ func (s *Server) policyView() policyView {
 			v.DNSCache = &cs
 		}
 	}
-	v.GeoExtra = []geo.ExtraStatus{}
+	v.GeoExtra, v.GeoSources = []geo.ExtraStatus{}, []geo.SourceStatus{}
 	if s.cfg.Geo != nil {
 		g := s.cfg.Geo.Status()
 		v.Geo = &g
-		v.GeoExtra = s.cfg.Geo.ExtraStatus()
+		v.GeoExtra, v.GeoSources, v.GeoBusy = s.cfg.Geo.ExtraStatus(), s.cfg.Geo.Sources(), s.cfg.Geo.Busy()
 	}
 	return v
 }
@@ -116,75 +118,47 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request, _ strin
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	// Включили правила с geosite/geoip, а баз ещё нет (свежий контейнер) —
-	// скачиваем сразу, не дожидаясь фонового обновления.
-	var fetchErr error
-	if p.Enabled {
-		fetchErr = s.fetchMissingGeo(r, p)
-	}
 	var reloadErr error
 	if s.cfg.Policy != nil {
 		reloadErr = s.cfg.Policy.Reload()
 	}
+	// Недостающие базы скачиваются в фоне: ответ их не ждёт, готовые источники уже действуют,
+	// а новый подключится сам, когда скачается (geo.Store.OnDone).
+	fetching := p.Enabled && s.fetchMissingGeo(p)
 	v := s.policyView()
-	switch {
-	case fetchErr != nil:
-		v.Errors = append(v.Errors, "не удалось скачать базы geo: "+fetchErr.Error()+" — проверьте доступ контейнера в интернет и повторите кнопкой «Обновить базы»")
-	case reloadErr != nil:
+	if reloadErr != nil && !fetching {
 		v.Errors = append(v.Errors, "базы geo: "+reloadErr.Error())
 	}
 	s.cfg.Logf("policy: %s, default %s, rules %d", map[bool]string{true: "enabled", false: "disabled"}[p.Enabled], p.DefaultAction, v.Stats.Rules)
 	writeJSON(w, http.StatusOK, v)
 }
 
-// fetchMissingGeo скачивает те базы geo, которые нужны правилам, но ещё не лежат
-// на диске. Уже имеющиеся файлы не трогает (их обновляет geoUpdater и кнопка).
-func (s *Server) fetchMissingGeo(r *http.Request, p store.Policy) error {
+// fetchMissingGeo запускает скачивание баз, которые нужны правилам, но ещё не лежат на диске.
+// Возвращает false, если качать нечего.
+func (s *Server) fetchMissingGeo(p store.Policy) bool {
 	if s.cfg.Geo == nil {
-		return nil
+		return false
 	}
-	sites, ips := prepGeo(s.cfg.Geo, p)
-	if len(p.GeoExtra) > 0 {
-		ctx, cancel := timeout(r, 3*time.Minute)
-		err := s.cfg.Geo.DownloadExtra(ctx, true, s.cfg.AllowHTTPSubs)
-		cancel()
-		if err != nil {
-			return err
-		}
+	prepGeo(s.cfg.Geo, p)
+	req := geo.Request{AllowHTTP: s.cfg.AllowHTTPSubs}
+	if !s.cfg.Geo.Pending(req) {
+		return false
 	}
-	// нет файла, сменился режим хранения или в компактном файле нет новой категории
-	siteURL, ipURL := "", ""
-	if len(sites) > 0 && s.cfg.Geo.SiteStale() {
-		siteURL = p.GeoSiteURL
-	}
-	if len(ips) > 0 && s.cfg.Geo.IPStale() {
-		ipURL = p.GeoIPURL
-	}
-	if siteURL == "" && ipURL == "" {
-		return nil
-	}
-	ctx, cancel := timeout(r, 3*time.Minute)
-	defer cancel()
-	if err := s.cfg.Geo.Download(ctx, siteURL, ipURL, s.cfg.AllowHTTPSubs); err != nil {
-		s.cfg.Logf("geo databases: %v", err)
-		return err
-	}
-	s.cfg.Logf("geo databases downloaded")
-	return nil
+	s.cfg.Geo.Start(req)
+	return true
 }
 
 // handleGeoIcon отдаёт значок сайта из списка IPList. Браузер панели наружу не ходит (CSP), поэтому
-// значок берёт и кеширует контейнер. Подходят только сайты из загруженной базы и только когда
-// источник баз — сервер вида IPList; для остальных источников значков нет (404).
+// значок берёт и кеширует контейнер. Подходят только сайты из скачанного списка IPList (или своей
+// ссылки того же вида); у остальных источников значков нет (404).
 func (s *Server) handleGeoIcon(w http.ResponseWriter, r *http.Request, _ string) {
 	site := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("site")))
 	if s.cfg.Geo == nil || !geo.IconSite(site) {
 		writeErr(w, http.StatusNotFound, "значка нет")
 		return
 	}
-	base := geo.IconBase(s.cfg.Store.Snapshot().PolicySettings().GeoSiteURL, s.cfg.AllowHTTPSubs)
-	cats := s.cfg.Geo.Categories("geosite")
-	if i := sort.SearchStrings(cats, site); base == "" || i >= len(cats) || cats[i] != site {
+	base := s.cfg.Geo.IconSource(site, s.cfg.AllowHTTPSubs)
+	if base == "" {
 		writeErr(w, http.StatusNotFound, "значка нет")
 		return
 	}
@@ -269,34 +243,40 @@ func (s *Server) withLabel(t policy.TestResult) policy.TestResult {
 	return t
 }
 
+// handleGeoUpdate скачивает базы заново в фоне: все или одного источника (tag). Ход и ошибки
+// видны в geo_sources и geo_extra.
 func (s *Server) handleGeoUpdate(w http.ResponseWriter, r *http.Request, _ string) {
 	if s.cfg.Geo == nil {
 		writeErr(w, http.StatusNotImplemented, "базы geo не настроены")
 		return
 	}
-	ctx, cancel := timeout(r, 5*time.Minute)
-	defer cancel()
-	p := s.cfg.Store.Snapshot().PolicySettings()
-	prepGeo(s.cfg.Geo, p)
-	err := s.cfg.Geo.Download(ctx, p.GeoSiteURL, p.GeoIPURL, s.cfg.AllowHTTPSubs)
-	if xerr := s.cfg.Geo.DownloadExtra(ctx, false, s.cfg.AllowHTTPSubs); xerr != nil {
-		err = errors.Join(err, xerr)
+	var body struct {
+		Tag     string `json:"tag"`
+		Missing bool   `json:"missing"` // только если файлов ещё нет
 	}
-	if err != nil {
-		s.cfg.Logf("geo databases: %v", err)
-		writeErr(w, http.StatusBadGateway, "базы geo: "+err.Error())
+	if r.ContentLength != 0 && !decode(w, r, &body, 256) {
 		return
 	}
-	var reloadErr error
-	if s.cfg.Policy != nil {
-		reloadErr = s.cfg.Policy.Reload()
+	if body.Tag != "" && !geo.IsBuiltin(body.Tag) {
+		writeErr(w, http.StatusBadRequest, "неизвестный источник")
+		return
 	}
-	v := s.policyView()
-	if reloadErr != nil {
-		v.Errors = append(v.Errors, reloadErr.Error())
+	prepGeo(s.cfg.Geo, s.cfg.Store.Snapshot().PolicySettings())
+	s.cfg.Geo.Start(geo.Request{Tag: body.Tag, Force: !body.Missing, AllowHTTP: s.cfg.AllowHTTPSubs})
+	writeJSON(w, http.StatusOK, s.policyView())
+}
+
+// handleGeoRemove удаляет файлы источника, который не нужен правилам.
+func (s *Server) handleGeoRemove(w http.ResponseWriter, r *http.Request, _ string) {
+	if s.cfg.Geo == nil {
+		writeErr(w, http.StatusNotImplemented, "базы geo не настроены")
+		return
 	}
-	s.cfg.Logf("geo databases updated")
-	writeJSON(w, http.StatusOK, v)
+	if err := s.cfg.Geo.RemoveSource(r.PathValue("tag")); err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, s.policyView())
 }
 
 // handleGeoCategories ищет категории в загруженных базах: нужен редактору правил, чтобы
@@ -313,7 +293,7 @@ func (s *Server) handleGeoCategories(w http.ResponseWriter, r *http.Request, _ s
 	}
 	// all=1 — весь список категорий загруженной базы: из него редактор строит каталог IPList.
 	if r.URL.Query().Get("all") == "1" {
-		all := s.cfg.Geo.Categories(kind)
+		all := s.cfg.Geo.SourceCategories(kind, r.URL.Query().Get("source"))
 		if len(all) > 5000 {
 			all = all[:5000]
 		}
@@ -332,10 +312,8 @@ func (s *Server) handleGeoCategories(w http.ResponseWriter, r *http.Request, _ s
 	if len(q) >= 2 && len(q) <= 64 {
 		var prefix, inner []string
 		cats := s.cfg.Geo.Categories(kind)
-		for _, e := range s.cfg.Geo.ExtraStatus() {
-			if e.Kind == kind {
-				cats = append(cats, s.cfg.Geo.ExtraCategories(kind, e.Tag)...)
-			}
+		for _, tag := range s.cfg.Geo.NamedSources(kind) {
+			cats = append(cats, s.cfg.Geo.ExtraCategories(kind, tag)...)
 		}
 		for _, c := range cats {
 			switch {
@@ -356,10 +334,6 @@ func (s *Server) handleGeoCategories(w http.ResponseWriter, r *http.Request, _ s
 // prepGeo передаёт хранилищу баз наборы, режим хранения и категории правил p — по ним
 // собирается компактный файл при скачивании. Возвращает категории правил.
 func prepGeo(g *geo.Store, p store.Policy) (sites, ips []string) {
-	g.SetExtra(policy.GeoExtra(p))
-	g.SetKeepFull(p.GeoKeepFull)
 	rules, _ := policy.Parse(p.Rules)
-	sites, ips = policy.Categories(rules)
-	g.SetNeed(sites, ips)
-	return sites, ips
+	return policy.PrepareGeo(g, p, rules)
 }

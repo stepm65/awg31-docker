@@ -45,36 +45,36 @@ func TestCompactStorage(t *testing.T) {
 		t.Fatalf("статус: %+v", st.Site)
 	}
 	// категории нет у источника — скачивать заново незачем
-	if s.SiteStale() {
+	if s.stale(s.sitePath()) {
 		t.Fatal("stale из-за категории, которой нет у источника")
 	}
 	// в правилах новая категория источника — нужно скачать заново
 	s.SetNeed([]string{"youtube", "ru-blocked"}, nil)
-	if !s.SiteStale() {
+	if !s.stale(s.sitePath()) {
 		t.Fatal("новая категория не замечена")
 	}
 	if err := s.Download(ctx, srv.URL+"/geosite.dat", "", true); err != nil {
 		t.Fatal(err)
 	}
-	if s.SiteStale() || strings.Join(fileCategories(s.sitePath()), ",") != "ru-blocked,youtube" {
+	if s.stale(s.sitePath()) || strings.Join(fileCategories(s.sitePath()), ",") != "ru-blocked,youtube" {
 		t.Fatalf("после докачки: %v", fileCategories(s.sitePath()))
 	}
 	// хранить целиком: режим сменился — скачать заново, файл полный, списка .cats нет
 	s.SetKeepFull(true)
-	if !s.SiteStale() {
+	if !s.stale(s.sitePath()) {
 		t.Fatal("смена режима не замечена")
 	}
 	if err := s.Download(ctx, srv.URL+"/geosite.dat", "", true); err != nil {
 		t.Fatal(err)
 	}
-	if isCompact(s.sitePath()) || len(fileCategories(s.sitePath())) != 3 || s.SiteStale() || s.Status().Site.Compact {
+	if isCompact(s.sitePath()) || len(fileCategories(s.sitePath())) != 3 || s.stale(s.sitePath()) || s.Status().Site.Compact {
 		t.Fatal("полный режим")
 	}
 	// текстовый список хранится целиком в любом режиме и не считается устаревшим
 	s.SetKeepFull(false)
 	if err := s.Download(ctx, "", srv.URL+"/list.txt", true); err == nil {
 		raw, _ := os.ReadFile(s.ipPath())
-		if string(raw) != string(text) || isCompact(s.ipPath()) || s.IPStale() {
+		if string(raw) != string(text) || isCompact(s.ipPath()) || s.stale(s.ipPath()) {
 			t.Fatalf("текстовый список: %q compact=%v", raw, isCompact(s.ipPath()))
 		}
 	} else {

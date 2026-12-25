@@ -156,6 +156,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/policy", s.requireAuth(s.handlePutPolicy))
 	mux.HandleFunc("POST /api/policy/test", s.requireAuth(s.handleTestPolicy))
 	mux.HandleFunc("POST /api/geo/update", s.requireAuth(s.handleGeoUpdate))
+	mux.HandleFunc("DELETE /api/geo/source/{tag}", s.requireAuth(s.handleGeoRemove))
 	mux.HandleFunc("GET /api/geo/categories", s.requireAuth(s.handleGeoCategories))
 	mux.HandleFunc("GET /api/geo/icon", s.requireAuth(s.handleGeoIcon))
 	mux.HandleFunc("GET /api/monitor", s.requireAuth(s.handleMonitor))
