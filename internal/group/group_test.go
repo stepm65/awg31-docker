@@ -26,6 +26,9 @@ func (r *rec) Run(_ context.Context, name string, args ...string) ([]byte, error
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, line)
+	if _, after, ok := strings.Cut(line, " nexthop "); ok && strings.Contains(after, " table ") {
+		return nil, errors.New(`Error: "nexthop" or end of line is expected instead of "table"`) // как настоящий ip
+	}
 	if r.fail != "" && strings.Contains(line, r.fail) {
 		return nil, errors.New("RTNETLINK answers: Invalid argument")
 	}
@@ -103,7 +106,7 @@ func TestBalanceBuildsWeightedECMPRoute(t *testing.T) {
 	m, r, _ := setup(t, pool(store.GroupBalance, mem("a", 2), mem("b", 0)))
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
 	calls := r.take()
-	want := "ip -4 route replace default nexthop dev a weight 2 nexthop dev b weight 1 table 150"
+	want := "ip -4 route replace default table 150 nexthop dev a weight 2 nexthop dev b weight 1"
 	if !has(calls, want) {
 		t.Fatalf("нет ECMP-маршрута %q:\n%s", want, strings.Join(calls, "\n"))
 	}
@@ -139,7 +142,7 @@ func TestUnhealthyAndDownMembersLeaveTheRoute(t *testing.T) {
 	if s, _ := m.Nexthop("pool", false); s != "nexthop dev a weight 1 nexthop dev c weight 1" {
 		t.Fatalf("без b: %q", s)
 	}
-	if !has(r.take(), "route replace default nexthop dev a weight 1 nexthop dev c weight 1 table 150") {
+	if !has(r.take(), "route replace default table 150 nexthop dev a weight 1 nexthop dev c weight 1") {
 		t.Fatal("маршрут не переложен")
 	}
 	tm.mu.Lock()
@@ -176,7 +179,7 @@ func TestOrderedUsesFirstHealthyAndFailsBack(t *testing.T) {
 	if s, _ := m.Nexthop("pool", false); s != "dev a" {
 		t.Fatalf("первый по порядку: %q", s)
 	}
-	if !has(r.take(), "ip -4 route replace default dev a table 150") {
+	if !has(r.take(), "ip -4 route replace default table 150 dev a") {
 		t.Fatal("маршрут через a")
 	}
 	m.SetHealth(ctx, map[string]bool{"a": false, "b": true})
@@ -210,20 +213,20 @@ func TestUpdateIsQuietWhenNothingChangesAndForcedByTunnelEvents(t *testing.T) {
 	}
 	// туннель перезапустился: ядро убрало его ветку, состав прежний — маршрут обязан лечь заново
 	m.TunnelsChanged()
-	if got := r.take(); !has(got, "route replace default nexthop dev a weight 1 nexthop dev b weight 1 table 150") || changes != 2 || tm.refresh != 2 {
+	if got := r.take(); !has(got, "route replace default table 150 nexthop dev a weight 1 nexthop dev b weight 1") || changes != 2 || tm.refresh != 2 {
 		t.Fatalf("после перезапуска туннеля маршрут не переложен: %v (изменений %d)", got, changes)
 	}
 }
 
 func TestFailedRouteCommandIsRetried(t *testing.T) {
 	m, r, _ := setup(t, pool(store.GroupOrdered, mem("a", 1)))
-	r.fail = "route replace default dev a"
+	r.fail = "route replace default table 150 dev a"
 	ctx := context.Background()
 	m.SetHealth(ctx, map[string]bool{"a": true})
 	r.take()
 	r.fail = ""
 	m.SetHealth(ctx, map[string]bool{"a": true})
-	if !has(r.take(), "route replace default dev a table 150") {
+	if !has(r.take(), "route replace default table 150 dev a") {
 		t.Fatal("после ошибки следующая проверка должна повторить команду")
 	}
 }
@@ -308,7 +311,7 @@ func TestRenamedGroupReusingFreedTableKeepsItsRoutes(t *testing.T) {
 	if m.tables["g2"] != 150 {
 		t.Fatalf("новая группа занимает освободившуюся таблицу: %d", m.tables["g2"])
 	}
-	route := indexOf(calls, "ip -4 route replace default dev a table 150")
+	route := indexOf(calls, "ip -4 route replace default table 150 dev a")
 	flush := indexOf(calls, "ip -4 route flush table 150")
 	ruleAdd := indexOf(calls, "ip -4 rule add priority 1150")
 	ruleDel := indexOf(calls, "ip -4 rule del priority 1150")
@@ -329,7 +332,7 @@ func TestRenamedGroupReusingFreedTableKeepsItsRoutes(t *testing.T) {
 func TestMemberWeightDefaultsToOneInTheRoute(t *testing.T) {
 	m, r, _ := setup(t, pool(store.GroupBalance, store.GroupMember{Name: "a"}, store.GroupMember{Name: "b", Weight: 100}))
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
-	if want := "ip -4 route replace default nexthop dev a weight 1 nexthop dev b weight 100 table 150"; !has(r.take(), want) {
+	if want := "ip -4 route replace default table 150 nexthop dev a weight 1 nexthop dev b weight 100"; !has(r.take(), want) {
 		t.Fatalf("нет маршрута %q", want)
 	}
 }
@@ -427,13 +430,13 @@ func TestIPv6GoesThroughOneMemberByDefault(t *testing.T) {
 	m, r, _, _ := v6setup(t, false, mem("a", 2), mem("b", 1))
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
 	calls := r.take()
-	if !has(calls, "ip -6 route replace default dev a table 150") {
+	if !has(calls, "ip -6 route replace default table 150 dev a") {
 		t.Fatalf("IPv6 должен идти через первого участника:\n%s", strings.Join(calls, "\n"))
 	}
-	if has(calls, "ip -6 route replace default nexthop") {
+	if has(calls, "ip -6 route replace default table 150 nexthop") {
 		t.Fatalf("без включения балансировки IPv6 не делится:\n%s", strings.Join(calls, "\n"))
 	}
-	if !has(calls, "ip -4 route replace default nexthop dev a weight 2 nexthop dev b weight 1 table 150") {
+	if !has(calls, "ip -4 route replace default table 150 nexthop dev a weight 2 nexthop dev b weight 1") {
 		t.Fatalf("IPv4 делится как раньше:\n%s", strings.Join(calls, "\n"))
 	}
 	if s, _ := m.Nexthop("pool", true); s != "dev a" {
@@ -448,7 +451,7 @@ func TestIPv6BalanceBuildsECMPRoute(t *testing.T) {
 	m, r, _, _ := v6setup(t, true, mem("a", 2), mem("b", 0))
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
 	calls := r.take()
-	want := "ip -6 route replace default nexthop dev a weight 2 nexthop dev b weight 1 table 150"
+	want := "ip -6 route replace default table 150 nexthop dev a weight 2 nexthop dev b weight 1"
 	if !has(calls, want) {
 		t.Fatalf("нет IPv6 ECMP-маршрута %q:\n%s", want, strings.Join(calls, "\n"))
 	}
@@ -463,7 +466,7 @@ func TestIPv6BalanceBuildsECMPRoute(t *testing.T) {
 func TestIPv6BalanceOfOneHealthyMemberIsPlainRoute(t *testing.T) {
 	m, r, _, _ := v6setup(t, true, mem("a", 1), mem("b", 1))
 	m.SetHealth(context.Background(), map[string]bool{"a": false, "b": true})
-	if calls := r.take(); !has(calls, "ip -6 route replace default dev b table 150") || has(calls, "-6 route replace default nexthop") {
+	if calls := r.take(); !has(calls, "ip -6 route replace default table 150 dev b") || has(calls, "-6 route replace default table 150 nexthop") {
 		t.Fatalf("один исправный участник — обычный маршрут:\n%s", strings.Join(calls, "\n"))
 	}
 }
@@ -472,13 +475,13 @@ func TestIPv6BalanceFallsBackWhenKernelRejectsMultipath(t *testing.T) {
 	m, r, _, logs := v6setup(t, true, mem("a", 1), mem("b", 1))
 	changes := 0
 	m.OnChange(func() { changes++ })
-	r.fail = "-6 route replace default nexthop"
+	r.fail = "-6 route replace default table 150 nexthop"
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
 	calls := r.take()
-	if !has(calls, "ip -6 route replace default dev a table 150") {
+	if !has(calls, "ip -6 route replace default table 150 dev a") {
 		t.Fatalf("после отказа ядра IPv6 должен лечь через одного участника:\n%s", strings.Join(calls, "\n"))
 	}
-	if !has(calls, "ip -4 route replace default nexthop dev a weight 1 nexthop dev b weight 1 table 150") {
+	if !has(calls, "ip -4 route replace default table 150 nexthop dev a weight 1 nexthop dev b weight 1") {
 		t.Fatalf("IPv4 не должен пострадать:\n%s", strings.Join(calls, "\n"))
 	}
 	if got := m.IPv6Mode(); got != "fallback" {
@@ -502,7 +505,7 @@ func TestIPv6BalanceFallsBackWhenKernelRejectsMultipath(t *testing.T) {
 	// дальше ECMP для IPv6 не пробуется
 	m.TunnelsChanged()
 	calls = r.take()
-	if has(calls, "-6 route replace default nexthop") || !has(calls, "ip -6 route replace default dev a table 150") {
+	if has(calls, "-6 route replace default table 150 nexthop") || !has(calls, "ip -6 route replace default table 150 dev a") {
 		t.Fatalf("повторная попытка ECMP после отката:\n%s", strings.Join(calls, "\n"))
 	}
 	if len(*logs) != 1 {
@@ -524,7 +527,7 @@ func TestIPv6RouteErrorIsNotAFallbackWhenSingleRouteFailsToo(t *testing.T) {
 	r.fail = ""
 	r.take()
 	m.TunnelsChanged()
-	if calls := r.take(); !has(calls, "ip -6 route replace default nexthop dev a weight 1 nexthop dev b weight 1 table 150") {
+	if calls := r.take(); !has(calls, "ip -6 route replace default table 150 nexthop dev a weight 1 nexthop dev b weight 1") {
 		t.Fatalf("после устранения ошибки IPv6 ECMP должен лечь:\n%s", strings.Join(calls, "\n"))
 	}
 }
@@ -533,19 +536,19 @@ func TestIPv6FallbackNeedsAMultipathRoute(t *testing.T) {
 	// у группы из одного исправного участника многопутевого маршрута нет:
 	// разовый отказ обычного маршрута откатом считаться не должен
 	m, r, _, logs := v6setup(t, true, mem("a", 1), mem("b", 1))
-	r.once = "ip -6 route replace default dev b"
+	r.once = "ip -6 route replace default table 150 dev b"
 	m.SetHealth(context.Background(), map[string]bool{"a": false, "b": true})
 	if got := m.IPv6Mode(); got != "balance" || len(*logs) != 0 {
 		t.Fatalf("режим IPv6: %q, журнал %q", got, *logs)
 	}
-	if calls := r.take(); strings.Count(strings.Join(calls, "\n"), "ip -6 route replace default dev b") != 1 {
+	if calls := r.take(); strings.Count(strings.Join(calls, "\n"), "ip -6 route replace default table 150 dev b") != 1 {
 		t.Fatalf("обычный маршрут не должен повторяться в тот же проход:\n%s", strings.Join(calls, "\n"))
 	}
 }
 
 func TestIPv4MultipathFailureDoesNotTurnIPv6BalancingOff(t *testing.T) {
 	m, r, _, logs := v6setup(t, true, mem("a", 1), mem("b", 1))
-	r.fail = "ip -4 route replace default nexthop"
+	r.fail = "ip -4 route replace default table 150 nexthop"
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
 	if got := m.IPv6Mode(); got != "balance" {
 		t.Fatalf("сбой IPv4 не должен отключать IPv6-балансировку: %q", got)
@@ -553,7 +556,7 @@ func TestIPv4MultipathFailureDoesNotTurnIPv6BalancingOff(t *testing.T) {
 	if len(*logs) != 1 || !strings.Contains((*logs)[0], "group (table 150)") {
 		t.Fatalf("сбой IPv4 обязан попасть в журнал: %q", *logs)
 	}
-	if calls := r.take(); !has(calls, "ip -6 route replace default nexthop dev a weight 1 nexthop dev b weight 1 table 150") {
+	if calls := r.take(); !has(calls, "ip -6 route replace default table 150 nexthop dev a weight 1 nexthop dev b weight 1") {
 		t.Fatalf("IPv6 ECMP должен лечь:\n%s", strings.Join(calls, "\n"))
 	}
 }
@@ -570,7 +573,7 @@ func TestIPv6FallbackAfterEarlierFailureStillNotifiesSubscribers(t *testing.T) {
 		t.Fatalf("режим IPv6: %q", m.IPv6Mode())
 	}
 	changes = 0
-	r.fail = "-6 route replace default nexthop" // теперь одиночный маршрут принимается
+	r.fail = "-6 route replace default table 150 nexthop" // теперь одиночный маршрут принимается
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
 	if m.IPv6Mode() != "fallback" || changes != 1 {
 		t.Fatalf("режим %q, уведомлений %d (ожидалось 1)", m.IPv6Mode(), changes)
@@ -579,5 +582,21 @@ func TestIPv6FallbackAfterEarlierFailureStillNotifiesSubscribers(t *testing.T) {
 	m.SetHealth(context.Background(), map[string]bool{"a": true, "b": true})
 	if changes != 0 {
 		t.Fatalf("откат уже учтён, повторных уведомлений быть не должно: %d", changes)
+	}
+}
+
+// Маршрут группы не лёг — это видно в состоянии, а не только в журнале; после удачи ошибка уходит.
+func TestRouteErrorIsVisibleInStatus(t *testing.T) {
+	m, r, _ := setup(t, pool(store.GroupBalance, mem("a", 2), mem("b", 1)))
+	r.fail = "ip -4 route replace default"
+	ctx, ok := context.Background(), map[string]bool{"a": true, "b": true}
+	m.SetHealth(ctx, ok)
+	if st := m.Status(); len(st) != 1 || st[0].Error == "" {
+		t.Fatalf("ошибка не видна: %+v", st)
+	}
+	r.fail = ""
+	m.SetHealth(ctx, ok)
+	if st := m.Status(); st[0].Error != "" {
+		t.Fatalf("ошибка осталась: %q", st[0].Error)
 	}
 }

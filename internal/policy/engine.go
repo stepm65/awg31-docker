@@ -603,12 +603,12 @@ func (e *Engine) Apply(ctx context.Context) error {
 	sort.Strings(keys)
 	for k, spec := range prev {
 		if _, ok := want[k]; !ok {
-			line(k, "route del "+spec+" table "+tbl)
+			line(k, "route del table "+tbl+" "+spec)
 		}
 	}
 	for _, k := range keys {
 		if force || prev[k] != want[k] {
-			line(k, "route replace "+want[k]+" table "+tbl)
+			line(k, "route replace table "+tbl+" "+want[k])
 		}
 	}
 	// области: свои таблицы и ip rule
@@ -645,11 +645,12 @@ func (e *Engine) Apply(ctx context.Context) error {
 			}
 		}
 	}
-	st := func(t int) string { return " table " + strconv.Itoa(t) }
+	// таблица — перед маршрутом: после «nexthop …» команда ip других слов не принимает
+	st := func(t int) string { return " table " + strconv.Itoa(t) + " " }
 	for t, routes := range prevS {
 		if _, ok := wantS[t]; !ok {
 			for k, spec := range routes {
-				line(k, "route del "+spec+st(t))
+				line(k, "route del"+st(t)+spec)
 			}
 		}
 	}
@@ -662,7 +663,7 @@ func (e *Engine) Apply(ctx context.Context) error {
 		w, p := wantS[t], prevS[t]
 		for k, spec := range p {
 			if _, ok := w[k]; !ok {
-				line(k, "route del "+spec+st(t))
+				line(k, "route del"+st(t)+spec)
 			}
 		}
 		ks := make([]string, 0, len(w))
@@ -672,7 +673,7 @@ func (e *Engine) Apply(ctx context.Context) error {
 		sort.Strings(ks)
 		for _, k := range ks {
 			if force || p[k] != w[k] {
-				line(k, "route replace "+w[k]+st(t))
+				line(k, "route replace"+st(t)+w[k])
 			}
 		}
 	}
@@ -754,9 +755,20 @@ func (e *Engine) batch(ctx context.Context, fam, script string) error {
 		return err
 	}
 	if _, err := e.Runner.Run(ctx, "ip", fam, "-force", "-batch", filepath.Clean(f.Name())); err != nil {
-		return fmt.Errorf("ip -batch: %w", err)
+		return fmt.Errorf("ip -batch: %s", briefBatch(err.Error()))
 	}
 	return nil
+}
+
+// briefBatch оставляет от вывода «ip -batch» первую ошибку и число отказов: одна причина
+// (например, туннель ещё не поднят) повторяется для каждого маршрута и заполняет весь журнал.
+func briefBatch(s string) string {
+	n := strings.Count(s, "Command failed ")
+	first, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	if n > 1 {
+		return fmt.Sprintf("%s (x%d)", first, n)
+	}
+	return first
 }
 
 // Run применяет правила при изменениях и раз в минуту (истечение выученных

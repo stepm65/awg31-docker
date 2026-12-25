@@ -84,6 +84,7 @@ type Status struct {
 	Primary bool           `json:"primary"`
 	Active  int            `json:"active"`
 	Route   string         `json:"route,omitempty"` // действующий маршрут IPv4
+	Error   string         `json:"error,omitempty"` // почему маршрут группы не лёг
 	Members []MemberStatus `json:"members"`
 }
 
@@ -106,6 +107,7 @@ type Manager struct {
 	healthy       map[string]bool
 	cur           map[string][]nexthop
 	applied       map[string]string // "4 150" -> маршрут
+	routeErr      map[int]string    // таблица -> ошибка последней укладки IPv4
 	force         bool              // ядро могло потерять ветки: переложить маршруты заново
 	subs          []func()
 	hashErr       bool
@@ -344,16 +346,17 @@ func (m *Manager) applyTable(ctx context.Context, fams []string, table int, act 
 			_, _ = m.Runner.Run(ctx, "ip", fam, "rule", "del", "priority", prio)
 			_, _ = m.Runner.Run(ctx, "ip", fam, "rule", "add", "priority", prio, "fwmark", fmt.Sprintf("0x%x", tunnel.ProbeMark(table)), "lookup", tbl)
 		}
-		args := []string{fam, "route", "replace", "blackhole", "default"}
+		args := []string{fam, "route", "replace", "blackhole", "default", "table", tbl}
 		if ok {
-			args = append([]string{fam, "route", "replace", "default"}, strings.Fields(want)...)
+			// table — до «nexthop …»: после списка выходов команда ip других слов не принимает
+			args = append([]string{fam, "route", "replace", "default", "table", tbl}, strings.Fields(want)...)
 		}
-		_, err := m.Runner.Run(ctx, "ip", append(args, "table", tbl)...)
+		_, err := m.Runner.Run(ctx, "ip", args...)
 		if err != nil && v6 && ok && len(act) > 1 && m.v6multi() {
 			// Многопутевой IPv6-маршрут не принят. Если один участник ложится
 			// без ошибок, виновата именно балансировка: отключаем её совсем.
 			single, _ := spec(act, true)
-			if _, err2 := m.Runner.Run(ctx, "ip", append([]string{fam, "route", "replace", "default"}, append(strings.Fields(single), "table", tbl)...)...); err2 == nil {
+			if _, err2 := m.Runner.Run(ctx, "ip", append([]string{fam, "route", "replace", "default", "table", tbl}, strings.Fields(single)...)...); err2 == nil {
 				m.v6broken.Store(true)
 				m.v6fell = true
 				m.logf("group (table %d): the kernel rejected an IPv6 multipath route (%v); IPv6 goes through one tunnel of a group", table, err)
@@ -364,13 +367,26 @@ func (m *Manager) applyTable(ctx context.Context, fams []string, table int, act 
 		if err != nil {
 			if fam == "-4" {
 				m.logf("group (table %d): %v", table, err)
+				m.setRouteErr(table, tunnel.Redact(err.Error()))
 			}
 			delete(applied, key) // в следующий раз попробуем снова
 			continue
 		}
 		applied[key] = want
+		if fam == "-4" {
+			m.setRouteErr(table, "")
+		}
 	}
 	m.ruled[table] = true
+}
+
+func (m *Manager) setRouteErr(table int, msg string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.routeErr == nil {
+		m.routeErr = map[int]string{}
+	}
+	m.routeErr[table] = msg
 }
 
 // ensureHash настраивает хеширование ECMP, если есть группа balance: по портам
@@ -503,7 +519,7 @@ func (m *Manager) Status() []Status {
 		for _, a := range act {
 			inAct[a.Dev] = true
 		}
-		st := Status{Name: g.Name, Mode: g.Mode, Table: m.tables[g.Name], Primary: g.Name == primary, Active: len(act)}
+		st := Status{Name: g.Name, Mode: g.Mode, Table: m.tables[g.Name], Primary: g.Name == primary, Active: len(act), Error: m.routeErr[m.tables[g.Name]]}
 		st.Route, _ = spec(act, false)
 		for _, mem := range g.Members {
 			st.Members = append(st.Members, MemberStatus{

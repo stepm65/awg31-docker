@@ -90,11 +90,11 @@ func TestApplyScopedRules(t *testing.T) {
 	}
 	b := strings.Join(r.batches, "\n")
 	for _, want := range []string{
-		"route replace blackhole 192.0.2.0/24 table 210",
+		"route replace table 210 blackhole 192.0.2.0/24",
 		"route flush table 300",
-		"route replace 203.0.113.0/24 dev awg0 table 300", // PROXY области — прямо в основной туннель
-		"route replace 198.51.100.0/24 via 192.168.253.1 dev eth0 table 300",
-		"route replace throw 192.168.253.0/30 table 300",
+		"route replace table 300 203.0.113.0/24 dev awg0", // PROXY области — прямо в основной туннель
+		"route replace table 300 198.51.100.0/24 via 192.168.253.1 dev eth0",
+		"route replace table 300 throw 192.168.253.0/30",
 		"rule add priority 200 from 192.168.51.150/32 iif eth0 lookup 300",
 		"rule add priority 201 from all iif eth0 ipproto udp dport 27015 lookup 301",
 	} {
@@ -102,7 +102,7 @@ func TestApplyScopedRules(t *testing.T) {
 			t.Fatalf("нет «%s»:\n%s", want, b)
 		}
 	}
-	if strings.Contains(b, "203.0.113.0/24 table 210") {
+	if strings.Contains(b, "table 210 203.0.113.0/24") {
 		t.Fatal("суженное правило попало в общую таблицу")
 	}
 	// DNS: адреса доменного правила области учатся в её таблицу
@@ -112,7 +112,7 @@ func TestApplyScopedRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	b = strings.Join(r.batches, "\n")
-	if !strings.Contains(b, "route replace 8.8.4.4/32 dev awg0 table 301") || strings.Contains(b, "10.0.0.1") || strings.Contains(b, "rule add") {
+	if !strings.Contains(b, "route replace table 301 8.8.4.4/32 dev awg0") || strings.Contains(b, "10.0.0.1") || strings.Contains(b, "rule add") {
 		t.Fatalf("выученный адрес области (без повторного добавления правил):\n%s", b)
 	}
 	// основной туннель сменился — маршруты PROXY областей переезжают
@@ -120,7 +120,7 @@ func TestApplyScopedRules(t *testing.T) {
 	pt.primary = "awg1"
 	r.batches = nil
 	_ = e.Apply(ctx)
-	if b = strings.Join(r.batches, "\n"); !strings.Contains(b, "route replace 203.0.113.0/24 dev awg1 table 300") {
+	if b = strings.Join(r.batches, "\n"); !strings.Contains(b, "route replace table 300 203.0.113.0/24 dev awg1") {
 		t.Fatalf("смена основного:\n%s", b)
 	}
 	// правило с устройством убрано — правило и таблица уходят
@@ -131,7 +131,7 @@ func TestApplyScopedRules(t *testing.T) {
 	r.batches = nil
 	_ = e.Apply(ctx)
 	b = strings.Join(r.batches, "\n")
-	if !strings.Contains(b, "rule del priority 200 from 192.168.51.150/32 iif eth0 lookup 300") || !strings.Contains(b, "route del 203.0.113.0/24 dev awg1 table 300") {
+	if !strings.Contains(b, "rule del priority 200 from 192.168.51.150/32 iif eth0 lookup 300") || !strings.Contains(b, "route del table 300 203.0.113.0/24 dev awg1") {
 		t.Fatalf("удаление области:\n%s", b)
 	}
 	// без основного туннеля и с kill switch — blackhole, а не мимо VPN
@@ -141,7 +141,7 @@ func TestApplyScopedRules(t *testing.T) {
 	_ = e.Reload()
 	r.batches = nil
 	_ = e.Apply(ctx)
-	if b = strings.Join(r.batches, "\n"); !strings.Contains(b, "route replace blackhole 203.0.113.0/24 table 300") {
+	if b = strings.Join(r.batches, "\n"); !strings.Contains(b, "route replace table 300 blackhole 203.0.113.0/24") {
 		t.Fatalf("kill switch:\n%s", b)
 	}
 }
