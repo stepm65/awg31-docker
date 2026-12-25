@@ -146,6 +146,11 @@ func writeCompact(r io.Reader, limit int64, need map[string]bool, dir, dst strin
 		return err
 	})
 	if err == nil && text {
+		if head, _ := br.Peek(64); isPage(head) {
+			err = errPage
+		}
+	}
+	if err == nil && text {
 		_, err = io.Copy(w, br)
 	}
 	if err == nil {
@@ -153,6 +158,9 @@ func writeCompact(r io.Reader, limit int64, need map[string]bool, dir, dst strin
 	}
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
+	}
+	if cr.err != nil {
+		return cr.n, netErr(r, cr.err) // оборванный файл не разбирается, но формат ни при чём
 	}
 	if cr.n > limit {
 		return cr.n, fmt.Errorf("файл больше %d МБ", limit>>20)
@@ -185,13 +193,17 @@ func writeCompact(r io.Reader, limit int64, need map[string]bool, dir, dst strin
 }
 
 type countReader struct {
-	r io.Reader
-	n int64
+	r   io.Reader
+	n   int64
+	err error // ошибка чтения, кроме конца файла
 }
 
 func (c *countReader) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
 	c.n += int64(n)
+	if err != nil && err != io.EOF {
+		c.err = err
+	}
 	return n, err
 }
 

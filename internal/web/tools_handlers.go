@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"awg31/internal/conf"
+	"awg31/internal/geo"
 	"awg31/internal/notify"
 	"awg31/internal/ros"
 	"awg31/internal/store"
@@ -209,6 +210,9 @@ func (s *Server) restore(ctx context.Context, b backupFile) error {
 		user, hash := st.User, st.PassHash
 		*st = b.State
 		st.User, st.PassHash = user, hash
+		if st.Policy != nil { // копия могла быть снята до 0.9.18: теги без имени источника
+			st.Policy.Rules = geo.NameTags(st.Policy.Rules, st.Policy.GeoSiteURL, st.Policy.GeoIPURL)
+		}
 		if st.Subs == nil {
 			st.Subs = map[string]store.Sub{}
 		}

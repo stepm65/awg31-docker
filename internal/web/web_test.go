@@ -662,6 +662,7 @@ func TestRootServesUIWithoutRedirect(t *testing.T) {
 		{"/app.js", "text/javascript", "fetch"},
 		{"/app.css", "text/css", "{"},
 		{"/services.js", "text/javascript", "AWG_SERVICES"},
+		{"/topics.js", "text/javascript", "AWG_TOPICS"},
 		{"/rules.js", "text/javascript", "AWG_RULES"},
 	} {
 		resp, err := client.Get(e.ts.URL + tc.path)
@@ -770,7 +771,7 @@ func TestDictionaryKeysAreUnique(t *testing.T) {
 }
 
 func TestStaticCodeIsCSPClean(t *testing.T) {
-	for _, name := range []string{"static/app.js", "static/index.html", "static/app.css", "static/services.js", "static/rules.js"} {
+	for _, name := range []string{"static/app.js", "static/index.html", "static/app.css", "static/services.js", "static/topics.js", "static/rules.js"} {
 		raw, err := staticFS.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)

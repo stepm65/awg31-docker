@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -34,6 +35,36 @@ func (m *Manager) Probe(ctx context.Context, name, target string) (time.Duration
 	}
 	_ = conn.Close()
 	return time.Since(start), nil
+}
+
+// DialVia соединяется с addr через туннель name; имена разрешаются тоже через него, у публичных
+// DNS-серверов. check проверяет каждый адрес назначения перед соединением.
+func (m *Manager) DialVia(ctx context.Context, name, addr string, check func(addr string) error) (net.Conn, error) {
+	table := m.Table(name)
+	if table == 0 {
+		return nil, ErrNotUp
+	}
+	mark := ProbeMark(table)
+	bind := func(c syscall.RawConn) error {
+		var serr error
+		if err := c.Control(func(fd uintptr) { serr = markAndBind(int(fd), mark, name) }); err != nil {
+			return err
+		}
+		return serr
+	}
+	var tries atomic.Int32
+	res := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		server := []string{"1.1.1.1:53", "8.8.8.8:53"}[(tries.Add(1)-1)%2]
+		d := net.Dialer{Timeout: 5 * time.Second, Control: func(_, _ string, c syscall.RawConn) error { return bind(c) }}
+		return d.DialContext(ctx, network, server)
+	}}
+	d := net.Dialer{Timeout: 15 * time.Second, Resolver: res, Control: func(_, address string, c syscall.RawConn) error {
+		if err := check(address); err != nil {
+			return err
+		}
+		return bind(c)
+	}}
+	return d.DialContext(ctx, "tcp4", addr) // IPv6 внутри туннеля есть не у всех серверов
 }
 
 // markAndBind ставит сокету метку пробы и привязывает его к интерфейсу туннеля.

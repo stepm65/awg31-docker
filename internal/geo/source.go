@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -79,6 +80,41 @@ func (s *Store) SetDefault(siteURL, ipURL string) {
 			_ = os.Rename(catsPath(f.path), catsPath(dst))
 		}
 	}
+}
+
+// iplistTopics — темы IPList, которых нет среди категорий других встроенных источников.
+var iplistTopics = map[string]bool{"ai": true, "socials": true, "messengers": true, "video": true, "music": true, "games": true, "news": true, "education": true,
+	"art": true, "tools": true, "hosting": true, "finance": true, "shop": true, "torrent": true, "casino": true, "porn": true}
+
+var reBareTag = regexp.MustCompile(`(?i)\b(geosite|geoip):([a-z0-9!@_.-]+)(:?)`)
+
+// NameTags дописывает имя источника тегам правил, у которых его нет, чтобы смена источника по
+// умолчанию их больше не касалась. Сайты и темы IPList узнаются по виду (youtube.com, messengers):
+// у других источников таких имён нет. Остальные теги относятся к источнику по умолчанию. Если он
+// задан своими ссылками, правила не меняются.
+func NameTags(rules, siteURL, ipURL string) string {
+	def := map[string]string{"geosite": builtinByURL("geosite", siteURL), "geoip": builtinByURL("geoip", ipURL)}
+	lines := strings.Split(rules, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "#@") {
+			continue // название правила
+		}
+		lines[i] = reBareTag.ReplaceAllStringFunc(line, func(m string) string {
+			p := reBareTag.FindStringSubmatch(m)
+			kind, tag := strings.ToLower(p[1]), strings.ToLower(p[2])
+			src := def[kind]
+			if src == "" || p[3] != "" {
+				return m
+			}
+			if site := strings.Contains(tag, ".") || iplistTopics[tag]; site {
+				src = "iplist"
+			} else if src == "iplist" && !strings.Contains("|discord|youtube|anime|jetbrains|", "|"+tag+"|") {
+				return m // в IPList такого тега нет: оставляем как написано
+			}
+			return kind + ":" + src + ":" + tag
+		})
+	}
+	return strings.Join(lines, "\n")
 }
 
 // canon приводит имя категории к виду «источник:категория».
@@ -164,10 +200,15 @@ type Request struct {
 	Force     bool          // скачать заново, даже если файлы на месте
 	MaxAge    time.Duration // обновить файлы старше (0 — по возрасту не обновлять)
 	AllowHTTP bool
+
+	only map[string]bool // повтор после неудачи: только эти файлы
 }
 
 // needs — файл j пора скачать.
 func (s *Store) needs(j job, r Request) bool {
+	if r.only != nil {
+		return r.only[j.path]
+	}
 	if r.Tag != "" && r.Tag != j.tag {
 		return false
 	}
@@ -198,8 +239,10 @@ func (s *Store) Pending(r Request) bool {
 	return false
 }
 
-// Refresh скачивает нужные файлы, не больше двух сразу. Сбой одного источника остальным не
-// мешает: его ошибка видна у него, прежний файл остаётся рабочим.
+// Refresh скачивает нужные файлы одновременно. Сбой или медленная загрузка одного источника
+// остальных не задерживает: каждый файл начинает действовать, как только скачался (OnFile), ошибка
+// видна у своего источника, прежний файл остаётся рабочим. Один файл двумя запросами сразу не
+// качается: второй дожидается первого и продолжает, только если файла всё ещё не хватает.
 func (s *Store) Refresh(ctx context.Context, r Request) (done int, err error) {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return 0, err
@@ -212,44 +255,34 @@ func (s *Store) Refresh(ctx context.Context, r Request) (done int, err error) {
 	}
 	s.mu.Lock()
 	if s.busy == nil {
-		s.busy, s.fileErr = map[string]bool{}, map[string]string{}
+		s.busy, s.fileErr = map[string]int{}, map[string]string{}
+		s.progress, s.tries = map[string][2]int64{}, map[string]int{}
+		s.locks = map[string]*sync.Mutex{}
 	}
 	for _, j := range todo {
-		s.busy[j.path] = true
+		s.busy[j.path]++
+		if s.locks[j.path] == nil {
+			s.locks[j.path] = &sync.Mutex{}
+		}
 	}
 	s.mu.Unlock()
 	var (
 		wg   sync.WaitGroup
 		mu   sync.Mutex
 		errs []string
-		sem  = make(chan struct{}, 2)
 	)
 	for _, j := range todo {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			err := s.fetch(ctx, j.url, j.path, r.AllowHTTP)
-			s.mu.Lock()
-			delete(s.busy, j.path)
-			delete(s.fileErr, j.path)
-			if err != nil {
-				s.fileErr[j.path] = err.Error()
-			}
-			s.mu.Unlock()
+			skipped, err := s.refreshFile(ctx, j, r)
 			mu.Lock()
 			defer mu.Unlock()
-			if err != nil {
+			switch {
+			case err != nil:
 				errs = append(errs, j.label()+": "+err.Error())
-				return
-			}
-			done++
-			if j.tag == "" {
-				s.noteSource(j.kind, j.url)
-			}
-			if j.kind == "geosite" && IconBase(j.url, r.AllowHTTP) != "" {
-				s.PruneIcons()
+			case !skipped:
+				done++
 			}
 		}()
 	}
@@ -262,9 +295,57 @@ func (s *Store) Refresh(ctx context.Context, r Request) (done int, err error) {
 	return done, nil
 }
 
-// Start запускает Refresh в фоне и сразу возвращается. Запросы, пришедшие во время работы,
-// выполняются следом: ни один не теряется и два скачивания одного файла не пересекаются.
-// OnDone вызывается после каждого прохода.
+func (s *Store) refreshFile(ctx context.Context, j job, r Request) (skipped bool, err error) {
+	s.mu.RLock()
+	lock := s.locks[j.path]
+	s.mu.RUnlock()
+	waited := !lock.TryLock()
+	if waited {
+		lock.Lock()
+	}
+	defer lock.Unlock()
+	finish := func(set func()) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.busy[j.path]--; s.busy[j.path] <= 0 {
+			delete(s.busy, j.path)
+		}
+		set()
+	}
+	if waited && !s.needs(j, Request{Tag: r.Tag}) {
+		finish(func() {})
+		return true, nil
+	}
+	s.mu.Lock()
+	delete(s.progress, j.path)
+	delete(s.fileErr, j.path)
+	s.mu.Unlock()
+	err = s.fetch(ctx, j.url, j.path, r.AllowHTTP)
+	finish(func() {
+		if err != nil {
+			s.fileErr[j.path] = err.Error()
+			s.tries[j.path]++
+		} else {
+			delete(s.tries, j.path)
+		}
+	})
+	if err != nil {
+		return false, err
+	}
+	if j.tag == "" {
+		s.noteSource(j.kind, j.url)
+	}
+	if j.kind == "geosite" && IconBase(j.url, r.AllowHTTP) != "" {
+		s.PruneIcons()
+	}
+	if s.OnFile != nil {
+		s.OnFile()
+	}
+	return false, nil
+}
+
+// Start запускает Refresh в фоне и сразу возвращается. Запросы друг друга не ждут: медленный
+// источник не задерживает те, что понадобились позже. После каждого прохода вызывается OnDone.
 func (s *Store) Start(r Request) {
 	s.mu.Lock()
 	if r.Tag != "" {
@@ -273,46 +354,71 @@ func (s *Store) Start(r Request) {
 		}
 		s.opened[r.Tag] = true
 	}
-	s.queue = append(s.queue, r)
-	if s.running {
-		s.mu.Unlock()
-		return
+	if s.running == 0 {
+		s.idle = make(chan struct{})
 	}
-	s.running, s.idle = true, make(chan struct{})
+	s.running++
 	s.mu.Unlock()
 	go func() {
-		for {
-			s.mu.Lock()
-			if len(s.queue) == 0 {
-				s.running = false
-				close(s.idle)
-				s.mu.Unlock()
-				return
-			}
-			next := s.queue[0]
-			s.queue = s.queue[1:]
-			s.mu.Unlock()
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-			done, err := s.Refresh(ctx, next)
-			cancel()
-			if s.OnDone != nil && (done > 0 || err != nil) {
-				s.OnDone(done, err)
-			}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
+		defer cancel()
+		done, err := s.Refresh(ctx, r)
+		s.planRetry(r.AllowHTTP)
+		if s.OnDone != nil && (done > 0 || err != nil) {
+			s.OnDone(done, err)
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.running--; s.running == 0 {
+			close(s.idle)
 		}
 	}()
+}
+
+// planRetry назначает повтор для файлов, которые не скачались: через минуту, пять, пятнадцать и
+// тридцать. Дальше их подхватит обычная проверка раз в час.
+func (s *Store) planRetry(allowHTTP bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.retry != nil {
+		s.retry.Stop()
+		s.retry, s.retryAt = nil, time.Time{}
+	}
+	only, wait := map[string]bool{}, time.Duration(0)
+	for path := range s.fileErr {
+		if n := s.tries[path]; n > 0 && n <= len(tune.retries) {
+			only[path] = true
+			if w := tune.retries[n-1]; wait == 0 || w < wait {
+				wait = w
+			}
+		}
+	}
+	if len(only) == 0 {
+		return
+	}
+	s.retryAt = time.Now().Add(wait)
+	s.retry = time.AfterFunc(wait, func() { s.Start(Request{AllowHTTP: allowHTTP, only: only}) })
+}
+
+func (s *Store) setProgress(path string, got, total int64) {
+	s.mu.Lock()
+	if s.progress != nil && s.busy[path] > 0 {
+		s.progress[path] = [2]int64{got, total}
+	}
+	s.mu.Unlock()
 }
 
 // Busy — идёт фоновое скачивание.
 func (s *Store) Busy() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.running
+	return s.running > 0
 }
 
 // Wait ждёт конца фонового скачивания.
 func (s *Store) Wait() {
 	s.mu.RLock()
-	idle, running := s.idle, s.running
+	idle, running := s.idle, s.running > 0
 	s.mu.RUnlock()
 	if running {
 		<-idle
@@ -326,8 +432,18 @@ type SourceStatus struct {
 	Used    int        `json:"used"`    // сколько категорий нужно правилам
 	Busy    bool       `json:"busy"`
 	Error   string     `json:"error,omitempty"`
+	Got     int64      `json:"got,omitempty"`   // сколько байт уже скачано
+	Total   int64      `json:"total,omitempty"` // из скольких (0 — сервер не сказал)
+	RetryAt *time.Time `json:"retry_at,omitempty"`
 	Site    FileStatus `json:"geosite"`
 	IP      FileStatus `json:"geoip"`
+}
+
+// sameError — у обоих файлов источника одна и та же ошибка: показать её достаточно один раз.
+func (s *Store) sameError(site, ip string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.fileErr[site] == s.fileErr[ip]
 }
 
 // Sources — встроенные источники и, если заданы, свои ссылки.
@@ -345,14 +461,33 @@ func (s *Store) Sources() []SourceStatus {
 		compactInfo(&st.Site, site)
 		compactInfo(&st.IP, ip)
 		s.mu.RLock()
-		st.Busy = s.busy[site] || s.busy[ip]
+		st.Busy = s.busy[site]+s.busy[ip] > 0
 		var errs []string
+		unknown := false
 		for _, f := range []struct{ kind, path string }{{"geosite", site}, {"geoip", ip}} {
+			if p, ok := s.progress[f.path]; ok {
+				st.Got += p[0]
+				st.Total += p[1]
+				unknown = unknown || p[1] <= 0
+			}
 			if e := s.fileErr[f.path]; e != "" {
+				if !s.retryAt.IsZero() && s.tries[f.path] <= len(tune.retries) {
+					at := s.retryAt
+					st.RetryAt = &at
+				}
 				errs = append(errs, f.kind+": "+e)
 			}
 		}
 		s.mu.RUnlock()
+		if unknown {
+			st.Total = 0
+		}
+		if !st.Busy {
+			st.Got, st.Total = 0, 0
+		}
+		if len(errs) == 2 && s.sameError(site, ip) {
+			errs = []string{strings.TrimPrefix(errs[0], "geosite: ")}
+		}
 		st.Error = strings.Join(errs, "; ")
 		out = append(out, st)
 	}
@@ -377,7 +512,10 @@ func (s *Store) RemoveSource(tag string) error {
 			return errors.New("источник нужен правилам: сначала уберите из них его условия")
 		}
 	}
-	if s.Busy() {
+	s.mu.RLock()
+	busy := s.busy[s.extraPath("geosite", tag)]+s.busy[s.extraPath("geoip", tag)] > 0
+	s.mu.RUnlock()
+	if busy {
 		return errors.New("идёт скачивание баз, повторите позже")
 	}
 	s.mu.Lock()
@@ -389,6 +527,7 @@ func (s *Store) RemoveSource(tag string) error {
 		_ = os.Remove(catsPath(p))
 		s.mu.Lock()
 		delete(s.fileErr, p)
+		delete(s.tries, p)
 		s.mu.Unlock()
 	}
 	return nil

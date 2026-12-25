@@ -387,8 +387,10 @@ type Status struct {
 // Store — базы на диске и загруженные категории.
 type Store struct {
 	Dir string
-	// Client для скачивания (по умолчанию — с таймаутом 2 минуты).
+	// Client для скачивания (нужен тестам).
 	Client *http.Client
+	// Via — запасной путь скачивания через поднятый туннель (nil — такого сейчас нет).
+	Via func() *Route
 	// AllowLoopback — скачивать и с loopback-адресов (нужно только в тестах).
 	AllowLoopback bool
 	// MaxSize — предел размера файла базы.
@@ -406,14 +408,20 @@ type Store struct {
 
 	// OnDone вызывается после фонового скачивания (см. Start): done — сколько файлов обновлено.
 	OnDone func(done int, err error)
+	// OnFile вызывается, как только скачался один файл: правилам не нужно ждать остальных.
+	OnFile func()
 
 	defSite, defIP string          // встроенный источник тегов без имени ("" — свои ссылки)
 	siteURL, ipURL string          // ссылки источника по умолчанию
 	opened         map[string]bool // источники, открытые в каталоге
-	busy           map[string]bool // файлы, которые сейчас скачиваются
+	busy           map[string]int  // файлы, которые сейчас скачиваются
+	locks          map[string]*sync.Mutex
 	fileErr        map[string]string
-	queue          []Request
-	running        bool
+	progress       map[string][2]int64 // скачано и всего, по файлам
+	tries          map[string]int      // неудач подряд, по файлам
+	retry          *time.Timer         // повтор после неудачи
+	retryAt        time.Time
+	running        int
 	idle           chan struct{}
 
 	keepFull  bool     // хранить базы целиком (см. compact.go)
@@ -581,30 +589,40 @@ func (s *Store) defaultPath(kind string) string {
 	return s.sitePath()
 }
 
+// fetch скачивает файл в dst. Обрывы переживает download, а если продолжить нельзя, файл качается
+// сначала (не больше трёх раз).
 func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) error {
 	if err := ValidURL(rawURL, allowHTTP); err != nil {
 		return err
 	}
-	client := s.httpClient(2*time.Minute, allowHTTP)
 	limit := s.MaxSize
 	if limit <= 0 {
 		limit = 128 << 20
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return err
+	d := &download{ctx: ctx, url: rawURL, direct: s.httpClient(0, allowHTTP, nil), note: func(got, total int64) { s.setProgress(dst, got, total) }}
+	if s.Via != nil {
+		d.other = func() *http.Client {
+			if r := s.Via(); r != nil {
+				return s.httpClient(0, allowHTTP, r)
+			}
+			return nil
+		}
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
+	defer d.close()
+	for try := 1; ; try++ {
+		err := s.save(d, limit, dst)
+		if err == nil || !errors.Is(err, errRestart) || try == 3 {
+			return err
+		}
+		d.close()
+		d.got, d.mark, d.fails, d.failed = 0, 0, 0, nil
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("ответ %d", resp.StatusCode)
-	}
+}
+
+func (s *Store) save(body io.Reader, limit int64, dst string) error {
 	if !s.keepFullOn() {
 		// компактно: в файл только категории из правил, база целиком на диск не пишется
-		_, err := writeCompact(resp.Body, limit, set(s.wanted(dst)), s.Dir, dst)
+		_, err := writeCompact(body, limit, set(s.wanted(dst)), s.Dir, dst)
 		return err
 	}
 	_ = os.Remove(catsPath(dst))
@@ -613,12 +631,12 @@ func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) e
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	n, err := io.Copy(tmp, io.LimitReader(resp.Body, limit+1))
+	n, err := io.Copy(tmp, io.LimitReader(body, limit+1))
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return err
+		return netErr(body, err)
 	}
 	if n > limit {
 		return fmt.Errorf("файл больше %d МБ", limit>>20)
@@ -629,6 +647,9 @@ func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) e
 	// проверка формата до замены рабочего файла
 	if _, err := scanFile(tmp.Name(), nil, nil); err != nil {
 		return err
+	}
+	if fileIsPage(tmp.Name()) {
+		return errPage
 	}
 	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
 		return err

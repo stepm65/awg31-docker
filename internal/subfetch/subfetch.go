@@ -269,21 +269,29 @@ func AddrForbidden(ip netip.Addr, allowLoopback bool) bool { return forbidden(ip
 func GuardedDialer(allowLoopback bool, purpose string) *net.Dialer {
 	return &net.Dialer{
 		Timeout: 10 * time.Second,
-		Control: func(_, address string, _ syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
-			ip, err := netip.ParseAddr(host)
-			if err != nil {
-				return err
-			}
-			if forbidden(ip, allowLoopback) {
-				return fmt.Errorf("адрес %s запрещён для %s", ip, purpose)
-			}
-			return nil
-		},
+		Control: func(_, address string, _ syscall.RawConn) error { return CheckAddr(address, allowLoopback, purpose) },
 	}
+}
+
+// ForbiddenError — соединение с этим адресом запрещено: повторять запрос незачем.
+type ForbiddenError string
+
+func (e ForbiddenError) Error() string { return string(e) }
+
+// CheckAddr проверяет адрес соединения «IP:порт» (см. GuardedDialer).
+func CheckAddr(address string, allowLoopback bool, purpose string) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return err
+	}
+	if forbidden(ip, allowLoopback) {
+		return ForbiddenError(fmt.Sprintf("адрес %s запрещён для %s", ip, purpose))
+	}
+	return nil
 }
 
 // ExplainNet оформляет сетевую ошибку запроса к host: убирает из неё полный URL
