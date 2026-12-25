@@ -741,6 +741,34 @@ func TestBackgroundRefreshKeepsDraft(t *testing.T) {
 	}
 }
 
+// Повтор ключа в словаре молча подменяет текст: так проверка обновлений отвечала «Туннель включён».
+func TestDictionaryKeysAreUnique(t *testing.T) {
+	raw, err := staticFS.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(raw), "ru: {")
+	ru, rest, ok := strings.Cut(rest, "\n  en: {")
+	en, _, ok2 := strings.Cut(rest, "\n};")
+	if !ok || !ok2 {
+		t.Fatal("словари не найдены")
+	}
+	text := regexp.MustCompile(`"(?:\\.|[^"\\])*"`)
+	key := regexp.MustCompile(`(?:^|[\s,])([A-Za-z_]\w*): ""`)
+	for name, dict := range map[string]string{"ru": ru, "en": en} {
+		seen := map[string]bool{}
+		for _, m := range key.FindAllStringSubmatch(text.ReplaceAllString(dict, `""`), -1) {
+			if seen[m[1]] {
+				t.Errorf("%s: ключ %s повторяется", name, m[1])
+			}
+			seen[m[1]] = true
+		}
+		if len(seen) < 500 {
+			t.Errorf("%s: найдено только %d ключей", name, len(seen))
+		}
+	}
+}
+
 func TestStaticCodeIsCSPClean(t *testing.T) {
 	for _, name := range []string{"static/app.js", "static/index.html", "static/app.css", "static/services.js", "static/rules.js"} {
 		raw, err := staticFS.ReadFile(name)
