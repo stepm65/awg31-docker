@@ -70,3 +70,16 @@ func TestAsciiWriterTranslatesKnownMessagesBeforeTransliterating(t *testing.T) {
 		t.Fatalf("получено %q, ожидалось %q", buf.String(), want)
 	}
 }
+
+func TestParseOffset(t *testing.T) {
+	for in, want := range map[string]int{"25200": 25200, "4294949296": -18000, "+07:00": 25200, "-03:30": -12600, "0": 0, "05:45:00": 20700} {
+		if got, ok := parseOffset(in); !ok || got != want {
+			t.Errorf("%q: %d %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{"", "Asia/Novosibirsk", "99:00", "1e3", "999999"} {
+		if _, ok := parseOffset(in); ok {
+			t.Errorf("%q принято", in)
+		}
+	}
+}

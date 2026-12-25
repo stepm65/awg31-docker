@@ -1,10 +1,11 @@
 # ============================================================================
-#  install-container.rsc — установка awg31 обычным контейнером RouterOS (без /app).
+#  install-container.rsc — установка awg31 обычным контейнером RouterOS (без /app), без вопросов.
+#  Установка с меню, где всё можно выбрать: install.rsc (он вызывает этот файл).
 #  arm64, arm (ARMv7) и x86_64 (CHR), RouterOS 7.20+. Повторный запуск ничего не дублирует.
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.9.19/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -16,10 +17,12 @@
 #    (CHR: выключить и включить ВМ); пакет container — Extra packages с mikrotik.com/download.
 #
 #  Параметры (необязательные) задаются переменными ПЕРЕД запуском, файл править не нужно:
-#    :global AWG31DISK "usb1"        диск для образа и данных (слот из /disk/print); "" — внутренняя
-#                                    память. По умолчанию auto: первый диск не tmpfs со 100 МиБ и
-#                                    более свободного места, иначе внутренняя память (NAND изнашивается)
-#    :global AWG31TAR "awg31-0.9.19-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#    :global AWG31DISK "usb1"        диск для образа и данных (слот из /disk/print); "" — встроенная
+#                                    память; "ram" — образ в оперативной памяти, на встроенной только
+#                                    настройки (после перезагрузки образ скачивается снова сам).
+#                                    По умолчанию auto: где контейнер стоит сейчас, иначе первый диск
+#                                    не tmpfs со 100 МиБ свободного места, иначе встроенная память
+#    :global AWG31TAR "awg31-0.10.0-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
 #                                    уже лежащий на роутере (скачайте его на компьютере со страницы
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
@@ -28,6 +31,14 @@
 #    :global AWG31UPGRADE true       обновить существующий контейнер образом из реестра
 #    :global AWG31KEEPTAR true       не удалять .tar после распаковки (нужно, если root-dir на tmpfs)
 #    :global AWG31PRIVILEGED false   не включать привилегированный режим (по умолчанию включён на 7.24+)
+#    :global AWG31NAME "awg31"       имя контейнера (до 10 знаков); veth — veth-<имя>
+#    :global AWG31NET "10.99.0.0/30" подсеть контейнера: роутер .1, контейнер .2
+#    :global AWG31V6 "off"           без IPv6 (само, если IPv6 на роутере выключен)
+#    :global AWG31DNS "1.1.1.1"      DNS самого контейнера
+#    :global AWG31PORT "8443"        порт консоли
+#    :global AWG31MEM "64"           мягкий предел памяти, МиБ
+#    :global AWG31TZ "UTC"           время журнала по UTC (по умолчанию — часовой пояс роутера)
+#    :global AWG31BOOT "no"          не запускать после перезагрузки роутера
 #    :global AWG31NOSETUP true       не применять правила роутера (потом /import router-setup.rsc)
 #    :global AWG31LOCALSETUP true    применить router-setup.rsc из Files (свою правку) вместо копии контейнера
 #    режим правил — те же переменные, что у router-setup.rsc: AWG31ALL, AWG31LIST, AWG31IIFLIST, AWG31LAST
@@ -59,11 +70,31 @@
 }
 
 {
+# Настройки, выбранные в меню install.rsc, лежат в /system/script "awg31-settings"; то, что задано
+# переменной перед запуском, важнее их.
+:if ([:len [/system/script/find name="awg31-settings"]] > 0) do={
+  :do {
+    :local saved [:parse [/system/script/get [find name="awg31-settings"] source]]
+    $saved
+  } on-error={ :put "WARNING: /system/script awg31-settings could not be read, using defaults" }
+}
+:global AWG31NAME
+:local cname "awg31"
+:if ([:typeof $AWG31NAME] = "str") do={ :if ([:len $AWG31NAME] > 0) do={ :set cname $AWG31NAME } }
+:local vname ("veth-" . $cname)
+:global AWG31PREFIX
+:local pfx "awg31_"
+:if ([:typeof $AWG31PREFIX] = "str") do={ :if ([:len $AWG31PREFIX] > 0) do={ :set pfx $AWG31PREFIX } }
+# IPv6: если он выключен на роутере, в IPv6 ничего не создаём. Иначе — как задано (AWG31V6 "on"/"off").
+:global AWG31V6
+:local v6 true
+:if ([:typeof $AWG31V6] = "str") do={ :if ($AWG31V6 = "off") do={ :set v6 false } }
+:do { :if ([:tostr [/ipv6/settings/get disable-ipv6]] = "true") do={ :set v6 false } } on-error={ :set v6 false }
 # --- Параметры ---
 # Значения по умолчанию подходят большинству; менять их нужно переменными перед запуском (см. выше):
 # команда `:local x ...` в консоли в импортируемый скрипт не передаётся, а :global — передаётся.
 # Сообщения скрипта на английском: терминалы RouterOS (SSH, serial) часто не выводят кириллицу.
-# Диск: auto (внешний, если есть), "" — внутренняя память (нужно около 60 МиБ свободного места:
+# Диск: auto (внешний, если есть), "" — внутренняя память (нужно около 35 МиБ свободного места:
 # образ после распаковки ~35 МиБ плюс .tar). RAM-диск: `/disk/add type=tmpfs tmpfs-max-size=100M`
 # (появится tmp1), :global AWG31DISK "tmp1", :global AWG31DATADIR "awg31/data" (данные остаются на
 # флеш); после перезагрузки роутера содержимое tmp1 пропадает: `/container/remove [find name=awg31]`
@@ -80,12 +111,12 @@
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.9.19"
+:local ver "0.10.0"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.9.19"
+:local image "ghcr.io/stepm65/awg31-docker:0.10.0"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
@@ -118,13 +149,48 @@
 :if (!$rstop && ($rpart = 1) && ([:len $rnum] > 0)) do={ :set rmin [:tonum $rnum] }
 :local privOK (($rmaj > 7) || (($rmaj = 7) && ($rmin >= 24)))
 # Адреса veth: контейнер .2, роутер .1.
-:local cip "192.168.253.2"
-:local rip "192.168.253.1"
-# IPv6 внутри veth (ULA). Тот же адрес контейнер выведет сам, если на veth нет IPv6.
-:local cip6 "fd00:192:168:253::2"
-:local rip6 "fd00:192:168:253::1"
+# Подсеть задаётся переменной AWG31NET ("адрес/маска"); из неё берутся первые два адреса.
+:global AWG31NET
+:local net "192.168.253.0/30"
+:if ([:typeof $AWG31NET] = "str") do={ :if ([:len $AWG31NET] > 0) do={ :set net $AWG31NET } }
+:local nsl [:find $net "/"]
+:if ([:typeof $nsl] != "num") do={ :error ("AWG31NET: " . $net . " is not a subnet like 192.168.253.0/30. Nothing was changed") }
+:local nlen [:tonum [:pick $net ($nsl + 1) [:len $net]]]
+:local nip [:toip [:pick $net 0 $nsl]]
+:if (([:typeof $nip] != "ip") || ([:typeof $nlen] != "num") || ($nlen < 8) || ($nlen > 30)) do={ :error ("AWG31NET: " . $net . " is not a subnet from /8 to /30. Nothing was changed") }
+:local nbase ($nip & (255.255.255.255 << (32 - $nlen)))
+:local rip [:tostr ($nbase + 1)]
+:local cip [:tostr ($nbase + 2)]
+# IPv6 внутри veth (ULA) выводится из IPv4: 192.168.253.2 -> fd00:192:168:253::2. Тот же адрес
+# контейнер выведет сам, если на veth нет IPv6, и его же ждёт router-setup.rsc.
+:local ula do={
+  :local a [:find $1 "."]
+  :local b [:find $1 "." ($a + 1)]
+  :local c [:find $1 "." ($b + 1)]
+  :return ("fd00:" . [:pick $1 0 $a] . ":" . [:pick $1 ($a + 1) $b] . ":" . [:pick $1 ($b + 1) $c] . "::" . [:pick $1 ($c + 1) [:len $1]])
+}
+:local cip6 [$ula $cip]
+:local rip6 [$ula $rip]
+:global AWG31DNS
 :local dns "1.1.1.1"
-# Состояние контейнера awg31 одним словом: none (нет), busy (качается или распаковывается),
+:if ([:typeof $AWG31DNS] = "str") do={ :if ([:len $AWG31DNS] > 0) do={ :set dns $AWG31DNS } }
+:global AWG31PORT
+:local port "8443"
+:if ([:typeof $AWG31PORT] = "str") do={ :if ([:len $AWG31PORT] > 0) do={ :set port $AWG31PORT } }
+:global AWG31MEM
+:local mem "64"
+:if ([:typeof $AWG31MEM] = "str") do={ :if ([:len $AWG31MEM] > 0) do={ :set mem $AWG31MEM } }
+:global AWG31TZ
+:local tz "UTC"
+:local tzoff "0"
+:do { :set tz [:tostr [/system/clock/get time-zone-name]]; :set tzoff [:tostr [/system/clock/get gmt-offset]] } on-error={}
+:if ([:typeof $AWG31TZ] = "str") do={ :if (($AWG31TZ = "UTC") || ($AWG31TZ = "utc")) do={ :set tz "UTC"; :set tzoff "0" } }
+:global AWG31BOOT
+:local boot "yes"
+:if ([:typeof $AWG31BOOT] = "str") do={ :if ($AWG31BOOT = "no") do={ :set boot "no" } }
+# RAM-диск для временных файлов контейнера (и для образа в режиме "ram")
+:local ramslot "awg31ram"
+# Состояние контейнера одним словом: none (нет), busy (качается или распаковывается),
 # stopped, running, failed, other. Читаем print as-value: на проверенном CHR в нём нет поля status,
 # состояние лежит в флагах: downloading/extracting (идёт загрузка), stopped (остановлен),
 # download/extract failed (загрузка не удалась, причина в поле about); у работающего контейнера
@@ -132,8 +198,9 @@
 # версии RouterOS. Поиск по status= через find на CHR ничего не находил.
 # (Результат копится в переменной и возвращается в конце: :return внутри цикла ненадёжен.)
 :local cstate do={
+  :local cn $1
   :local st "none"
-  :foreach r in=[/container/print as-value where name="awg31"] do={
+  :foreach r in=[/container/print as-value where name=$cn] do={
     :set st "running"
     :local s ""
     :local fstop ""
@@ -157,25 +224,28 @@
 # Значения читаем через :tostr после проверки на nil, как флаги: проверка [:typeof ...] = "str"
 # для about на CHR давала пустой результат.
 :local cabout do={
+  :local cn $1
   :local t ""
-  :foreach r in=[/container/print as-value where name="awg31"] do={
+  :foreach r in=[/container/print as-value where name=$cn] do={
     :if ([:typeof ($r->"about")] != "nil") do={ :set t [:tostr ($r->"about")] }
   }
   :return $t
 }
-# Остановить и удалить контейнер awg31 вместе с распакованным образом ($1 — каталог base).
+# Остановить и удалить контейнер вместе с распакованным образом ($1 — каталог base).
 :local cdrop do={
-  :do { /container/stop [find name="awg31"] } on-error={}
-  :do { /container/remove [find name="awg31"] } on-error={}
+  :local cn $2
+  :do { /container/stop [find name=$cn] } on-error={}
+  :do { /container/remove [find name=$cn] } on-error={}
   :local w 0
-  :while (([:len [/container/find name="awg31"]] > 0) && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+  :while (([:len [/container/find name=$cn]] > 0) && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
   :do { /file/remove [find name=($1 . "/root")] } on-error={}
 }
 # true, если образ контейнера уже загружен: у контейнера из реестра поле tag пусто, пока идёт загрузка
 # (и остаётся пустым, если загрузка не удалась), а после неё содержит имя образа.
 :local chasimage do={
+  :local cn $1
   :local ok false
-  :foreach r in=[/container/print as-value where name="awg31"] do={
+  :foreach r in=[/container/print as-value where name=$cn] do={
     :local t ""
     :if ([:typeof ($r->"tag")] != "nil") do={ :set t [:tostr ($r->"tag")] }
     :if ([:len $t] > 0) do={ :set ok true }
@@ -195,6 +265,26 @@
 :do { :if ([:tostr [/system/device-mode/get fetch]] = "false") do={ :set fetchOff true } } on-error={}
 :if ($fetchOff) do={
   :put "WARNING: device-mode fetch is off: the router cannot take router-setup.rsc from the container. Either /system/device-mode/update fetch=yes (confirm with the button or a power cycle), or upload router-setup.rsc from the release to Files"
+}
+# Контейнер уже стоит: без явного выбора остаёмся там же, где он сейчас (образ — по root-dir, данные —
+# по тому /data). Иначе новый диск на роутере увёл бы обновление от настроек и профилей.
+:local oldroot ""
+:local olddata ""
+:if ([:len [/container/find name=$cname]] > 0) do={
+  :do { :set oldroot [:tostr [/container/get [find name=$cname] root-dir]] } on-error={}
+  :do {
+    :foreach m in=[/container/mounts/find list=($cname . "-data")] do={
+      :if ([:tostr [/container/mounts/get $m dst]] = "/data") do={ :set olddata [:tostr [/container/mounts/get $m src]] }
+    }
+  } on-error={}
+  :if ([:pick $oldroot 0 1] = "/") do={ :set oldroot [:pick $oldroot 1 [:len $oldroot]] }
+  :local cut [:find $oldroot "awg31/root"]
+  :if (($disk = "auto") && ([:typeof $cut] = "num")) do={
+    :set disk ""
+    :if ($cut > 0) do={ :set disk [:pick $oldroot 0 ($cut - 1)] }
+    :if ($disk = $ramslot) do={ :set disk "ram" }
+    :put "place: the same as now"
+  }
 }
 # Диск auto: первый диск, который не tmpfs и где свободно не меньше 100 МиБ. Свойства читаются
 # осторожно: на разных версиях RouterOS набор полей /disk отличается, и нечитаемый диск пропускается.
@@ -218,21 +308,39 @@
     :put "no external disk with 100+ MiB free found: using the internal flash (:global AWG31DISK \"<slot>\" picks a disk, see /disk/print)"
   }
 }
-:local base "awg31"
+# Встроенная память: на моделях с каталогом flash только он переживает перезагрузку.
+:local flash ""
+:if ([:len [/file/find where name="flash"]] > 0) do={ :set flash "flash/" }
+:local ram ($disk = "ram")
+:if ($ram) do={ :set disk $ramslot }
+# Временные файлы контейнера при установке на встроенную память живут на RAM-диске.
+:local cache ""
+:if ($ram || ([:len $disk] = 0)) do={ :set cache $ramslot }
+:local base ($flash . "awg31")
 :if ([:len $disk] > 0) do={ :set base ($disk . "/awg31") }
 :local datapath ($base . "/data")
+:if ($ram) do={ :set datapath ($flash . "awg31/data") }
+:if ([:len $olddata] > 0) do={ :set datapath $olddata }
 :if ([:len $datadir] > 0) do={ :set datapath $datadir }
+# Образ в оперативной памяти: её должно хватать и роутеру.
+:if ($ram) do={
+  :local fm [/system/resource/get free-memory]
+  :if (($fm < 209715200) && ([:len [/container/find name=$cname]] = 0)) do={ :error ("the image in RAM needs 200 MiB of free memory, the router has " . ($fm / 1048576) . " MiB free. Nothing was changed") }
+}
 # Диск ищем в /disk, а не в /file: одноимённый обычный каталог (например usb1, оставшийся от неудачного
 # запуска) диском не является, и контейнер в нём создать нельзя.
-:if ([:len $disk] > 0) do={
+:if (([:len $disk] > 0) && !$ram) do={
   :local diskOk false
   :do { :if ([:len [/disk/find where slot=$disk]] > 0) do={ :set diskOk true } } on-error={ :set diskOk ([:len [/file/find name=$disk]] > 0) }
-  :if (!$diskOk) do={ :error ("disk " . $disk . " not found (see /disk/print). Use :global AWG31DISK \"\" for the internal storage or a slot from /disk/print; a RAM disk is /disk/add type=tmpfs tmpfs-max-size=100M, then :global AWG31DISK \"tmp1\"") }
+  :if (!$diskOk) do={ :error ("disk " . $disk . " not found (see /disk/print). Use :global AWG31DISK \"\" for the internal storage or a slot from /disk/print; \"ram\" keeps the image in RAM") }
 }
 :if ([:len $disk] = 0) do={
   :local free [/system/resource/get free-hdd-space]
   :put ("internal flash, free MiB: " . ($free / 1048576))
-  :if ($free < 62914560) do={ :error "less than 60 MiB free on internal flash: free some space, attach a USB disk (:global AWG31DISK \"<slot>\"), or use a RAM disk (see the header of this file)" }
+  :if ($free < 36700160) do={
+    :if ([:len [/container/find name=$cname]] = 0) do={ :error "less than 35 MiB free on internal flash: free some space, attach a USB disk (:global AWG31DISK \"<slot>\") or keep the image in RAM (:global AWG31DISK \"ram\")" }
+    :put "WARNING: less than 35 MiB free on internal flash: the new image may not fit"
+  }
 }
 :if (([:len $tarfile] > 0) && ([:len [/file/find name=$tarfile]] = 0)) do={ :error ("file " . $tarfile . " not found in /file: upload the archive or fix the path") }
 :if ([:len [/system/package/find name="container"]] = 0) do={ :error "container package is not installed (System -> Packages)" }
@@ -246,36 +354,36 @@
 :if ($arch = "arm") do={ :set atag "arm-v7" }
 :local reltar ("awg31-" . $ver . "-linux-" . $atag . ".tar")
 
-# Место на выбранном диске. При новой установке нужно 60 МиБ (распакованный образ, данные и запас);
+# Место на выбранном диске. При новой установке нужно 35 МиБ (распакованный образ, данные и запас);
 # при обновлении старый образ удаляется первым, поэтому только предупреждаем. Диск, который не
 # сообщает свободное место, пропускаем.
-:if ([:len $disk] > 0) do={
+:if (([:len $disk] > 0) && !$ram) do={
   :local dfree ""
   :do { :set dfree [:tonum [/disk/get [find where slot=$disk] free]] } on-error={}
   :if ([:typeof $dfree] = "num") do={
     :put ("disk " . $disk . ", free MiB: " . ($dfree / 1048576))
-    :if ($dfree < 62914560) do={
-      :if ([:len [/container/find name="awg31"]] = 0) do={
-        :error ("less than 60 MiB free on disk " . $disk . ": free some space or pick another disk (:global AWG31DISK \"<slot>\", see /disk/print). Nothing was changed")
+    :if ($dfree < 36700160) do={
+      :if ([:len [/container/find name=$cname]] = 0) do={
+        :error ("less than 35 MiB free on disk " . $disk . ": free some space or pick another disk (:global AWG31DISK \"<slot>\", see /disk/print). Nothing was changed")
       }
-      :put ("WARNING: less than 60 MiB free on disk " . $disk . ": the new image may not fit")
+      :put ("WARNING: less than 35 MiB free on disk " . $disk . ": the new image may not fit")
     }
   }
 }
 # Подсеть veth не должна пересекаться с адресами на других интерфейсах: иначе роутер отправит ответы
 # контейнеру не туда. Считаем по маске: адрес контейнера попадает в чужую сеть или чужой адрес лежит
-# в нашей /30. Отключённые адреса не мешают. Строку, которую не удалось разобрать, пропускаем.
+# в нашей подсети. Отключённые адреса не мешают. Строку, которую не удалось разобрать, пропускаем.
 :local clash ""
 :foreach a in=[/ip/address/find where disabled=no] do={
   :do {
     :local aif [:tostr [/ip/address/get $a interface]]
     :local adr [:tostr [/ip/address/get $a address]]
     :local sl [:find $adr "/"]
-    :if (($aif != "veth-awg31") && ([:typeof $sl] = "num")) do={
+    :if (($aif != $vname) && ([:typeof $sl] = "num")) do={
       :local aip [:toip [:pick $adr 0 $sl]]
       :local alen [:tonum [:pick $adr ($sl + 1) [:len $adr]]]
       :if (($alen > 0) && ($alen <= 32)) do={
-        :if ($alen > 30) do={ :set alen 30 }
+        :if ($alen > $nlen) do={ :set alen $nlen }
         :local amask (255.255.255.255 << (32 - $alen))
         :if (($aip & $amask) = ([:toip $cip] & $amask)) do={ :set clash ($adr . " on " . $aif) }
       }
@@ -283,48 +391,111 @@
   } on-error={}
 }
 :if ([:len $clash] > 0) do={
-  :error ("the container subnet " . $rip . "/30 overlaps with " . $clash . ": remove or change that address, then run the script again. Nothing was changed")
+  :error ("the container subnet " . $net . " overlaps with " . $clash . ": choose another one (:global AWG31NET \"10.99.0.0/30\") or remove that address, then run the script again. Nothing was changed")
 }
 
-# --- 1. veth и адрес роутера ---
-:if ([:len [/interface/veth/find name="veth-awg31"]] = 0) do={
-  /interface/veth/add name="veth-awg31" address=($cip . "/30," . $cip6 . "/64") gateway=$rip gateway6=$rip6
-  :put "+ veth-awg31 (IPv4 + IPv6)"
+# --- 1. RAM-диск, veth и адрес роутера ---
+# RAM-диск: размер — это предел, память занимает только то, что в нём лежит.
+:if ([:len $cache] > 0) do={
+  :local ramsize "32M"
+  :if ($ram) do={ :set ramsize "96M" }
+  :if ([:len [/disk/find where slot=$ramslot]] = 0) do={
+    :do {
+      /disk/add type=tmpfs tmpfs-max-size=$ramsize slot=$ramslot
+      :delay 2s
+      :put ("+ RAM disk " . $ramslot . " for temporary files (up to " . $ramsize . ")")
+    } on-error={}
+  } else={
+    :do { /disk/set [find where slot=$ramslot] tmpfs-max-size=$ramsize } on-error={}
+  }
+  :if ([:len [/disk/find where slot=$ramslot]] = 0) do={
+    :if ($ram) do={ :error "could not create a RAM disk: choose another place (:global AWG31DISK)" }
+    :put "WARNING: no RAM disk, temporary files will be written to the internal storage"
+    :set cache ""
+  }
 }
-:if ([:len [/ip/address/find interface="veth-awg31"]] = 0) do={
-  /ip/address/add address=($rip . "/30") interface="veth-awg31"
-  :put ("+ router address " . $rip . "/30")
+:put "[1/4] network"
+:local vaddr ($cip . "/" . $nlen)
+:if ($v6) do={ :set vaddr ($vaddr . "," . $cip6 . "/64") }
+:if ([:len [/interface/veth/find name=$vname]] = 0) do={
+  :if ($v6) do={
+    /interface/veth/add name=$vname address=$vaddr gateway=$rip gateway6=$rip6
+  } else={
+    /interface/veth/add name=$vname address=$vaddr gateway=$rip
+  }
+  :put ("+ " . $vname . " " . $vaddr)
+} else={
+  # Подсеть или IPv6 поменялись: перенастраиваем тот же veth
+  :local have ""
+  :foreach e in=[:toarray [/interface/veth/get [find name=$vname] address]] do={
+    :if ([:len $have] > 0) do={ :set have ($have . ",") }
+    :set have ($have . [:tostr $e])
+  }
+  :if ($have != $vaddr) do={
+    /interface/veth/set [find name=$vname] address=$vaddr gateway=$rip
+    :if ($v6) do={ :do { /interface/veth/set [find name=$vname] gateway6=$rip6 } on-error={} } else={ :do { /interface/veth/set [find name=$vname] !gateway6 } on-error={} }
+    :put ("+ " . $vname . " is now " . $vaddr)
+  }
+}
+:local raddr ($rip . "/" . $nlen)
+:if ([:len [/ip/address/find interface=$vname]] = 0) do={
+  /ip/address/add address=$raddr interface=$vname
+  :put ("+ router address " . $raddr)
+} else={
+  :local aid [:pick [/ip/address/find interface=$vname] 0]
+  :if ([:tostr [/ip/address/get $aid address]] != $raddr) do={
+    /ip/address/set $aid address=$raddr
+    :put ("+ router address is now " . $raddr)
+  }
 }
 :do {
-  :if ([:len [/ipv6/address/find interface="veth-awg31"]] = 0) do={
-    /ipv6/address/add address=($rip6 . "/64") interface="veth-awg31" advertise=no
-    :put ("+ router IPv6 " . $rip6 . "/64")
+  :local a6 [/ipv6/address/find interface=$vname dynamic=no]
+  :if ($v6) do={
+    :local want6 ($rip6 . "/64")
+    :if ([:len $a6] = 0) do={
+      /ipv6/address/add address=$want6 interface=$vname advertise=no
+      :put ("+ router IPv6 " . $want6)
+    } else={
+      :if ([:tostr [/ipv6/address/get [:pick $a6 0] address]] != $want6) do={ /ipv6/address/set [:pick $a6 0] address=$want6 }
+    }
+  } else={
+    :if ([:len $a6] > 0) do={ /ipv6/address/remove $a6; :put "- IPv6 is off: the address on the container interface is removed" }
   }
-} on-error={ :put "IPv6 is disabled on the router: the container will use IPv4 only" }
+} on-error={}
 
 # --- 2. Переменные окружения (список awg31 пересоздаётся целиком) ---
-/container/envs/remove [find list="awg31"]
-/container/envs/add list="awg31" key="TZ" value="UTC"
-/container/envs/add list="awg31" key="UI_TLS" value="auto"
-/container/envs/add list="awg31" key="UI_TLS_SANS" value=$cip
-/container/envs/add list="awg31" key="AWG_AUTO_ROUTE" value="on"
-/container/envs/add list="awg31" key="AWG_KILLSWITCH" value="on"
-/container/envs/add list="awg31" key="AWG_ENABLE_IPV6" value="on"
-/container/envs/add list="awg31" key="HEALTH_LISTEN" value=":8081"
-/container/envs/add list="awg31" key="HEALTH_MAX_HANDSHAKE_SEC" value="180"
-/container/envs/add list="awg31" key="DNS_ENABLE" value="on"
-/container/envs/add list="awg31" key="GOMEMLIMIT" value="64MiB"
+:local v6env "off"
+:if ($v6) do={ :set v6env "on" }
+/container/envs/remove [find list=$cname]
+/container/envs/add list=$cname key="TZ" value=$tz
+/container/envs/add list=$cname key="TZ_OFFSET" value=$tzoff
+/container/envs/add list=$cname key="UI_LISTEN" value=(":" . $port)
+/container/envs/add list=$cname key="UI_TLS" value="auto"
+/container/envs/add list=$cname key="UI_TLS_SANS" value=$cip
+/container/envs/add list=$cname key="AWG_AUTO_ROUTE" value="on"
+/container/envs/add list=$cname key="AWG_KILLSWITCH" value="on"
+/container/envs/add list=$cname key="AWG_ENABLE_IPV6" value=$v6env
+/container/envs/add list=$cname key="HEALTH_LISTEN" value=":8081"
+/container/envs/add list=$cname key="HEALTH_MAX_HANDSHAKE_SEC" value="180"
+/container/envs/add list=$cname key="DNS_ENABLE" value="on"
+/container/envs/add list=$cname key="GOMEMLIMIT" value=($mem . "MiB")
+:if ([:len $cache] > 0) do={
+  /container/envs/add list=$cname key="CACHE_DIR" value="/cache"
+  /container/envs/add list=$cname key="RUN_DIR" value="/cache/run"
+}
 
 # --- 3. Том для данных (профили, пароль, сертификат); пересоздаётся, чтобы подхватить новый путь ---
-/container/mounts/remove [find list="awg31-data"]
-/container/mounts/add list="awg31-data" src=$datapath dst="/data"
+/container/mounts/remove [find list=($cname . "-data")]
+/container/mounts/add list=($cname . "-data") src=$datapath dst="/data"
+:if ([:len $cache] > 0) do={ /container/mounts/add list=($cname . "-data") src=($cache . "/cache") dst="/cache" }
 
 # --- 4. Контейнер ---
+:put "[2/4] image, about 8 MiB"
 # Контейнер от прошлой неудачной загрузки (флаг download/extract failed) не оставляем: удаляем и
 # создаём заново, иначе повторный запуск «сохранил бы» нерабочий контейнер.
-:if (([:len [/container/find name="awg31"]] > 0) && ([$cstate] = "failed")) do={
-  :put ("the previous download of the image failed (" . [$cabout] . "): removing that container and trying again")
-  $cdrop $base
+:if (([:len [/container/find name=$cname]] > 0) && ([$cstate $cname] = "failed")) do={
+  :put ("the previous download of the image failed (" . [$cabout $cname] . "): removing that container and trying again")
+  $cdrop $base $cname
 }
 # Обновление: если контейнер уже есть, а задан .tar (или :global AWG31UPGRADE true для образа
 # из реестра), старый контейнер останавливается и удаляется, затем ставится новый образ.
@@ -333,36 +504,39 @@
 :local upgrade false
 :if ([:typeof $AWG31UPGRADE] = "bool") do={ :set upgrade $AWG31UPGRADE }
 :if ([:len $tarfile] > 0) do={ :set upgrade true }
-:if (([:len [/container/find name="awg31"]] > 0) && $upgrade) do={
-  :put "upgrade: stopping the old container awg31 (data in /data is kept)"
-  :do { /container/stop [find name="awg31"] } on-error={}
+:if (([:len [/container/find name=$cname]] > 0) && $upgrade) do={
+  :put ("upgrade: stopping the old container " . $cname . " (data in /data is kept)")
+  :do { /container/stop [find name=$cname] } on-error={}
   :local w 0
-  :while ((([$cstate] = "running") || ([$cstate] = "busy")) && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
-  /container/remove [find name="awg31"]
+  :while ((([$cstate $cname] = "running") || ([$cstate $cname] = "busy")) && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+  /container/remove [find name=$cname]
   :set w 0
-  :while (([:len [/container/find name="awg31"]] > 0) && $w < 30) do={ :delay 2s; :set w ($w + 1) }
+  :while (([:len [/container/find name=$cname]] > 0) && $w < 30) do={ :delay 2s; :set w ($w + 1) }
   :do { /file/remove [find name=($base . "/root")] } on-error={}
   :delay 2s
-  :put "- old container awg31 removed"
+  :put ("- old container " . $cname . " removed")
 }
-:if (([:len [/container/find name="awg31"]] > 0) && !$upgrade) do={
-  :put "container awg31 already exists and is kept as is. To upgrade: set :global AWG31TAR to the new .tar (or :global AWG31UPGRADE true for the registry image) and run the script again"
+:if (([:len [/container/find name=$cname]] > 0) && !$upgrade) do={
+  :put ("container " . $cname . " already exists and is kept as is. To upgrade: set :global AWG31TAR to the new .tar (or :global AWG31UPGRADE true for the registry image) and run the script again")
 }
 # Контейнер уже есть и обновление не запрошено — оставляем как есть. Иначе создаём; образ берётся
 # из реестра ghcr.io или из .tar, указанного в AWG31TAR. Скачивать .tar из релиза GitHub с самого
 # роутера нельзя: ответ github.com содержит заголовок больше, чем принимает /tool/fetch.
+# Образ в оперативной памяти после перезагрузки ещё не на месте: его вернёт и запустит планировщик.
+:local onboot $boot
+:if ($ram) do={ :set onboot "no" }
 :local useTar ([:len $tarfile] > 0)
-:local ready ([:len [/container/find name="awg31"]] > 0)
+:local ready ([:len [/container/find name=$cname]] > 0)
 :if (!$ready) do={
   # Ошибка /container/add (имя параметра, диск, образ) останавливает скрипт с сообщением RouterOS.
   :if ($useTar) do={
-    /container/add name="awg31" file=$tarfile interface="veth-awg31" root-dir=($base . "/root") \
-      envlist="awg31" mountlists="awg31-data" hostname="awg31" dns=$dns start-on-boot=yes logging=yes
+    /container/add name=$cname file=$tarfile interface=$vname root-dir=($base . "/root") \
+      envlist=$cname mountlists=($cname . "-data") hostname=$cname dns=$dns start-on-boot=$onboot logging=yes
   } else={
-    /container/add name="awg31" remote-image=$image interface="veth-awg31" root-dir=($base . "/root") \
-      envlist="awg31" mountlists="awg31-data" hostname="awg31" dns=$dns start-on-boot=yes logging=yes
+    /container/add name=$cname remote-image=$image interface=$vname root-dir=($base . "/root") \
+      envlist=$cname mountlists=($cname . "-data") hostname=$cname dns=$dns start-on-boot=$onboot logging=yes
   }
-  :put "+ container awg31 added (downloading and unpacking the image can take a few minutes)"
+  :put ("+ container " . $cname . " added (downloading and unpacking the image can take a few minutes)")
 
   # --- 5. Дождаться распаковки ---
   # Из реестра образ обычно скачивается за секунды. Загрузка считается неудавшейся, если контейнер
@@ -373,11 +547,11 @@
   :local seenBusy false
   :while ($state = "busy" && $tries < 120) do={
     :do {
-      :local cs [$cstate]
+      :local cs [$cstate $cname]
       :if ($cs = "busy") do={ :set seenBusy true; :set idle 0 }
       :if ($cs = "failed") do={ :set state "failed" }
       :local stable ($seenBusy || ($tries >= 2))
-      :if ((($cs = "running") || ($cs = "stopped")) && ($useTar || [$chasimage]) && $stable) do={ :set state "ready" }
+      :if ((($cs = "running") || ($cs = "stopped")) && ($useTar || [$chasimage $cname]) && $stable) do={ :set state "ready" }
       :if (($state = "busy") && !$useTar && ($cs = "stopped")) do={ :set idle ($idle + 1) }
       :if (($state = "busy") && ($idle >= 6)) do={ :set state "failed" }
       :if (($state = "busy") && ($cs = "none")) do={ :set state "failed" }
@@ -392,9 +566,9 @@
     }
   }
   :if ($state = "failed") do={
-    :local why [$cabout]
+    :local why [$cabout $cname]
     :if ([:len $why] = 0) do={ :set why "no reason given, see /log/print where topics~\"container\"" }
-    $cdrop $base
+    $cdrop $base $cname
     :if ($useTar) do={ :error ("the container did not unpack from the archive: " . $why) }
     :error ("the image did not download from the registry ghcr.io: " . $why . ". If the router cannot reach ghcr.io (/ping ghcr.io), download " . $reltar . " from https://github.com/stepm65/awg31-docker/releases/tag/v" . $ver . " on a computer, upload it to Files and run :global AWG31TAR \"" . $reltar . "\" and /import install-container.rsc")
   }
@@ -402,6 +576,25 @@
   :set ready true
 }
 :if (!$ready) do={ :error "the container could not be created: check /container/print and the log" }
+
+# Образ в оперативной памяти после перезагрузки пропадает: планировщик ставит его заново этим же
+# скриптом (копия лежит на встроенной памяти). Пока образа нет, трафик из списка не уходит мимо VPN.
+:local self ($flash . "awg31-install.rsc")
+:do { /system/scheduler/remove [find name="awg31-boot"] } on-error={}
+:if ($ram) do={
+  :if ([:len [/file/find name=$self]] = 0) do={
+    :do { /tool/fetch url=("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/install-container.rsc") dst-path=$self check-certificate=yes-without-crl } on-error={}
+  }
+  :if ([:len [/file/find name=$self]] > 0) do={
+    :if ($boot = "yes") do={
+      /system/scheduler/add name="awg31-boot" start-time=startup comment="awg31: puts the image back into RAM after a reboot" \
+        on-event=(":global AWG31UPGRADE true; :global AWG31DISK \"ram\"; :local n 0; :local ok false; :while (!\$ok && (\$n < 20)) do={ :delay 30s; :set n (\$n + 1); :do { /import file-name=" . $self . "; :set ok true } on-error={ :log warning \"awg31: the image is not back yet, will try again\" } }; :global AWG31UPGRADE; :set AWG31UPGRADE")
+      :put "+ scheduler awg31-boot: the image comes back by itself after a reboot"
+    }
+  } else={
+    :put "WARNING: could not save awg31-install.rsc: after a reboot run the installation again"
+  }
+}
 
 # Токен первичной настройки появится в журнале после запуска: запоминаем, сколько записей было.
 :local tokensBefore [:len [/log/find where message~"SETUP TOKEN"]]
@@ -411,32 +604,33 @@
 :if ($wantPriv && !$privOK) do={
   :put ("RouterOS " . $rosv . " has no privileged mode for containers (7.24+): the container runs unprivileged")
 }
-:if ($wantPriv && $privOK && ([:len [/container/find name="awg31"]] > 0)) do={
+:if ($wantPriv && $privOK && ([:len [/container/find name=$cname]] > 0)) do={
   :local isPriv ""
-  :foreach r in=[/container/print as-value where name="awg31"] do={
+  :foreach r in=[/container/print as-value where name=$cname] do={
     :if ([:typeof ($r->"privileged")] != "nil") do={ :set isPriv [:tostr ($r->"privileged")] }
   }
   :if (($isPriv != "true") && ($isPriv != "yes")) do={
-    :if ([$cstate] = "running") do={
+    :if ([$cstate $cname] = "running") do={
       :put "stopping the container to switch it to privileged mode ..."
-      :do { /container/stop [find name="awg31"] } on-error={}
+      :do { /container/stop [find name=$cname] } on-error={}
       :local w 0
-      :while (([$cstate] != "stopped") && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+      :while (([$cstate $cname] != "stopped") && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
     }
     :do {
-      :local setPriv [:parse "/container/set awg31 privileged=yes"]
+      :local setPriv [:parse ("/container/set " . $cname . " privileged=yes")]
       $setPriv
-      :put "+ container awg31: privileged=yes"
-    } on-error={ :put "could not set privileged=yes: run /container/stop awg31; /container/set awg31 privileged=yes; /container/start awg31" }
+      :put ("+ container " . $cname . ": privileged=yes")
+    } on-error={ :put ("could not set privileged=yes: run /container/stop " . $cname . "; /container/set " . $cname . " privileged=yes; /container/start " . $cname) }
   } else={
-    :put "container awg31 already runs in privileged mode"
+    :put ("container " . $cname . " already runs in privileged mode")
   }
 }
 :if (!$wantPriv) do={ :put "privileged mode is off (AWG31PRIVILEGED false)" }
-:do { /container/start [find name="awg31"] } on-error={ :put "the container is already running or not ready yet: check /container/print, then /container/start awg31" }
+:put "[3/4] starting"
+:do { /container/start [find name=$cname] } on-error={ :put "the container is already running or not ready yet: check /container/print, then /container/start it" }
 :local rw 0
-:while (([$cstate] != "running") && ($rw < 10)) do={ :delay 2s; :set rw ($rw + 1) }
-:if ([$cstate] != "running") do={ :put "the container is not running yet: check /container/print and /log/print where topics~\"container\"" }
+:while (([$cstate $cname] != "running") && ($rw < 10)) do={ :delay 2s; :set rw ($rw + 1) }
+:if ([$cstate $cname] != "running") do={ :put "the container is not running yet: check /container/print and /log/print where topics~\"container\"" }
 
 # --- 5a. Удалить .tar после распаковки ---
 # Образ уже распакован в root-dir, архив больше не нужен и занимает столько же флеш-памяти.
@@ -445,7 +639,7 @@
 :local keeptar false
 :if ([:typeof $AWG31KEEPTAR] = "bool") do={ :set keeptar $AWG31KEEPTAR }
 :if (($useTar) && !$keeptar) do={
-  :local cs2 [$cstate]
+  :local cs2 [$cstate $cname]
   :local unpacked (($cs2 = "running") || ($cs2 = "stopped"))
   :if ($unpacked && ([:len [/file/find name=$tarfile]] > 0)) do={
     :local freed ""
@@ -458,6 +652,7 @@
 }
 
 # --- 6. Правила роутера (router-setup.rsc) ---
+:put "[4/4] router rules"
 # После переустановки (uninstall.rsc убирает правила awg31_*) без них у контейнера нет интернета.
 # router-setup.rsc идемпотентен и берёт настройки из тех же :global (AWG31ALL, AWG31LIST и др.).
 # Источник: копия, которую отдаёт запущенный контейнер: её версия всегда совпадает с образом, и
@@ -492,7 +687,7 @@
     :if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set q ($q . "&list=" . $AWG31LIST) } }
     :if ([:typeof $AWG31IIFLIST] = "str") do={ :if ([:len $AWG31IIFLIST] > 0) do={ :set q ($q . "&iif=" . $AWG31IIFLIST) } }
     :if ([:typeof $AWG31LAST] = "bool") do={ :if ($AWG31LAST) do={ :set q ($q . "&last=1") } }
-    :local su ("https://" . $cip . ":8443/router-setup.rsc?" . $q)
+    :local su ("https://" . $cip . ":" . $port . "/router-setup.rsc?" . $q)
     :put "asking the container for its router-setup.rsc (it needs a few seconds to start, up to 90 s) ..."
     :local got false
     :local n 0
@@ -508,8 +703,8 @@
         :do { /file/remove [find name="awg31-router-setup.rsc"] } on-error={}
       } on-error={ :put "router-setup failed: read its messages above; the file awg31-router-setup.rsc is kept, /import it again after fixing the cause" }
     } else={
-      :if ([:len [/ip/firewall/nat/find comment="awg31_nat"]] > 0) do={
-        :put "the container did not answer, but the awg31_* rules are already on the router: nothing to do"
+      :if ([:len [/ip/firewall/nat/find comment=($pfx . "nat")]] > 0) do={
+        :put "the container did not answer, but the container rules are already on the router: nothing to do"
         :set setupDone true
       } else={
         :if ([:len $rs] > 0) do={
@@ -539,7 +734,7 @@
   :if ([:len $token] = 0) do={ :delay 5s; :set tw ($tw + 1) }
 }
 :put "==="
-:put ("Web console: https://" . $cip . ":8443 (open it from a computer in your LAN; the certificate is self-signed)")
+:put ("Web console: https://" . $cip . ":" . $port . " (open it from a computer in your LAN; the certificate is self-signed)")
 :if ([:len $token] > 0) do={
   :put ("One-time setup token (enter it on the first page): " . $token)
 } else={

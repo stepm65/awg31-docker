@@ -21,79 +21,118 @@
 #  Установленное через /app удаляется командами /app/print и /app/remove.
 # ============================================================================
 {
+# Настройки, выбранные в меню install.rsc, лежат в /system/script "awg31-settings"; то, что задано
+# переменной перед запуском, важнее их.
+:if ([:len [/system/script/find name="awg31-settings"]] > 0) do={
+  :do {
+    :local saved [:parse [/system/script/get [find name="awg31-settings"] source]]
+    $saved
+  } on-error={ :put "WARNING: /system/script awg31-settings could not be read, using defaults" }
+}
+:global AWG31NAME
+:local cname "awg31"
+:if ([:typeof $AWG31NAME] = "str") do={ :if ([:len $AWG31NAME] > 0) do={ :set cname $AWG31NAME } }
+:local vname ("veth-" . $cname)
+# Имена на роутере: таблица маршрутов (она же метка соединений) и начало комментариев правил.
+:global AWG31TABLE
+:local tbl "awg31"
+:if ([:typeof $AWG31TABLE] = "str") do={ :if ([:len $AWG31TABLE] > 0) do={ :set tbl $AWG31TABLE } }
+:global AWG31PREFIX
+:local pfx "awg31_"
+:if ([:typeof $AWG31PREFIX] = "str") do={ :if ([:len $AWG31PREFIX] > 0) do={ :set pfx $AWG31PREFIX } }
 :global AWG31PURGE
 :local purge false
 :if ([:typeof $AWG31PURGE] = "bool") do={ :set purge $AWG31PURGE }
 :global AWG31LIST
-:local list "awg31"
-:if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set list $AWG31LIST } }
-:put ("awg31 removal: address list " . $list . ", delete files and the whole list: " . $purge)
+:local alist "awg31"
+:if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set alist $AWG31LIST } }
+:put ("awg31 removal: address list " . $alist . ", delete files and the whole list: " . $purge)
 
 # --- 1. Netwatch (чтобы он не переключал маршрут во время удаления) ---
 :do {
-  :local n [:len [/tool/netwatch/find comment="awg31_health"]]
-  /tool/netwatch/remove [find comment="awg31_health"]
+  :local n [:len [/tool/netwatch/find comment=($pfx . "health")]]
+  /tool/netwatch/remove [find comment=($pfx . "health")]
   :put ("netwatch: removed " . $n)
 } on-error={ :put "netwatch: skipped" }
 
+# DNS роутера, если он шёл через контейнер: возвращаем прежние серверы
+:do {
+  :local nw [/tool/netwatch/find comment=($pfx . "dns")]
+  :if ([:len $nw] > 0) do={
+    :local undo [:parse [/tool/netwatch/get [:pick $nw 0] down-script]]
+    /tool/netwatch/remove $nw
+    $undo
+    :put "home DNS: previous servers are restored"
+  }
+} on-error={ :put "home DNS: check /ip/dns/print, the servers were not restored" }
+:do { /system/scheduler/remove [find where name="awg31-boot" or name="awg31-continue"] } on-error={}
+
 # --- 2. Контейнер: остановить, дождаться остановки, удалить ---
 :do {
-  :local cid [/container/find name="awg31"]
+  :local cid [/container/find name=$cname]
   :if ([:len $cid] > 0) do={
     :do { /container/stop $cid } on-error={}
     :local t 0
-    :while ((([:len [/container/find where name="awg31" status="running"]] > 0) || ([:len [/container/find where name="awg31" status="stopping"]] > 0)) && ($t < 60)) do={
-      :delay 1s
-      :set t ($t + 1)
+    # остановлен — флаг stopped в print as-value: поиск по status= на CHR ничего не находит
+    :local halted false
+    :while (!$halted && ($t < 60)) do={
+      :foreach r in=[/container/print as-value where name=$cname] do={
+        :if ([:typeof ($r->"stopped")] != "nil") do={ :if ([:tostr ($r->"stopped")] = "true") do={ :set halted true } }
+        :if ([:typeof ($r->"status")] != "nil") do={ :if ([:tostr ($r->"status")] = "stopped") do={ :set halted true } }
+      }
+      :if (!$halted) do={ :delay 1s; :set t ($t + 1) }
     }
-    :do { /container/remove [find name="awg31"] } on-error={ :put "container: remove failed, run /container/remove awg31 by hand" }
+    :do { /container/remove [find name=$cname] } on-error={ :put "container: remove failed, run /container/remove awg31 by hand" }
     :set t 0
-    :while (([:len [/container/find name="awg31"]] > 0) && ($t < 60)) do={
+    :while (([:len [/container/find name=$cname]] > 0) && ($t < 60)) do={
       :delay 1s
       :set t ($t + 1)
     }
-    :put "container awg31: removed"
+    :put ("container " . $cname . ": removed")
   } else={
-    :put "container awg31: not found"
+    :put ("container " . $cname . ": not found")
   }
 } on-error={ :put "container: skipped (container package missing?)" }
 
 # --- 3. Правила: mangle, nat, filter (сначала mangle: таблица awg31 нужна им как routing-mark) ---
-:do { :local n [:len [/ip/firewall/mangle/find comment~"^awg31_"]]; /ip/firewall/mangle/remove [find comment~"^awg31_"]; :put ("ip mangle: removed " . $n) } on-error={ :put "ip mangle: skipped" }
-:do { :local n [:len [/ip/firewall/nat/find comment~"^awg31_"]]; /ip/firewall/nat/remove [find comment~"^awg31_"]; :put ("ip nat: removed " . $n) } on-error={ :put "ip nat: skipped" }
-:do { :local n [:len [/ip/firewall/filter/find comment~"^awg31_"]]; /ip/firewall/filter/remove [find comment~"^awg31_"]; :put ("ip filter: removed " . $n) } on-error={ :put "ip filter: skipped" }
-:do { :local n [:len [/ipv6/firewall/mangle/find comment~"^awg31_"]]; /ipv6/firewall/mangle/remove [find comment~"^awg31_"]; :put ("ipv6 mangle: removed " . $n) } on-error={ :put "ipv6 mangle: skipped (IPv6 disabled)" }
-:do { :local n [:len [/ipv6/firewall/nat/find comment~"^awg31_"]]; /ipv6/firewall/nat/remove [find comment~"^awg31_"]; :put ("ipv6 nat: removed " . $n) } on-error={ :put "ipv6 nat: skipped" }
-:do { :local n [:len [/ipv6/firewall/filter/find comment~"^awg31_"]]; /ipv6/firewall/filter/remove [find comment~"^awg31_"]; :put ("ipv6 filter: removed " . $n) } on-error={ :put "ipv6 filter: skipped" }
+:do { :local n [:len [/ip/firewall/mangle/find comment~("^" . $pfx)]]; /ip/firewall/mangle/remove [find comment~("^" . $pfx)]; :put ("ip mangle: removed " . $n) } on-error={ :put "ip mangle: skipped" }
+:do { :local n [:len [/ip/firewall/nat/find comment~("^" . $pfx)]]; /ip/firewall/nat/remove [find comment~("^" . $pfx)]; :put ("ip nat: removed " . $n) } on-error={ :put "ip nat: skipped" }
+:do { :local n [:len [/ip/firewall/filter/find comment~("^" . $pfx)]]; /ip/firewall/filter/remove [find comment~("^" . $pfx)]; :put ("ip filter: removed " . $n) } on-error={ :put "ip filter: skipped" }
+:do { :local n [:len [/ipv6/firewall/mangle/find comment~("^" . $pfx)]]; /ipv6/firewall/mangle/remove [find comment~("^" . $pfx)]; :put ("ipv6 mangle: removed " . $n) } on-error={ :put "ipv6 mangle: skipped (IPv6 disabled)" }
+:do { :local n [:len [/ipv6/firewall/nat/find comment~("^" . $pfx)]]; /ipv6/firewall/nat/remove [find comment~("^" . $pfx)]; :put ("ipv6 nat: removed " . $n) } on-error={ :put "ipv6 nat: skipped" }
+:do { :local n [:len [/ipv6/firewall/filter/find comment~("^" . $pfx)]]; /ipv6/firewall/filter/remove [find comment~("^" . $pfx)]; :put ("ipv6 filter: removed " . $n) } on-error={ :put "ipv6 filter: skipped" }
 
 # --- 4. Маршруты и таблица маршрутизации awg31 ---
-:do { /ip/route/remove [find comment~"^awg31_"] } on-error={}
-:do { /ipv6/route/remove [find comment~"^awg31_"] } on-error={}
+:do { /ip/route/remove [find comment~("^" . $pfx)] } on-error={}
+:do { /ipv6/route/remove [find comment~("^" . $pfx)] } on-error={}
 :do {
-  /routing/table/remove [find name="awg31"]
-  :put "routing table awg31: removed"
-} on-error={ :put "routing table awg31: not removed (is it still used by a rule of yours?)" }
+  /routing/table/remove [find name=$tbl]
+  :put ("routing table " . $tbl . ": removed")
+} on-error={ :put ("routing table " . $tbl . ": not removed (is it still used by a rule of yours?)") }
 
 # --- 5. Списки адресов ---
 :do { /ip/firewall/address-list/remove [find where list="awg31-local" dynamic=no] } on-error={}
 :do { /ipv6/firewall/address-list/remove [find where list="awg31-local" dynamic=no] } on-error={}
 :if ($purge) do={
-  :do { /ip/firewall/address-list/remove [find where list=$list dynamic=no] } on-error={}
-  :do { /ipv6/firewall/address-list/remove [find where list=$list dynamic=no] } on-error={}
-  :put ("address list " . $list . ": removed (all entries)")
+  :do { /ip/firewall/address-list/remove [find where list=$alist dynamic=no] } on-error={}
+  :do { /ipv6/firewall/address-list/remove [find where list=$alist dynamic=no] } on-error={}
+  :put ("address list " . $alist . ": removed (all entries)")
 } else={
-  :do { /ip/firewall/address-list/remove [find where list=$list comment~"^awg31"] } on-error={}
-  :do { /ipv6/firewall/address-list/remove [find where list=$list comment~"^awg31"] } on-error={}
-  :put ("address list " . $list . ": removed entries with an awg31 comment (your own entries are kept; AWG31PURGE true removes all)")
+  :do { /ip/firewall/address-list/remove [find where list=$alist comment~"^awg31"] } on-error={}
+  :do { /ipv6/firewall/address-list/remove [find where list=$alist comment~"^awg31"] } on-error={}
+  :put ("address list " . $alist . ": removed entries with an awg31 comment (your own entries are kept; AWG31PURGE true removes all)")
 }
 
 # --- 6. Параметры контейнера и veth ---
-:do { /container/envs/remove [find list="awg31"] } on-error={}
-:do { /container/mounts/remove [find list="awg31-data"] } on-error={}
-:do { /ip/address/remove [find interface="veth-awg31"] } on-error={}
-:do { /ipv6/address/remove [find interface="veth-awg31"] } on-error={}
-:do { /interface/veth/remove [find name="veth-awg31"] } on-error={}
-:put "container envs/mounts, veth-awg31 and its addresses: removed"
+:do { /container/envs/remove [find list=$cname] } on-error={}
+:do { /container/mounts/remove [find list=($cname . "-data")] } on-error={}
+:do { /ip/address/remove [find interface=$vname] } on-error={}
+:do { /ipv6/address/remove [find interface=$vname] } on-error={}
+:do { /interface/veth/remove [find name=$vname] } on-error={}
+:put ("container envs/mounts, " . $vname . " and its addresses: removed")
+
+# RAM-диск, который создаёт установка на встроенную память (в нём только временные файлы и образ)
+:do { /disk/remove [find where slot="awg31ram"] } on-error={}
 
 # --- 7. Файлы (только с AWG31PURGE true): образ, каталоги awg31 и данные ---
 :if ($purge) do={
@@ -110,18 +149,18 @@
 
 # --- 8. Проверка ---
 :local left 0
-:do { :set left ($left + [:len [/container/find name="awg31"]]) } on-error={}
-:set left ($left + [:len [/interface/veth/find name="veth-awg31"]])
-:set left ($left + [:len [/ip/firewall/mangle/find comment~"^awg31_"]])
-:set left ($left + [:len [/ip/firewall/nat/find comment~"^awg31_"]])
-:set left ($left + [:len [/ip/firewall/filter/find comment~"^awg31_"]])
-:set left ($left + [:len [/ip/route/find comment~"^awg31_"]])
-:set left ($left + [:len [/routing/table/find name="awg31"]])
-:set left ($left + [:len [/tool/netwatch/find comment="awg31_health"]])
-:do { :set left ($left + [:len [/ipv6/firewall/mangle/find comment~"^awg31_"]]) } on-error={}
-:do { :set left ($left + [:len [/ipv6/firewall/nat/find comment~"^awg31_"]]) } on-error={}
-:do { :set left ($left + [:len [/ipv6/firewall/filter/find comment~"^awg31_"]]) } on-error={}
-:do { :set left ($left + [:len [/ipv6/route/find comment~"^awg31_"]]) } on-error={}
+:do { :set left ($left + [:len [/container/find name=$cname]]) } on-error={}
+:set left ($left + [:len [/interface/veth/find name=$vname]])
+:set left ($left + [:len [/ip/firewall/mangle/find comment~("^" . $pfx)]])
+:set left ($left + [:len [/ip/firewall/nat/find comment~("^" . $pfx)]])
+:set left ($left + [:len [/ip/firewall/filter/find comment~("^" . $pfx)]])
+:set left ($left + [:len [/ip/route/find comment~("^" . $pfx)]])
+:set left ($left + [:len [/routing/table/find name=$tbl]])
+:set left ($left + [:len [/tool/netwatch/find comment=($pfx . "health")]])
+:do { :set left ($left + [:len [/ipv6/firewall/mangle/find comment~("^" . $pfx)]]) } on-error={}
+:do { :set left ($left + [:len [/ipv6/firewall/nat/find comment~("^" . $pfx)]]) } on-error={}
+:do { :set left ($left + [:len [/ipv6/firewall/filter/find comment~("^" . $pfx)]]) } on-error={}
+:do { :set left ($left + [:len [/ipv6/route/find comment~("^" . $pfx)]]) } on-error={}
 :put "==="
 :if ($left = 0) do={
   :put "DONE: no awg31 objects left (container, veth, mangle/nat/filter, routes, table, netwatch)"
@@ -129,6 +168,12 @@
   :put ("WARNING: " . $left . " awg31 objects left: /container/print, /interface/veth/print, /ip/firewall/mangle/print where comment~\"awg31\"")
 }
 :put "Not changed: fasttrack rule, /ipv6/settings, interface lists WAN/LAN, disk tmp1 (see the header of uninstall.rsc)"
+
+# Настройки меню остаются, пока меню само переставляет контейнер (AWG31KEEPSET true)
+:global AWG31KEEPSET
+:local keepset false
+:if ([:typeof $AWG31KEEPSET] = "bool") do={ :set keepset $AWG31KEEPSET }
+:if (!$keepset) do={ :do { /system/script/remove [find name="awg31-settings"] } on-error={} }
 
 # Переменные консоли удаляем последними: выше они ещё нужны
 :do { /system/script/environment/remove [find where name~"^AWG31"] } on-error={}

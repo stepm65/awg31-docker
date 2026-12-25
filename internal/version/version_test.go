@@ -51,7 +51,7 @@ func TestPinnedReleaseLinksPointAtCurrentVersion(t *testing.T) {
 	link := regexp.MustCompile(`stepm65/awg31-docker/(v\d+\.\d+\.\d+)/`)
 	for _, name := range []string{
 		"README.md", "README.ru.md", "docs/MIKROTIK.md",
-		"routeros/app.yaml", "routeros/store.yaml", "routeros/install-container.rsc",
+		"routeros/app.yaml", "routeros/store.yaml", "routeros/install-container.rsc", "routeros/install.rsc",
 	} {
 		doc, err := os.ReadFile("../../" + name)
 		if err != nil {

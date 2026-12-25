@@ -13,7 +13,8 @@
 #   - srcnat для самого контейнера, разрешение ему выхода в интернет (правила awg31_icmp и
 #     awg31_out только для его veth) и запрет новых соединений к нему с WAN;
 #   - заготовка Netwatch по пробе здоровья :8081 (выключена);
-#   - то же для IPv6 (адрес контейнера fd00:192:168:253::2), если IPv6 включён.
+#   - домашний DNS через контейнер, пока работает VPN (AWG31HOMEDNS "on");
+#   - то же для IPv6, если он включён на роутере; если выключен, прежние правила IPv6 убираются.
 #
 #  container IP определяется сам: по veth контейнера (veth-awg31 из install-container.rsc,
 #  veth-app-awg31 из /app в сети internal); если veth не найден — адрес, который назвал сам
@@ -43,19 +44,49 @@
 #  «Маршрутизация»: geosite, geoip, домены), а не только список awg31:
 #    :global AWG31ALL true
 #  Частные сети (RFC 1918, CGNAT, link-local, multicast) в контейнер не идут.
+#  Имена и прочее (их же задаёт меню install.rsc и хранит в /system/script "awg31-settings"):
+#    :global AWG31NAME "awg31"       контейнер; veth называется veth-<имя>
+#    :global AWG31TABLE "awg31"      таблица маршрутов и метка соединений
+#    :global AWG31PREFIX "awg31_"    начало комментариев правил
+#    :global AWG31V6 "off"           не трогать IPv6
+#    :global AWG31HOMEDNS "on"       отправлять DNS роутера в контейнер, пока туннель работает
 #  Запуск: /import router-setup.rsc
 #
 #  ВНИМАНИЕ: скрипт не проверялся на живом роутере; логика повторяет
 #  router-setup.rsc из a-amneziawg-mikrotik.
 # ============================================================================
 {
+# Настройки, выбранные в меню install.rsc, лежат в /system/script "awg31-settings"; то, что задано
+# переменной перед запуском, важнее их.
+:if ([:len [/system/script/find name="awg31-settings"]] > 0) do={
+  :do {
+    :local saved [:parse [/system/script/get [find name="awg31-settings"] source]]
+    $saved
+  } on-error={ :put "WARNING: /system/script awg31-settings could not be read, using defaults" }
+}
+:global AWG31NAME
+:local cname "awg31"
+:if ([:typeof $AWG31NAME] = "str") do={ :if ([:len $AWG31NAME] > 0) do={ :set cname $AWG31NAME } }
+:local vname ("veth-" . $cname)
+# Имена на роутере: таблица маршрутов (она же метка соединений) и начало комментариев правил.
+:global AWG31TABLE
+:local tbl "awg31"
+:if ([:typeof $AWG31TABLE] = "str") do={ :if ([:len $AWG31TABLE] > 0) do={ :set tbl $AWG31TABLE } }
+:global AWG31PREFIX
+:local pfx "awg31_"
+:if ([:typeof $AWG31PREFIX] = "str") do={ :if ([:len $AWG31PREFIX] > 0) do={ :set pfx $AWG31PREFIX } }
+# IPv6: если он выключен на роутере, в IPv6 ничего не создаём. Иначе — как задано (AWG31V6 "on"/"off").
+:global AWG31V6
+:local v6 true
+:if ([:typeof $AWG31V6] = "str") do={ :if ($AWG31V6 = "off") do={ :set v6 false } }
+:do { :if ([:tostr [/ipv6/settings/get disable-ipv6]] = "true") do={ :set v6 false } } on-error={ :set v6 false }
 :global AWG31IP
 :local ip ""
 :local ipFrom "default"
 :if ([:typeof $AWG31IP] = "str") do={ :if ([:len $AWG31IP] > 0) do={ :set ip $AWG31IP; :set ipFrom "AWG31IP" } }
 # Адрес контейнера берём у его veth. Адреса veth бывают списком «IPv4,IPv6»: берём элемент без «:».
 :if ([:len $ip] = 0) do={
-  :foreach vn in={"veth-awg31"; "veth-app-awg31"} do={
+  :foreach vn in={$vname; "veth-app-awg31"} do={
     :if ([:len $ip] = 0) do={
       :local vid [/interface/veth/find where name=$vn]
       :if ([:len $vid] > 0) do={
@@ -77,7 +108,7 @@
 # задан явно: для /app у роутера нет адреса IPv6 на veth, и маршрут через контейнер не заработал бы.
 :global AWG31IP6
 :local ip6 ""
-:if (($ipFrom = "default") || ($ipFrom = "veth-awg31")) do={
+:if (($ipFrom = "default") || ($ipFrom = $vname)) do={
   :local d1 [:find $ip "."]
   :if ([:typeof $d1] = "num") do={
     :local d2 [:find $ip "." ($d1 + 1)]
@@ -86,12 +117,13 @@
   }
 }
 :if ([:typeof $AWG31IP6] = "str") do={ :set ip6 $AWG31IP6 }
+:if (!$v6) do={ :set ip6 "" }
 :global AWG31ALL
 :local all false
 :if ([:typeof $AWG31ALL] = "bool") do={ :set all $AWG31ALL }
 :global AWG31LIST
-:local list "awg31"
-:if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set list $AWG31LIST } }
+:local alist "awg31"
+:if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set alist $AWG31LIST } }
 :global AWG31IIFLIST
 :local iifl ""
 :if ($all) do={ :set iifl "LAN" }
@@ -104,7 +136,7 @@
 } else={
   :put "client traffic is taken from any interface except the container veth"
 }
-:if ($all) do={ :put "mode: ALL LAN internet traffic goes through the container" } else={ :put ("mode: only addresses from the list " . $list) }
+:if ($all) do={ :put "mode: ALL LAN internet traffic goes through the container" } else={ :put ("mode: only addresses from the list " . $alist) }
 
 # --- 0. Список «не уводить»: частные и служебные сети ---
 :foreach n in={"10.0.0.0/8";"172.16.0.0/12";"192.168.0.0/16";"100.64.0.0/10";"169.254.0.0/16";"224.0.0.0/4";"127.0.0.0/8"} do={
@@ -145,16 +177,16 @@
 }
 
 # --- 2. Таблица и маршруты ---
-:if ([:len [/routing/table/find name="awg31"]] = 0) do={ /routing/table/add name="awg31" fib; :put "+ routing table awg31" }
-:if ([:len [/ip/route/find comment="awg31_default"]] = 0) do={
-  /ip/route/add dst-address=0.0.0.0/0 gateway=$ip routing-table="awg31" comment="awg31_default"
-  :put ("+ default -> " . $ip . " in table awg31")
+:if ([:len [/routing/table/find name=$tbl]] = 0) do={ /routing/table/add name=$tbl fib; :put ("+ routing table " . $tbl) }
+:if ([:len [/ip/route/find comment=($pfx . "default")]] = 0) do={
+  /ip/route/add dst-address=0.0.0.0/0 gateway=$ip routing-table=$tbl comment=($pfx . "default")
+  :put ("+ default -> " . $ip . " in table " . $tbl)
 } else={
-  /ip/route/set [find comment="awg31_default"] gateway=$ip
+  /ip/route/set [find comment=($pfx . "default")] gateway=$ip
 }
-:if ([:len [/ip/route/find comment="awg31_bh"]] = 0) do={
-  /ip/route/add blackhole dst-address=0.0.0.0/0 distance=254 routing-table="awg31" comment="awg31_bh"
-  :put "+ blackhole in table awg31 (no tunnel = no leak around the VPN)"
+:if ([:len [/ip/route/find comment=($pfx . "bh")]] = 0) do={
+  /ip/route/add blackhole dst-address=0.0.0.0/0 distance=254 routing-table=$tbl comment=($pfx . "bh")
+  :put ("+ blackhole in table " . $tbl . " (no tunnel = no leak around the VPN)")
 }
 
 # --- 3. fasttrack не должен съедать помеченные соединения ---
@@ -175,42 +207,42 @@
 # получает routing-mark и уходит мимо контейнера, а остальные пакеты уходят в контейнер.
 # accept_veth пропускает всё, что пришло из контейнера: без него ответы из туннеля (метка
 # соединения awg31) снова получали бы routing-mark и возвращались в контейнер.
-:if ([:len [/ip/firewall/mangle/find comment="awg31_accept_container"]] = 0) do={
-  /ip/firewall/mangle/add chain=prerouting action=accept src-address=$ip comment="awg31_accept_container"
+:if ([:len [/ip/firewall/mangle/find comment=($pfx . "accept_container")]] = 0) do={
+  /ip/firewall/mangle/add chain=prerouting action=accept src-address=$ip comment=($pfx . "accept_container")
 }
 :if ([:len $vif] > 0) do={
-  :if ([:len [/ip/firewall/mangle/find comment="awg31_accept_veth"]] = 0) do={
-    /ip/firewall/mangle/add chain=prerouting action=accept in-interface=$vif comment="awg31_accept_veth"
+  :if ([:len [/ip/firewall/mangle/find comment=($pfx . "accept_veth")]] = 0) do={
+    /ip/firewall/mangle/add chain=prerouting action=accept in-interface=$vif comment=($pfx . "accept_veth")
   } else={
-    /ip/firewall/mangle/set [find comment="awg31_accept_veth"] in-interface=$vif
+    /ip/firewall/mangle/set [find comment=($pfx . "accept_veth")] in-interface=$vif
   }
 }
-:if ([:len [/ip/firewall/mangle/find comment="awg31_mark_conn"]] = 0) do={
+:if ([:len [/ip/firewall/mangle/find comment=($pfx . "mark_conn")]] = 0) do={
   /ip/firewall/mangle/add chain=prerouting action=mark-connection connection-mark=no-mark \
-    connection-state=new dst-address-type=!local dst-address-list=$list new-connection-mark="awg31" passthrough=yes \
-    comment="awg31_mark_conn"
+    connection-state=new dst-address-type=!local dst-address-list=$alist new-connection-mark=$tbl passthrough=yes \
+    comment=($pfx . "mark_conn")
 }
 # режим «весь трафик»: вместо списка — всё, кроме awg31-local
 :if ($all) do={
-  /ip/firewall/mangle/set [find comment="awg31_mark_conn"] dst-address-list="!awg31-local"
+  /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] dst-address-list="!awg31-local"
 } else={
-  /ip/firewall/mangle/set [find comment="awg31_mark_conn"] dst-address-list=$list
+  /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] dst-address-list=$alist
 }
-:if ([:len [/ip/firewall/mangle/find comment="awg31_route"]] = 0) do={
-  /ip/firewall/mangle/add chain=prerouting action=mark-routing connection-mark="awg31" \
-    new-routing-mark="awg31" passthrough=no comment="awg31_route"
+:if ([:len [/ip/firewall/mangle/find comment=($pfx . "route")]] = 0) do={
+  /ip/firewall/mangle/add chain=prerouting action=mark-routing connection-mark=$tbl \
+    new-routing-mark=$tbl passthrough=no comment=($pfx . "route")
 }
-:if ([:len [/ip/firewall/mangle/find comment="awg31_accept_container"]] > 0) do={
-  /ip/firewall/mangle/set [find comment="awg31_accept_container"] src-address=$ip
+:if ([:len [/ip/firewall/mangle/find comment=($pfx . "accept_container")]] > 0) do={
+  /ip/firewall/mangle/set [find comment=($pfx . "accept_container")] src-address=$ip
 }
 # Источники трафика: по умолчанию любой интерфейс; AWG31IIFLIST (и режим AWG31ALL) ограничивают.
 # Повторный запуск перенастраивает уже созданные правила.
 :if ([:len $iifl] > 0) do={
-  /ip/firewall/mangle/set [find comment="awg31_mark_conn"] in-interface-list=$iifl
-  /ip/firewall/mangle/set [find comment="awg31_route"] in-interface-list=$iifl
+  /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] in-interface-list=$iifl
+  /ip/firewall/mangle/set [find comment=($pfx . "route")] in-interface-list=$iifl
 } else={
-  :do { /ip/firewall/mangle/set [find comment="awg31_mark_conn"] !in-interface-list } on-error={}
-  :do { /ip/firewall/mangle/set [find comment="awg31_route"] !in-interface-list } on-error={}
+  :do { /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] !in-interface-list } on-error={}
+  :do { /ip/firewall/mangle/set [find comment=($pfx . "route")] !in-interface-list } on-error={}
 }
 
 # --- 4a. Порядок: правила awg31 стоят выше остальных mangle-правил ---
@@ -223,160 +255,211 @@
 :if ([:typeof $AWG31LAST] = "bool") do={ :set last $AWG31LAST }
 :if (!$last) do={
   # 1) блок правил awg31 — в начало цепочки
-  :foreach c in={"awg31_route";"awg31_mark_conn";"awg31_accept_container";"awg31_accept_veth"} do={
-    :local id [/ip/firewall/mangle/find comment=$c]
+  :foreach c in={"route";"mark_conn";"accept_container";"accept_veth"} do={
+    :local id [/ip/firewall/mangle/find comment=($pfx . $c)]
     :if ([:len $id] > 0) do={
       :do { /ip/firewall/mangle/move numbers=$id destination=[:pick [/ip/firewall/mangle/find] 0] } on-error={}
     }
   }
   # 2) порядок внутри блока задаём относительно самих правил (move X Y ставит X перед Y), чтобы
   #    результат не зависел от того, какое правило RouterOS считает «первым»
-  :local rt [:pick [/ip/firewall/mangle/find comment="awg31_route"] 0]
-  :local mk [:pick [/ip/firewall/mangle/find comment="awg31_mark_conn"] 0]
-  :local ac [:pick [/ip/firewall/mangle/find comment="awg31_accept_container"] 0]
+  :local rt [:pick [/ip/firewall/mangle/find comment=($pfx . "route")] 0]
+  :local mk [:pick [/ip/firewall/mangle/find comment=($pfx . "mark_conn")] 0]
+  :local ac [:pick [/ip/firewall/mangle/find comment=($pfx . "accept_container")] 0]
   :do { /ip/firewall/mangle/move numbers=$mk destination=$rt } on-error={}
   :do { /ip/firewall/mangle/move numbers=$ac destination=$mk } on-error={}
-  :local av [/ip/firewall/mangle/find comment="awg31_accept_veth"]
+  :local av [/ip/firewall/mangle/find comment=($pfx . "accept_veth")]
   :if ([:len $av] > 0) do={ :do { /ip/firewall/mangle/move numbers=[:pick $av 0] destination=$ac } on-error={} }
-  :put "+ awg31 mangle rules are above all other mangle rules: accept_veth, accept_container, mark_conn, route"
+  :put "+ container mangle rules are above all other mangle rules: accept_veth, accept_container, mark_conn, route"
 }
 
 # --- 5. srcnat контейнера, выход контейнера в интернет и защита консоли от WAN ---
-:if ([:len [/ip/firewall/nat/find comment="awg31_nat"]] = 0) do={
-  /ip/firewall/nat/add chain=srcnat action=masquerade src-address=$ip out-interface-list=WAN comment="awg31_nat"
+:if ([:len [/ip/firewall/nat/find comment=($pfx . "nat")]] = 0) do={
+  /ip/firewall/nat/add chain=srcnat action=masquerade src-address=$ip out-interface-list=WAN comment=($pfx . "nat")
 } else={
-  /ip/firewall/nat/set [find comment="awg31_nat"] src-address=$ip
+  /ip/firewall/nat/set [find comment=($pfx . "nat")] src-address=$ip
 }
 # Контейнеру нужен выход наружу (подписка панели, рукопожатия с VPS). Стандартный firewall
 # режет ICMP к роутеру и forward с интерфейса вне LAN, поэтому разрешаем только veth контейнера.
 :if ([:len $vif] > 0) do={
   :local first [/ip/firewall/filter/find]
-  :if ([:len [/ip/firewall/filter/find comment="awg31_icmp"]] = 0) do={
+  :if ([:len [/ip/firewall/filter/find comment=($pfx . "icmp")]] = 0) do={
     :if ([:len $first] > 0) do={
-      /ip/firewall/filter/add chain=input action=accept protocol=icmp in-interface=$vif comment="awg31_icmp" place-before=[:pick $first 0]
+      /ip/firewall/filter/add chain=input action=accept protocol=icmp in-interface=$vif comment=($pfx . "icmp") place-before=[:pick $first 0]
     } else={
-      /ip/firewall/filter/add chain=input action=accept protocol=icmp in-interface=$vif comment="awg31_icmp"
+      /ip/firewall/filter/add chain=input action=accept protocol=icmp in-interface=$vif comment=($pfx . "icmp")
     }
   } else={
-    /ip/firewall/filter/set [find comment="awg31_icmp"] in-interface=$vif
+    /ip/firewall/filter/set [find comment=($pfx . "icmp")] in-interface=$vif
   }
-  :if ([:len [/ip/firewall/filter/find comment="awg31_out"]] = 0) do={
+  :if ([:len [/ip/firewall/filter/find comment=($pfx . "out")]] = 0) do={
     :if ([:len $first] > 0) do={
-      /ip/firewall/filter/add chain=forward action=accept in-interface=$vif out-interface-list=WAN comment="awg31_out" place-before=[:pick $first 0]
+      /ip/firewall/filter/add chain=forward action=accept in-interface=$vif out-interface-list=WAN comment=($pfx . "out") place-before=[:pick $first 0]
     } else={
-      /ip/firewall/filter/add chain=forward action=accept in-interface=$vif out-interface-list=WAN comment="awg31_out"
+      /ip/firewall/filter/add chain=forward action=accept in-interface=$vif out-interface-list=WAN comment=($pfx . "out")
     }
   } else={
-    /ip/firewall/filter/set [find comment="awg31_out"] in-interface=$vif
+    /ip/firewall/filter/set [find comment=($pfx . "out")] in-interface=$vif
   }
-  :put ("+ firewall: container (" . $vif . ") may reach the internet: awg31_icmp, awg31_out")
+  :put ("+ firewall: container (" . $vif . ") may reach the internet: " . $pfx . "icmp, " . $pfx . "out")
 } else={
   :put "WARNING: container veth not found by address. If the container has no internet, allow forward from its veth to WAN in /ip/firewall/filter"
 }
-:if ([:len [/ip/firewall/filter/find comment="awg31_no_wan"]] = 0) do={
+:if ([:len [/ip/firewall/filter/find comment=($pfx . "no_wan")]] = 0) do={
   :local first [/ip/firewall/filter/find]
   :if ([:len $first] > 0) do={
     /ip/firewall/filter/add chain=forward action=drop connection-state=new in-interface-list=WAN dst-address=$ip \
-      comment="awg31_no_wan" place-before=[:pick $first 0]
+      comment=($pfx . "no_wan") place-before=[:pick $first 0]
   } else={
     /ip/firewall/filter/add chain=forward action=drop connection-state=new in-interface-list=WAN dst-address=$ip \
-      comment="awg31_no_wan"
+      comment=($pfx . "no_wan")
   }
   :put "+ new connections from WAN to the container are blocked (console and probe from LAN only)"
 } else={
-  /ip/firewall/filter/set [find comment="awg31_no_wan"] dst-address=$ip
+  /ip/firewall/filter/set [find comment=($pfx . "no_wan")] dst-address=$ip
 }
 
 # --- 5a. Режим сервера (выключено): входящий UDP 51821 с WAN -> контейнер:51820 ---
-:if ([:len [/ip/firewall/nat/find comment="awg31_server_dstnat"]] = 0) do={
+:if ([:len [/ip/firewall/nat/find comment=($pfx . "server_dstnat")]] = 0) do={
   /ip/firewall/nat/add chain=dstnat action=dst-nat in-interface-list=WAN protocol=udp dst-port=51821 \
-    to-addresses=$ip to-ports=51820 disabled=yes comment="awg31_server_dstnat"
-  :local first [/ip/firewall/filter/find comment="awg31_no_wan"]
+    to-addresses=$ip to-ports=51820 disabled=yes comment=($pfx . "server_dstnat")
+  :local first [/ip/firewall/filter/find comment=($pfx . "no_wan")]
   /ip/firewall/filter/add chain=forward action=accept connection-nat-state=dstnat in-interface-list=WAN dst-address=$ip \
-    protocol=udp dst-port=51820 disabled=yes comment="awg31_server_accept" place-before=[:pick $first 0]
-  :put "+ server mode rules (awg31_server_*, disabled)"
+    protocol=udp dst-port=51820 disabled=yes comment=($pfx . "server_accept") place-before=[:pick $first 0]
+  :put ("+ server mode rules (" . $pfx . "server_*, disabled)")
 } else={
-  /ip/firewall/nat/set [find comment="awg31_server_dstnat"] to-addresses=$ip
-  /ip/firewall/filter/set [find comment="awg31_server_accept"] dst-address=$ip
+  /ip/firewall/nat/set [find comment=($pfx . "server_dstnat")] to-addresses=$ip
+  /ip/firewall/filter/set [find comment=($pfx . "server_accept")] dst-address=$ip
 }
 
 # --- 6. IPv6: та же схема для таблицы awg31 (если IPv6 на роутере включён) ---
 :if ([:len $ip6] > 0) do={
   :do {
     /ipv6/settings/set forward=yes
-    :if ([:len [/ipv6/route/find comment="awg31_default"]] = 0) do={
-      /ipv6/route/add dst-address=::/0 gateway=$ip6 routing-table="awg31" comment="awg31_default"
-      /ipv6/route/add blackhole dst-address=::/0 distance=254 routing-table="awg31" comment="awg31_bh"
-      :put ("+ IPv6 default -> " . $ip6 . " in table awg31 (+blackhole)")
+    :if ([:len [/ipv6/route/find comment=($pfx . "default")]] = 0) do={
+      /ipv6/route/add dst-address=::/0 gateway=$ip6 routing-table=$tbl comment=($pfx . "default")
+      /ipv6/route/add blackhole dst-address=::/0 distance=254 routing-table=$tbl comment=($pfx . "bh")
+      :put ("+ IPv6 default -> " . $ip6 . " in table " . $tbl . " (+blackhole)")
     } else={
-      /ipv6/route/set [find comment="awg31_default"] gateway=$ip6
+      /ipv6/route/set [find comment=($pfx . "default")] gateway=$ip6
     }
-    :if ([:len [/ipv6/firewall/mangle/find comment="awg31_mark_conn"]] = 0) do={
-      /ipv6/firewall/mangle/add chain=prerouting action=accept src-address=$ip6 comment="awg31_accept_container"
+    :if ([:len [/ipv6/firewall/mangle/find comment=($pfx . "mark_conn")]] = 0) do={
+      /ipv6/firewall/mangle/add chain=prerouting action=accept src-address=$ip6 comment=($pfx . "accept_container")
       /ipv6/firewall/mangle/add chain=prerouting action=mark-connection connection-mark=no-mark \
-        connection-state=new dst-address-type=!local dst-address-list=$list new-connection-mark="awg31" passthrough=yes \
-        comment="awg31_mark_conn"
-      /ipv6/firewall/mangle/add chain=prerouting action=mark-routing connection-mark="awg31" \
-        new-routing-mark="awg31" passthrough=no comment="awg31_route"
+        connection-state=new dst-address-type=!local dst-address-list=$alist new-connection-mark=$tbl passthrough=yes \
+        comment=($pfx . "mark_conn")
+      /ipv6/firewall/mangle/add chain=prerouting action=mark-routing connection-mark=$tbl \
+        new-routing-mark=$tbl passthrough=no comment=($pfx . "route")
     } else={
-      :if (!$all) do={ /ipv6/firewall/mangle/set [find comment="awg31_mark_conn"] dst-address-list=$list }
+      :if (!$all) do={ /ipv6/firewall/mangle/set [find comment=($pfx . "mark_conn")] dst-address-list=$alist }
     }
     :if ([:len $vif] > 0) do={
-      :if ([:len [/ipv6/firewall/mangle/find comment="awg31_accept_veth"]] = 0) do={
-        /ipv6/firewall/mangle/add chain=prerouting action=accept in-interface=$vif comment="awg31_accept_veth"
+      :if ([:len [/ipv6/firewall/mangle/find comment=($pfx . "accept_veth")]] = 0) do={
+        /ipv6/firewall/mangle/add chain=prerouting action=accept in-interface=$vif comment=($pfx . "accept_veth")
       } else={
-        /ipv6/firewall/mangle/set [find comment="awg31_accept_veth"] in-interface=$vif
+        /ipv6/firewall/mangle/set [find comment=($pfx . "accept_veth")] in-interface=$vif
       }
     }
     :if ([:len $iifl] > 0) do={
-      /ipv6/firewall/mangle/set [find comment="awg31_mark_conn"] in-interface-list=$iifl
-      /ipv6/firewall/mangle/set [find comment="awg31_route"] in-interface-list=$iifl
+      /ipv6/firewall/mangle/set [find comment=($pfx . "mark_conn")] in-interface-list=$iifl
+      /ipv6/firewall/mangle/set [find comment=($pfx . "route")] in-interface-list=$iifl
     } else={
-      :do { /ipv6/firewall/mangle/set [find comment="awg31_mark_conn"] !in-interface-list } on-error={}
-      :do { /ipv6/firewall/mangle/set [find comment="awg31_route"] !in-interface-list } on-error={}
+      :do { /ipv6/firewall/mangle/set [find comment=($pfx . "mark_conn")] !in-interface-list } on-error={}
+      :do { /ipv6/firewall/mangle/set [find comment=($pfx . "route")] !in-interface-list } on-error={}
     }
-    :if ([:len [/ipv6/firewall/nat/find comment="awg31_nat"]] = 0) do={
-      /ipv6/firewall/nat/add chain=srcnat action=masquerade src-address=$ip6 out-interface-list=WAN comment="awg31_nat"
+    :if ([:len [/ipv6/firewall/nat/find comment=($pfx . "nat")]] = 0) do={
+      /ipv6/firewall/nat/add chain=srcnat action=masquerade src-address=$ip6 out-interface-list=WAN comment=($pfx . "nat")
     }
-    :if ([:len [/ipv6/firewall/filter/find comment="awg31_no_wan"]] = 0) do={
+    :if ([:len [/ipv6/firewall/filter/find comment=($pfx . "no_wan")]] = 0) do={
       /ipv6/firewall/filter/add chain=forward action=drop connection-state=new in-interface-list=WAN dst-address=$ip6 \
-        comment="awg31_no_wan"
+        comment=($pfx . "no_wan")
     }
     :if (!$last) do={
-      :foreach c in={"awg31_route";"awg31_mark_conn";"awg31_accept_container";"awg31_accept_veth"} do={
-        :local id [/ipv6/firewall/mangle/find comment=$c]
+      :foreach c in={"route";"mark_conn";"accept_container";"accept_veth"} do={
+        :local id [/ipv6/firewall/mangle/find comment=($pfx . $c)]
         :if ([:len $id] > 0) do={
           :do { /ipv6/firewall/mangle/move numbers=$id destination=[:pick [/ipv6/firewall/mangle/find] 0] } on-error={}
         }
       }
-      :local rt6 [:pick [/ipv6/firewall/mangle/find comment="awg31_route"] 0]
-      :local mk6 [:pick [/ipv6/firewall/mangle/find comment="awg31_mark_conn"] 0]
-      :local ac6 [:pick [/ipv6/firewall/mangle/find comment="awg31_accept_container"] 0]
+      :local rt6 [:pick [/ipv6/firewall/mangle/find comment=($pfx . "route")] 0]
+      :local mk6 [:pick [/ipv6/firewall/mangle/find comment=($pfx . "mark_conn")] 0]
+      :local ac6 [:pick [/ipv6/firewall/mangle/find comment=($pfx . "accept_container")] 0]
       :do { /ipv6/firewall/mangle/move numbers=$mk6 destination=$rt6 } on-error={}
       :do { /ipv6/firewall/mangle/move numbers=$ac6 destination=$mk6 } on-error={}
-      :local av6 [/ipv6/firewall/mangle/find comment="awg31_accept_veth"]
+      :local av6 [/ipv6/firewall/mangle/find comment=($pfx . "accept_veth")]
       :if ([:len $av6] > 0) do={ :do { /ipv6/firewall/mangle/move numbers=[:pick $av6 0] destination=$ac6 } on-error={} }
     }
     :put "+ IPv6: route, mangle, NAT and WAN protection"
-  } on-error={ :put "IPv6 is disabled or unavailable on the router: IPv6 part skipped" }
+  } on-error={ :put "IPv6 is unavailable on the router: IPv6 part skipped" }
+} else={
+  # IPv6 не нужен: убираем то, что прежние версии добавляли, не глядя на настройку роутера
+  :local gone 0
+  :do {
+    :set gone ([:len [/ipv6/firewall/mangle/find comment~("^" . $pfx)]] + [:len [/ipv6/firewall/nat/find comment~("^" . $pfx)]] + [:len [/ipv6/firewall/filter/find comment~("^" . $pfx)]] + [:len [/ipv6/route/find comment~("^" . $pfx)]])
+    :if ($gone > 0) do={
+      /ipv6/firewall/mangle/remove [find comment~("^" . $pfx)]
+      /ipv6/firewall/nat/remove [find comment~("^" . $pfx)]
+      /ipv6/firewall/filter/remove [find comment~("^" . $pfx)]
+      /ipv6/route/remove [find comment~("^" . $pfx)]
+      :put ("- IPv6 is off: removed " . $gone . " IPv6 rules and routes of the container")
+    }
+  } on-error={}
 }
 
 # --- 7. Netwatch по пробе здоровья (выключен; включите, когда туннель заработает) ---
-:if ([:len [/tool/netwatch/find comment="awg31_health"]] = 0) do={
-  /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s disabled=yes comment="awg31_health" \
-    down-script="/ip/route/disable [find comment=\"awg31_default\"]" \
-    up-script="/ip/route/enable [find comment=\"awg31_default\"]"
-  :put "+ netwatch awg31_health (disabled=yes)"
+:if ([:len [/tool/netwatch/find comment=($pfx . "health")]] = 0) do={
+  /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s disabled=yes comment=($pfx . "health") \
+    down-script=("/ip/route/disable [find comment=\"" . $pfx . "default\"]") \
+    up-script=("/ip/route/enable [find comment=\"" . $pfx . "default\"]")
+  :put ("+ netwatch " . $pfx . "health (disabled=yes)")
 } else={
-  /tool/netwatch/set [find comment="awg31_health"] host=$ip
+  /tool/netwatch/set [find comment=($pfx . "health")] host=$ip
+}
+
+# --- 8. DNS дома через контейнер (нужно правилам по именам сайтов) ---
+# Роутер спрашивает контейнер, только пока работает VPN: проба здоровья отвечает 200, когда есть живой
+# туннель. Упал туннель или контейнер — роутер возвращается к прежним серверам DNS, интернет дома не
+# пропадает. Прежние серверы хранятся в down-script этого Netwatch.
+:global AWG31HOMEDNS
+:if ([:typeof $AWG31HOMEDNS] = "str") do={
+  :local nw [/tool/netwatch/find comment=($pfx . "dns")]
+  :local back ""
+  :if ([:len $nw] > 0) do={ :set back [/tool/netwatch/get [:pick $nw 0] down-script] }
+  :if ($AWG31HOMEDNS = "on") do={
+    :if ([:len $back] = 0) do={
+      :local srv ""
+      :foreach a in=[/ip/dns/get servers] do={
+        :if ([:tostr $a] != $ip) do={
+          :if ([:len $srv] > 0) do={ :set srv ($srv . ",") }
+          :set srv ($srv . [:tostr $a])
+        }
+      }
+      :set back ("/ip/dns/set servers=\"" . $srv . "\" use-doh-server=\"" . [:tostr [/ip/dns/get use-doh-server]] . "\"")
+    }
+    :local go ("/ip/dns/set use-doh-server=\"\" servers=" . $ip)
+    :if ([:len $nw] = 0) do={
+      /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s comment=($pfx . "dns") up-script=$go down-script=$back
+    } else={
+      /tool/netwatch/set $nw host=$ip up-script=$go down-script=$back
+    }
+    :put ("+ home DNS: goes to the container while the VPN works, otherwise as before (netwatch " . $pfx . "dns)")
+    :if ([:tostr [/ip/dns/get allow-remote-requests]] = "false") do={ :put "WARNING: the router does not answer DNS for your devices: /ip/dns/set allow-remote-requests=yes" }
+  } else={
+    :if ([:len $nw] > 0) do={
+      /tool/netwatch/remove $nw
+      :local undo [:parse $back]
+      $undo
+      :put "- home DNS: previous servers are restored"
+    }
+  }
 }
 
 :put "==="
 :put "DONE. Add addresses that must go through the VPN like this:"
-:put ("  /ip/firewall/address-list/add list=" . $list . " address=example.com")
-:put ("  /ipv6/firewall/address-list/add list=" . $list . " address=example.com")
-:put "Netwatch: /tool/netwatch/enable [find comment=\"awg31_health\"]"
-:put "Check the mangle order: /ip/firewall/mangle/print where comment~\"awg31\" (accept_veth, accept_container, mark_conn, route)"
+:put ("  /ip/firewall/address-list/add list=" . $alist . " address=example.com")
+:if ([:len $ip6] > 0) do={ :put ("  /ipv6/firewall/address-list/add list=" . $alist . " address=example.com") }
+:put ("Netwatch: /tool/netwatch/enable [find comment=\"" . $pfx . "health\"]")
+:put ("Check the mangle order: /ip/firewall/mangle/print where comment~\"^" . $pfx . "\" (accept_veth, accept_container, mark_conn, route)")
 :put ("DNS through the container (for domain rules): /ip/dns/set servers=" . $ip)
-:put "Server mode: /ip/firewall/nat/enable [find comment=\"awg31_server_dstnat\"]; /ip/firewall/filter/enable [find comment=\"awg31_server_accept\"]"
+:put ("Server mode: /ip/firewall/nat/enable [find comment=\"" . $pfx . "server_dstnat\"]; /ip/firewall/filter/enable [find comment=\"" . $pfx . "server_accept\"]")
 }

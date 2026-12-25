@@ -31,7 +31,8 @@ internal/
   update           раз в сутки номер последнего выпуска с GitHub; только сообщает, не обновляет
   group            группы туннелей: балансировка (ECMP) и «по порядку», таблицы 150–169, основной выход = группа
   version          версия сборки (ldflags из файла VERSION)
-routeros/          скрипты для роутера (install-container.rsc, router-setup.rsc, uninstall.rsc), app.yaml и store.yaml;
+routeros/          скрипты для роутера (install.rsc — меню, install-container.rsc, router-setup.rsc, uninstall.rsc), app.yaml и store.yaml;
+                   их логику проверяет имитатор scripts/rsc_sim.py (сценарии — scripts/test-rsc-sim.py);
                    router-setup.rsc встроен в `awgd` (embed.go) и отдаётся роутеру по GET /router-setup.rsc
 ```
 

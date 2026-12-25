@@ -180,7 +180,7 @@ func writeCompact(r io.Reader, limit int64, need map[string]bool, dir, dst strin
 		return cr.n, err
 	}
 	defer os.Remove(ctmp)
-	if err := os.Rename(tmp.Name(), dst); err != nil {
+	if err := install(tmp.Name(), dst); err != nil {
 		return cr.n, err
 	}
 	if text {
@@ -189,7 +189,7 @@ func writeCompact(r io.Reader, limit int64, need map[string]bool, dir, dst strin
 		_ = os.Remove(ctmp)
 		return cr.n, nil
 	}
-	return cr.n, os.Rename(ctmp, catsPath(dst))
+	return cr.n, install(ctmp, catsPath(dst))
 }
 
 type countReader struct {

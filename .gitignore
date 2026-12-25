@@ -9,3 +9,4 @@
 *.conf
 secrets/
 .env
+__pycache__/

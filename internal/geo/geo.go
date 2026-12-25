@@ -389,6 +389,8 @@ type Store struct {
 	Dir string
 	// Client для скачивания (нужен тестам).
 	Client *http.Client
+	// CacheDir — каталог в оперативной памяти для временных файлов и значков ("" — всё в Dir).
+	CacheDir string
 	// Via — запасной путь скачивания через поднятый туннель (nil — такого сейчас нет).
 	Via func() *Route
 	// AllowLoopback — скачивать и с loopback-адресов (нужно только в тестах).
@@ -634,11 +636,11 @@ func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) e
 func (s *Store) save(body io.Reader, limit int64, dst string) error {
 	if !s.keepFullOn() {
 		// компактно: в файл только категории из правил, база целиком на диск не пишется
-		_, err := writeCompact(body, limit, set(s.wanted(dst)), s.Dir, dst)
+		_, err := writeCompact(body, limit, set(s.wanted(dst)), s.scratch(), dst)
 		return err
 	}
 	_ = os.Remove(catsPath(dst))
-	tmp, err := os.CreateTemp(s.Dir, ".geo-*")
+	tmp, err := os.CreateTemp(s.scratch(), ".geo-*")
 	if err != nil {
 		return err
 	}
@@ -666,7 +668,7 @@ func (s *Store) save(body io.Reader, limit int64, dst string) error {
 	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), dst)
+	return install(tmp.Name(), dst)
 }
 
 // Domains — имена категории (точные и доменные, без ключевых слов и регулярных
