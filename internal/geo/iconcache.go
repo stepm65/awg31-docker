@@ -218,7 +218,8 @@ func (s *Store) PrepareIcons() {
 // PruneIcons удаляет из кеша значки сайтов, которых больше нет в загруженной базе geosite (после
 // смены источника или обновления списка). Без базы ничего не трогает.
 func (s *Store) PruneIcons() {
-	cats := s.Categories("geosite")
+	// значки есть только у источников вида IPList: встроенного и заданного своей ссылкой
+	cats := append(append([]string(nil), s.SourceCategories("geosite", "iplist")...), s.Categories("geosite")...)
 	if len(cats) == 0 {
 		return
 	}

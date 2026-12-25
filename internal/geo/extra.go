@@ -1,7 +1,6 @@
 package geo
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -29,6 +28,8 @@ type ExtraStatus struct {
 	Extra
 	File       FileStatus `json:"file"`
 	Categories int        `json:"categories"`
+	Busy       bool       `json:"busy"`
+	Error      string     `json:"error,omitempty"`
 }
 
 // ValidateExtra проверяет список наборов.
@@ -65,23 +66,31 @@ func (s *Store) SetExtra(list []Extra) {
 	s.mu.Unlock()
 }
 
+// extraList — наборы пользователя и встроенные источники, с которыми сейчас работают.
 func (s *Store) extraList() []Extra {
+	b := s.active()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return append([]Extra(nil), s.extra...)
+	return append(append([]Extra(nil), s.extra...), b...)
 }
 
-// splitExtra делит категории на основные и наборов: «тег:категория» с известным
-// тегом этого вида уходит в набор.
-func (s *Store) splitExtra(kind string, need []string) (main []string, byTag map[string][]string) {
+func (s *Store) extraTags(kind string) map[string]bool {
 	tags := map[string]bool{}
 	for _, e := range s.extraList() {
 		if e.Kind == kind {
 			tags[e.Tag] = true
 		}
 	}
+	return tags
+}
+
+// splitExtra делит категории на основные и наборов: «тег:категория» с известным
+// тегом этого вида уходит в набор.
+func (s *Store) splitExtra(kind string, need []string) (main []string, byTag map[string][]string) {
+	tags := s.extraTags(kind)
 	byTag = map[string][]string{}
 	for _, n := range need {
+		n = s.canon(kind, n, tags)
 		if tag, cat, ok := strings.Cut(n, ":"); ok && tags[tag] {
 			byTag[tag] = append(byTag[tag], cat)
 			continue
@@ -123,28 +132,6 @@ func (s *Store) loadExtra(sites map[string]*Site, ips map[string]*IP, siteTags, 
 	return errs
 }
 
-// DownloadExtra скачивает наборы; onlyMissing — только те, чьих файлов ещё нет.
-func (s *Store) DownloadExtra(ctx context.Context, onlyMissing, allowHTTP bool) error {
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
-		return err
-	}
-	var errs []string
-	for _, e := range s.extraList() {
-		p := s.extraPath(e.Kind, e.Tag)
-		if onlyMissing && !s.stale(p) {
-			continue
-		}
-		if err := s.fetch(ctx, e.URL, p, allowHTTP); err != nil {
-			errs = append(errs, "набор "+e.Tag+": "+err.Error())
-		}
-	}
-	s.pruneExtra()
-	if len(errs) > 0 {
-		return errors.New(strings.Join(errs, "; "))
-	}
-	return nil
-}
-
 // pruneExtra удаляет файлы наборов, которых больше нет в списке.
 func (s *Store) pruneExtra() {
 	keep := map[string]bool{}
@@ -163,12 +150,18 @@ func (s *Store) pruneExtra() {
 // ExtraStatus возвращает состояние наборов.
 func (s *Store) ExtraStatus() []ExtraStatus {
 	out := []ExtraStatus{}
-	for _, e := range s.extraList() {
+	s.mu.RLock()
+	list := append([]Extra(nil), s.extra...)
+	s.mu.RUnlock()
+	for _, e := range list {
 		st := ExtraStatus{Extra: e, File: fileStatus(s.extraPath(e.Kind, e.Tag))}
 		compactInfo(&st.File, s.extraPath(e.Kind, e.Tag))
 		if st.File.Present {
 			st.Categories = len(s.extraCategories(e))
 		}
+		s.mu.RLock()
+		st.Busy, st.Error = s.busy[s.extraPath(e.Kind, e.Tag)], s.fileErr[s.extraPath(e.Kind, e.Tag)]
+		s.mu.RUnlock()
 		out = append(out, st)
 	}
 	return out

@@ -7,8 +7,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -369,7 +367,6 @@ type FileStatus struct {
 	Present bool      `json:"present"`
 	Size    int64     `json:"size"`
 	Updated time.Time `json:"updated,omitempty"`
-	SHA256  string    `json:"sha256,omitempty"`
 	Source  string    `json:"source,omitempty"`
 	// Compact — хранятся только категории из правил: Kept из Total у источника.
 	Compact bool `json:"compact,omitempty"`
@@ -406,6 +403,18 @@ type Store struct {
 	lastErr string
 	sources map[string]string
 	extra   []Extra
+
+	// OnDone вызывается после фонового скачивания (см. Start): done — сколько файлов обновлено.
+	OnDone func(done int, err error)
+
+	defSite, defIP string          // встроенный источник тегов без имени ("" — свои ссылки)
+	siteURL, ipURL string          // ссылки источника по умолчанию
+	opened         map[string]bool // источники, открытые в каталоге
+	busy           map[string]bool // файлы, которые сейчас скачиваются
+	fileErr        map[string]string
+	queue          []Request
+	running        bool
+	idle           chan struct{}
 
 	keepFull  bool     // хранить базы целиком (см. compact.go)
 	needSites []string // категории из правил, по ним собирается компактный файл
@@ -446,16 +455,24 @@ func (s *Store) Load(needSites, needIPs []string) error {
 		ips = map[string]*IP{}
 	}
 	errs = append(errs, s.loadExtra(sites, ips, siteTags, ipTags)...)
+	// Наружу категории отдаются под теми именами, что стоят в правилах.
+	outSites, outIPs := make(map[string]*Site, len(allSites)), make(map[string]*IP, len(allIPs))
+	siteNames, ipNames := s.extraTags("geosite"), s.extraTags("geoip")
 	for _, n := range allSites {
-		if sites[n] == nil {
+		if c := sites[s.canon("geosite", n, siteNames)]; c != nil {
+			outSites[n] = c
+		} else {
 			missing = append(missing, "geosite:"+n)
 		}
 	}
 	for _, n := range allIPs {
-		if ips[n] == nil {
+		if c := ips[s.canon("geoip", n, ipNames)]; c != nil {
+			outIPs[n] = c
+		} else {
 			missing = append(missing, "geoip:"+n)
 		}
 	}
+	sites, ips = outSites, outIPs
 	s.mu.Lock()
 	s.sites, s.ips, s.missing = sites, ips, missing
 	s.lastErr = strings.Join(errs, "; ")
@@ -490,9 +507,10 @@ func (s *Store) IPs(cat string) *IP {
 
 // Status возвращает состояние баз.
 func (s *Store) Status() Status {
-	st := Status{Site: fileStatus(s.sitePath()), IP: fileStatus(s.ipPath()), SiteLoaded: map[string]int{}, IPLoaded: map[string]int{}}
-	compactInfo(&st.Site, s.sitePath())
-	compactInfo(&st.IP, s.ipPath())
+	site, ip := s.defaultPath("geosite"), s.defaultPath("geoip")
+	st := Status{Site: fileStatus(site), IP: fileStatus(ip), SiteLoaded: map[string]int{}, IPLoaded: map[string]int{}}
+	compactInfo(&st.Site, site)
+	compactInfo(&st.IP, ip)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for k, v := range s.sites {
@@ -504,9 +522,7 @@ func (s *Store) Status() Status {
 	st.Missing = append([]string(nil), s.missing...)
 	sort.Strings(st.Missing)
 	st.LastError = s.lastErr
-	if src := s.readSources(); src != nil {
-		st.Site.Source, st.IP.Source = src["geosite"], src["geoip"]
-	}
+	st.Site.Source, st.IP.Source = s.siteURL, s.ipURL
 	return st
 }
 
@@ -515,15 +531,7 @@ func fileStatus(path string) FileStatus {
 	if err != nil {
 		return FileStatus{}
 	}
-	fs := FileStatus{Present: true, Size: fi.Size(), Updated: fi.ModTime().UTC()}
-	if f, err := os.Open(path); err == nil {
-		h := sha256.New()
-		if _, err := io.Copy(h, f); err == nil {
-			fs.SHA256 = hex.EncodeToString(h.Sum(nil))
-		}
-		_ = f.Close()
-	}
-	return fs
+	return FileStatus{Present: true, Size: fi.Size(), Updated: fi.ModTime().UTC()}
 }
 
 func (s *Store) readSources() map[string]string {
@@ -545,37 +553,32 @@ func ValidURL(raw string, allowHTTP bool) error {
 	return nil
 }
 
-// Download скачивает базы (пустой URL — пропустить) и атомарно заменяет файлы.
-// Файл, который не удалось скачать или который не разбирается, не трогается.
-func (s *Store) Download(ctx context.Context, siteURL, ipURL string, allowHTTP bool) error {
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
-		return err
-	}
+// noteSource запоминает, откуда скачан geosite.dat или geoip.dat по своей ссылке.
+func (s *Store) noteSource(kind, u string) {
 	src := s.readSources()
 	if src == nil {
 		src = map[string]string{}
 	}
-	var errs []string
-	for _, f := range []struct{ name, url, path string }{{"geosite", siteURL, s.sitePath()}, {"geoip", ipURL, s.ipPath()}} {
-		if f.url == "" {
-			continue
-		}
-		if err := s.fetch(ctx, f.url, f.path, allowHTTP); err != nil {
-			errs = append(errs, f.name+": "+err.Error())
-			continue
-		}
-		src[f.name] = f.url
-		if f.name == "geosite" {
-			s.PruneIcons()
-		}
-	}
+	src[kind] = u
 	if raw, err := json.Marshal(src); err == nil {
 		_ = os.WriteFile(filepath.Join(s.Dir, "sources.json"), raw, 0o600)
 	}
-	if len(errs) > 0 {
-		return errors.New(strings.Join(errs, "; "))
+}
+
+// defaultPath — файл источника, к которому относятся теги без имени.
+func (s *Store) defaultPath(kind string) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if kind == "geoip" {
+		if s.defIP != "" {
+			return s.extraPath(kind, s.defIP)
+		}
+		return s.ipPath()
 	}
-	return nil
+	if s.defSite != "" {
+		return s.extraPath(kind, s.defSite)
+	}
+	return s.sitePath()
 }
 
 func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) error {
@@ -675,9 +678,9 @@ type catCache struct {
 func (s *Store) Categories(kind string) []string {
 	switch kind {
 	case "geosite":
-		return s.cachedCategories(kind, s.sitePath())
+		return s.cachedCategories(kind+":"+s.defaultPath(kind), s.defaultPath(kind))
 	case "geoip":
-		return s.cachedCategories(kind, s.ipPath())
+		return s.cachedCategories(kind+":"+s.defaultPath(kind), s.defaultPath(kind))
 	}
 	return nil
 }

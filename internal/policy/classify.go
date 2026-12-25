@@ -197,3 +197,14 @@ func (e *Engine) TestFor(q string, src netip.Addr, proto string, port uint16) Te
 	e.mu.RUnlock()
 	return TestResult{Query: h, Action: act, Target: tgt, By: by, Line: line}
 }
+
+// PrepareGeo передаёт хранилищу баз настройки p: наборы, источник по умолчанию, режим хранения и
+// категории, которые нужны правилам. Возвращает эти категории.
+func PrepareGeo(g *geo.Store, p store.Policy, rules []Rule) (sites, ips []string) {
+	sites, ips = Categories(rules)
+	g.SetExtra(GeoExtra(p))
+	g.SetKeepFull(p.GeoKeepFull)
+	g.SetNeed(sites, ips)
+	g.SetDefault(p.GeoSiteURL, p.GeoIPURL)
+	return sites, ips
+}

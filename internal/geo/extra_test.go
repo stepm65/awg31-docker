@@ -1,7 +1,6 @@
 package geo
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -32,7 +31,7 @@ func TestExtraSets(t *testing.T) {
 		t.Fatalf("без файла: %v", err)
 	}
 	s.SetNeed([]string{"slim:ru-available-only-inside"}, []string{"slim:ru-blocked"})
-	if err := s.DownloadExtra(context.Background(), true, true); err != nil {
+	if err := refresh(s); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Load([]string{"slim:ru-available-only-inside"}, []string{"slim:ru-blocked"}); err != nil {
@@ -53,7 +52,7 @@ func TestExtraSets(t *testing.T) {
 	}
 	// набор убран — его файл удаляется при следующем скачивании
 	s.SetExtra(list[:1])
-	_ = s.DownloadExtra(context.Background(), true, true)
+	_ = refresh(s)
 	if _, err := os.Stat(s.extraPath("geoip", "slim")); err == nil {
 		t.Fatal("файл удалённого набора остался")
 	}

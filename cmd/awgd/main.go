@@ -372,7 +372,8 @@ func run() error {
 	go rosMgr.Run(ctx)
 	go nt.Run(ctx)
 	go upd.Run(ctx)
-	go geoUpdater(ctx, st, geoStore, pol, nt, logf)
+	geoStore.OnDone = geoDone(pol, nt, logf)
+	go geoUpdater(ctx, st, geoStore)
 	if dnsSrv != nil {
 		go func() {
 			logf("DNS forwarder: %s (UDP/TCP)", dnsSrv.Listen)
@@ -530,81 +531,10 @@ func orDash(s string) string {
 	return s
 }
 
-// geoUpdater раз в час проверяет, не пора ли обновить базы geo (по
-// GeoUpdateHours) и нужны ли они вообще правилам; при отсутствии файлов
-// скачивает их сразу.
-func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store, pol *policy.Engine, nt *notify.Notifier, logf func(string, ...any)) {
-	// уведомление уходит один раз на серию сбоев: пока обновление не удалось, повторные не сообщаются
-	var streak notify.Streak
-	report := func(key string, err error) {
-		if streak.Observe(key, err) {
-			nt.Notify(notify.Event{Type: notify.GeoError, Detail: err.Error()})
-		}
-	}
-	check := func() {
-		p := st.Snapshot().PolicySettings()
-		// дополнительные наборы: недостающие — сразу, остальные — по периоду обновления
-		rules, _ := policy.Parse(p.Rules)
-		sites, ips := policy.Categories(rules)
-		g.SetExtra(policy.GeoExtra(p))
-		g.SetKeepFull(p.GeoKeepFull)
-		g.SetNeed(sites, ips)
-		if len(p.GeoExtra) > 0 && p.Enabled {
-			stale := false
-			for _, e := range g.ExtraStatus() {
-				if !e.File.Present || g.ExtraStale(e.Extra) || (p.GeoUpdateHours > 0 && time.Since(e.File.Updated) > time.Duration(p.GeoUpdateHours)*time.Hour) {
-					stale = true
-				}
-			}
-			if stale {
-				dctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-				err := g.DownloadExtra(dctx, false, false)
-				report("extra", err)
-				if err != nil {
-					logf("geo extra sets: %v", err)
-				} else if err := pol.Reload(); err != nil {
-					logf("policy: geo databases: %v", err)
-				}
-				cancel()
-			}
-		}
-		if !p.Enabled || len(sites)+len(ips) == 0 {
-			return
-		}
-		gs := g.Status()
-		stale := func(f geo.FileStatus, need, structural bool) bool {
-			if !need {
-				return false
-			}
-			// нет файла, сменился режим хранения или в компактном нет нужной категории
-			if !f.Present || structural {
-				return true
-			}
-			return p.GeoUpdateHours > 0 && time.Since(f.Updated) > time.Duration(p.GeoUpdateHours)*time.Hour
-		}
-		siteURL, ipURL := "", ""
-		if stale(gs.Site, len(sites) > 0, g.SiteStale()) {
-			siteURL = p.GeoSiteURL
-		}
-		if stale(gs.IP, len(ips) > 0, g.IPStale()) {
-			ipURL = p.GeoIPURL
-		}
-		if siteURL == "" && ipURL == "" {
-			return
-		}
-		dctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		defer cancel()
-		err := g.Download(dctx, siteURL, ipURL, false)
-		report("download", err)
-		if err != nil {
-			logf("geo databases: %v", err)
-			return
-		}
-		logf("geo databases updated")
-		if err := pol.Reload(); err != nil {
-			logf("policy: geo databases: %v", err)
-		}
-	}
+// geoUpdater раз в час проверяет, не пора ли обновить базы geo (по GeoUpdateHours) и всё ли
+// нужное правилам скачано. Само скачивание — в geo.Store: оно общее с кнопками консоли, и каждый
+// источник обновляется независимо от других.
+func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store) {
 	timer := time.NewTimer(30 * time.Second)
 	defer timer.Stop()
 	for {
@@ -612,8 +542,34 @@ func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store, pol *policy.
 		case <-ctx.Done():
 			return
 		case <-timer.C:
-			check()
+			if p := st.Snapshot().PolicySettings(); p.Enabled {
+				rules, _ := policy.Parse(p.Rules)
+				policy.PrepareGeo(g, p, rules)
+				if req := (geo.Request{MaxAge: time.Duration(p.GeoUpdateHours) * time.Hour}); g.Pending(req) {
+					g.Start(req)
+				}
+			}
 			timer.Reset(time.Hour)
+		}
+	}
+}
+
+// geoDone — что делать после скачивания баз: перечитать правила, записать итог в журнал и один раз
+// на серию сбоев уведомить.
+func geoDone(pol *policy.Engine, nt *notify.Notifier, logf func(string, ...any)) func(int, error) {
+	var streak notify.Streak
+	return func(done int, err error) {
+		if streak.Observe("download", err) {
+			nt.Notify(notify.Event{Type: notify.GeoError, Detail: err.Error()})
+		}
+		if err != nil {
+			logf("geo databases: %v", err)
+		}
+		if done > 0 {
+			logf("geo databases updated (files: %d)", done)
+			if err := pol.Reload(); err != nil {
+				logf("policy: geo databases: %v", err)
+			}
 		}
 	}
 }

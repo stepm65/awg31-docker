@@ -143,6 +143,7 @@ func TestStoreDownloadValidatesAndReplacesAtomically(t *testing.T) {
 	if !s.MatchSite("youtube", "m.youtube.com") {
 		t.Fatal("категория из скачанной базы")
 	}
+	s.SetDefault(srv.URL+"/geosite.dat", "")
 	st := s.Status()
 	if !st.Site.Present || st.SiteLoaded["youtube"] != 1 || len(st.Missing) != 1 || st.Missing[0] != "geosite:netflix" || st.Site.Source == "" {
 		t.Fatalf("статус: %+v", st)

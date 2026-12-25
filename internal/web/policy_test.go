@@ -22,6 +22,7 @@ func policyEnv(t *testing.T, gateway bool) *env {
 	return newEnvOpts(t, o, func(c *Config) {
 		c.Geo = &geo.Store{AllowLoopback: true, Dir: filepath.Join(t.TempDir(), "geo")}
 		c.Policy = &policy.Engine{Store: c.Store, Geo: c.Geo, Tunnels: c.Tunnels}
+		c.Geo.OnDone = func(int, error) { _ = c.Policy.Reload() }
 		c.AllowHTTPSubs = true
 	})
 }
@@ -92,10 +93,11 @@ func TestGeoUpdate(t *testing.T) {
 	if code, _, raw := e.do("PUT", "/api/policy", p, nil); code != 200 {
 		t.Fatalf("%d %s", code, raw)
 	}
-	code, m, raw := e.do("POST", "/api/geo/update", nil, nil)
+	code, _, raw := e.do("POST", "/api/geo/update", nil, nil)
 	if code != 200 {
 		t.Fatalf("обновление баз: %d %s", code, raw)
 	}
+	m := e.geoReady()
 	g := m["geo"].(map[string]any)
 	if g["geosite"].(map[string]any)["present"] != true || g["site_loaded"].(map[string]any)["youtube"].(float64) != 1 {
 		t.Fatalf("база скачана и категория загружена: %v", g)
@@ -125,6 +127,7 @@ func TestPolicySaveFetchesMissingGeo(t *testing.T) {
 	if errs, _ := m["errors"].([]any); len(errs) != 0 {
 		t.Fatalf("ошибок быть не должно: %v", errs)
 	}
+	m = e.geoReady()
 	if hits != 1 {
 		t.Fatalf("качается только geosite (geoip правилам не нужна): %d запросов", hits)
 	}
@@ -148,13 +151,48 @@ func TestPolicySaveGeoDownloadFails(t *testing.T) {
 	e.setup()
 	p := store.DefaultPolicy()
 	p.Enabled, p.Rules, p.GeoSiteURL = true, "PROXY geosite:youtube\n", srv.URL+"/geosite.dat"
-	code, m, raw := e.do("PUT", "/api/policy", p, nil)
+	code, _, raw := e.do("PUT", "/api/policy", p, nil)
 	if code != 200 {
 		t.Fatalf("правила сохраняются и при сбое загрузки: %d %s", code, raw)
 	}
-	errs, _ := m["errors"].([]any)
-	if len(errs) != 1 || !strings.Contains(errs[0].(string), "не удалось скачать базы geo") {
-		t.Fatalf("ожидалась ошибка загрузки: %v", errs)
+	for _, x := range e.geoReady()["geo_sources"].([]any) {
+		if src := x.(map[string]any); src["tag"] == "" {
+			if msg, _ := src["error"].(string); !strings.Contains(msg, "500") || src["busy"] != false {
+				t.Fatalf("ошибка источника: %v", src)
+			}
+			return
+		}
+	}
+	t.Fatal("своих ссылок нет среди источников")
+}
+
+// geoReady ждёт конца фонового скачивания и возвращает состояние правил.
+func (e *env) geoReady() map[string]any {
+	e.t.Helper()
+	e.srv.cfg.Geo.Wait()
+	_, m, _ := e.do("GET", "/api/policy", nil, nil)
+	return m
+}
+
+// Сохранение не ждёт скачивания: медленный источник не держит ответ и не рвёт соединение.
+func TestPolicySaveDoesNotWaitForDownload(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		<-release
+		_, _ = w.Write([]byte("youtube.com\n"))
+	}))
+	defer srv.Close()
+	e := policyEnv(t, true)
+	e.setup()
+	p := store.DefaultPolicy()
+	p.Enabled, p.Rules, p.GeoSiteURL, p.GeoIPURL = true, "PROXY geosite:youtube\n", srv.URL+"/geosite.dat", ""
+	code, m, raw := e.do("PUT", "/api/policy", p, nil)
+	if code != 200 || m["geo_busy"] != true || m["errors"] != nil {
+		t.Fatalf("ответ сразу, без ошибок: %d %s", code, raw)
+	}
+	close(release)
+	if m = e.geoReady(); m["geo_busy"] != false || m["geo"].(map[string]any)["site_loaded"].(map[string]any)["youtube"].(float64) != 1 {
+		t.Fatalf("после скачивания: %v", m["geo"])
 	}
 }
 
