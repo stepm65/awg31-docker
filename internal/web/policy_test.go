@@ -326,3 +326,35 @@ func TestGeoCategoriesSearch(t *testing.T) {
 		t.Fatalf("пустой список: %d %s", code, raw)
 	}
 }
+
+// Статические записи: без адреса свой сервер не сохраняется, а запись, без которой его не найти,
+// не пропадает, если страница о ней не знала.
+func TestPolicyDNSHosts(t *testing.T) {
+	e := policyEnv(t, true)
+	e.setup()
+	p := store.DefaultPolicy()
+	p.DirectDNS = "tls://ns.home"
+	if code, m, _ := e.do("PUT", "/api/policy", p, nil); code != http.StatusBadRequest || !strings.Contains(m["error"].(string), "ns.home") {
+		t.Fatalf("сервер по имени без записи: %d %v", code, m)
+	}
+	p.Hosts = []store.DNSHost{{Name: "NS.home.", IPs: "192.168.88.5"}}
+	p.LocalNames = ".lan"
+	code, m, raw := e.do("PUT", "/api/policy", p, nil)
+	if code != 200 {
+		t.Fatalf("%d %s", code, raw)
+	}
+	if st := m["settings"].(map[string]any); st["dns_local"] != "lan" || len(m["dns_providers"].([]any)) < 5 {
+		t.Fatalf("%v", st)
+	}
+	p.Hosts = nil
+	if code, _, raw := e.do("PUT", "/api/policy", p, nil); code != 200 || !strings.Contains(string(raw), "192.168.88.5") {
+		t.Fatalf("нужная запись осталась: %d %s", code, raw)
+	}
+	p.DirectDNS = "1.1.1.1"
+	if code, _, raw := e.do("PUT", "/api/policy", p, nil); code != 200 || strings.Contains(string(raw), "192.168.88.5") {
+		t.Fatalf("ненужная запись удаляется: %d %s", code, raw)
+	}
+	if code, _, _ := e.do("POST", "/api/dns/check", map[string]any{"path": "direct", "servers": "1.1.1.1"}, nil); code != http.StatusConflict {
+		t.Fatalf("форвардера нет: %d", code)
+	}
+}

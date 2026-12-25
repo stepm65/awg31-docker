@@ -192,6 +192,9 @@ func (m *Manager) containerIP(ctx context.Context, r store.Router) (netip.Addr, 
 	return netip.Addr{}, fmt.Errorf("нет IPv4 на %s: укажите IP контейнера", lan)
 }
 
+// RouterIP — адрес роутера: шлюз сети контейнера.
+func (m *Manager) RouterIP(ctx context.Context) netip.Addr { return m.gatewayIP(ctx) }
+
 func (m *Manager) gatewayIP(ctx context.Context) netip.Addr {
 	lan := m.Tunnels.Options().LanIface
 	if lan == "" || m.Runner == nil {

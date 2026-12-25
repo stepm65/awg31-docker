@@ -148,7 +148,7 @@ const I18N = {
     cfgSummary: "Параметры", moreSecurity: "Безопасность ссылки", moreTuning: "Тонкая настройка", moreLimits: "Пределы и адреса",
     subBindShort: "Ссылка привяжется к этому контейнеру при первом запросе.", modeConfH: "Готовый файл от вашего сервера", modeSubH: "Ссылка из AWG Console, обновляется сама", accSession: "Сеанс",
     foInterval1: "Проверка", foTuneSum: "Проверка раз в {a} с, сбой после {b} неудач, пауза {c} с", grpNameHint: "В правилах пишется как PROXY@{name}.", grpHashNow: "Соединения распределяются {v}.",
-    dnsHint: "Серверы, у которых контейнер спрашивает адреса доменов.", geoCustom: "Свои ссылки", 
+    geoCustom: "Свои ссылки", 
     polGeoEvery1: "Обновлять базы",
     uHours: "ч", traceHint: "Показывает, по какому правилу и через какой выход пойдёт адрес. Трафик не отправляется.", mapHint: "Кто из устройств куда ходит, по какому правилу и через какой туннель.", mapVpn: "Через VPN",
     mapIdle: "Показывать без трафика", mapSummary: "Сейчас", mapPick: "Нажмите на карточку, чтобы увидеть её путь и соединения.", mapLegend: "Толщина линии — число соединений, цвет — выход: янтарный через VPN, зелёный напрямую, красный заблокировано.",
@@ -294,7 +294,15 @@ const I18N = {
     polDefaultHint: "Для всего, что не совпало ни с одним правилом.", polGeoKeepFull: "Хранить базы целиком", polGeoKeepFullHint: "Иначе на диске только категории из правил. У runetfreedom это 1,5 МБ вместо 90.", polGeoCompactOf: "хранится {kept} из {total} категорий",
     polGeoEveryHint: "0 — только вручную.",
     polRulesHint: "ДЕЙСТВИЕ УСЛОВИЕ. Действия: PROXY, PROXY@туннель или PROXY@группа, DIRECT, DROP. Условия: domain:, full:, keyword:, geosite:, geoip:, сеть или IP. Для доменов — первое совпавшее правило, для адресов — самый точный префикс. # — комментарий.",
-    polProxyDNS: "DNS через VPN", polDirectDNS: "DNS мимо VPN", polDnsHint: "IP, IP:порт или https://…/dns-query (DoH), через запятую.",
+    dnsProxyHint: "Для сайтов, которые идут через VPN. Запрос уходит внутри туннеля.", dnsDirectHint: "Для сайтов, которые открываются напрямую, и для самого контейнера. Без шифрования эти запросы видит провайдер.",
+    dnsSaved: "Настройки DNS сохранены.", dnsCheck: "Проверить", dnsChecking: "Проверяю…", dnsAnswers: "Отвечает · {ms} мс", dnsSilent: "Не работает", dnsServer: "Сервер", dnsOwn: "Свой сервер", dnsOwnHint: "IP, https://…/dns-query (DoH) или tls://… (DoT).", dnsOwnAddr: "Адрес сервера",
+    dnsOwnIP: "IP сервера", dnsOwnIPHint: "Сохранится статической записью для {name}: контейнер не будет искать его открытым запросом.", dnsEnc: "Шифрование", dnsEncHint: "DoH идёт по порту 443, DoT — по порту 853.", dnsPlain: "Без шифрования",
+    dnsPin: "Отпечаток сертификата", dnsPinHint: "Нужен только для самоподписанного: тогда доверие лишь этому сертификату.", dnsBackup: "Запасной сервер", dnsBackupHint: "Если основной не ответил. Шифрование такое же.", dnsNone: "Нет",
+    dnsCert: "Сертификат", dnsCertPlain: "Без шифрования проверять нечего", dnsCertOK: "Проверен, действует до {until}", dnsCertPinned: "Совпал с отпечатком, действует до {until}", dnsCertNone: "Не проверен: сервер не принят", dnsCertLater: "Проверяется при каждом соединении", dnsFp: "Отпечаток сервера:",
+    dnsNoteQuad9: "блокирует опасные сайты", dnsNoteAdguard: "убирает рекламу", dnsRecTitle: "Статические записи", dnsRecHint: "Имя и его IP. Эти имена контейнер берёт отсюда и никого не спрашивает; ваши записи отвечают и устройствам дома.",
+    dnsRecAdd: "Добавить запись", dnsRecName: "Имя", dnsRecBuiltin: "Встроенная: {name}", dnsRecEdit: "Изменить", dnsRecEmpty: "Записей нет.", dnsLocalTitle: "Домашние имена", dnsLocalHint: "Имена ваших устройств знает роутер, а не серверы в интернете.",
+    dnsLocalLabel: "Спрашивать у роутера", dnsLocalNote: "Домены через запятую. Пусто — роутер не спрашивать.",
+    polProxyDNS: "DNS через VPN", polDirectDNS: "DNS мимо VPN",
     polSaved: "Правила сохранены.", polSavedWarn: "Правила сохранены, но:",
     polTestLabel: "Домен или IP-адрес", polTestBtn: "Проверить", polBy: "правило",
     // редактор маршрутов
@@ -348,7 +356,7 @@ const I18N = {
     rosList: "Имя address-list", rosListHint: "Можно указать свой список. То же имя — в :global AWG31LIST. Чужие записи не трогаются.",
     rosFwd: "IP контейнера", rosFwdHint: "Пусто — определить по LAN-интерфейсу.", rosLimit: "Предел сетей", rosDynMin: "Срок адресов из DNS, мин", rosDomLimit: "Предел доменов",
     rosLocalAS: "AS контейнера", rosRemoteAS: "AS роутера", rosPeer: "IP роутера для BGP", rosPeerHint: "Пусто — шлюз LAN.",
-    rosSyncDNS: "Перенаправлять DNS доменных правил на контейнер", rosSyncDNSHint: "Записи FWD в /ip/dns/static: контейнеру не нужно отдавать весь DNS.",
+    rosSyncDNS: "Перенаправлять DNS доменных правил на контейнер", rosSyncDNSHint: "Записи FWD в /ip/dns/static: контейнеру не нужно отдавать весь DNS. Не работает, если на роутере включён DoH.",
     rosInsecure: "Не проверять сертификат роутера", rosInsecureHint: "Только если нет пина: иначе пароль можно перехватить.",
     rosOnRouter: "Что настроить на роутере", rosOnRouterSub: "Выполните один раз в терминале RouterOS (команды подставлены из настроек).",
     rosScrUser: "пользователь с минимальными правами для контейнера",
@@ -445,7 +453,7 @@ const I18N = {
     cfgSummary: "Parameters", moreSecurity: "Link security", moreTuning: "Fine tuning", moreLimits: "Limits and addresses",
     subBindShort: "The link binds to this container on the first request.", modeConfH: "A ready file from your server", modeSubH: "A link from AWG Console, updates itself", accSession: "Session",
     foInterval1: "Check", foTuneSum: "Check every {a} s, failure after {b} misses, pause {c} s", grpNameHint: "Used in rules as PROXY@{name}.", grpHashNow: "Connections are distributed {v}.",
-    dnsHint: "Servers the container asks for domain addresses.", geoCustom: "Custom links", 
+    geoCustom: "Custom links", 
     polGeoEvery1: "Update the databases",
     uHours: "h", traceHint: "Shows which rule and which exit an address takes. No traffic is sent.", mapHint: "Which device goes where, by which rule and through which tunnel.", mapVpn: "Through VPN",
     mapIdle: "Show idle", mapSummary: "Now", mapPick: "Select a card to see its path and connections.", mapLegend: "Line width is the number of connections; colour is the exit: amber through the VPN, green direct, red blocked.",
@@ -583,7 +591,15 @@ const I18N = {
     polDefaultHint: "For everything that matches no rule.", polGeoKeepFull: "Keep whole databases", polGeoKeepFullHint: "Otherwise only the categories used by the rules are on disk: 1.5 MB instead of 90 for runetfreedom.", polGeoCompactOf: "{kept} of {total} categories stored",
     polGeoEveryHint: "0 — manual only.",
     polRulesHint: "ACTION CONDITION. Actions: PROXY, PROXY@tunnel or PROXY@group, DIRECT, DROP. Conditions: domain:, full:, keyword:, geosite:, geoip:, a network or an IP. Domains use the first matching rule, addresses the most specific prefix. # starts a comment.",
-    polProxyDNS: "DNS through VPN", polDirectDNS: "DNS bypassing VPN", polDnsHint: "IP, IP:port or https://…/dns-query (DoH), comma-separated.",
+    dnsProxyHint: "For sites that go through the VPN. The query travels inside the tunnel.", dnsDirectHint: "For sites opened directly and for the container itself. Without encryption your provider sees these queries.",
+    dnsSaved: "DNS settings saved.", dnsCheck: "Check", dnsChecking: "Checking…", dnsAnswers: "Answers · {ms} ms", dnsSilent: "Not working", dnsServer: "Server", dnsOwn: "Own server", dnsOwnHint: "IP, https://…/dns-query (DoH) or tls://… (DoT).", dnsOwnAddr: "Server address",
+    dnsOwnIP: "Server IP", dnsOwnIPHint: "Saved as a static record for {name}: the container will not look it up with a plain query.", dnsEnc: "Encryption", dnsEncHint: "DoH uses port 443, DoT uses port 853.", dnsPlain: "No encryption",
+    dnsPin: "Certificate fingerprint", dnsPinHint: "Only for a self-signed one: then this certificate alone is trusted.", dnsBackup: "Backup server", dnsBackupHint: "Used when the main one does not answer. Same encryption.", dnsNone: "None",
+    dnsCert: "Certificate", dnsCertPlain: "Nothing to verify without encryption", dnsCertOK: "Verified, valid until {until}", dnsCertPinned: "Matches the fingerprint, valid until {until}", dnsCertNone: "Not verified: the server was rejected", dnsCertLater: "Verified on every connection", dnsFp: "Server fingerprint:",
+    dnsNoteQuad9: "blocks dangerous sites", dnsNoteAdguard: "removes ads", dnsRecTitle: "Static records", dnsRecHint: "A name and its IP. The container takes these names from here and asks nobody; your records also answer devices at home.",
+    dnsRecAdd: "Add record", dnsRecName: "Name", dnsRecBuiltin: "Built-in: {name}", dnsRecEdit: "Edit", dnsRecEmpty: "No records.", dnsLocalTitle: "Home names", dnsLocalHint: "The names of your devices are known to the router, not to servers on the internet.",
+    dnsLocalLabel: "Ask the router", dnsLocalNote: "Domains separated by commas. Empty: the router is not asked.",
+    polProxyDNS: "DNS through VPN", polDirectDNS: "DNS bypassing VPN",
     polSaved: "Rules saved.", polSavedWarn: "Rules saved, but:",
     polTestLabel: "Domain or IP address", polTestBtn: "Test", polBy: "rule",
     // routing editor
@@ -637,7 +653,7 @@ const I18N = {
     rosList: "Address-list name", rosListHint: "You can use your own list. The same name goes to :global AWG31LIST. Other entries are left alone.",
     rosFwd: "Container IP", rosFwdHint: "Empty — detect from the LAN interface.", rosLimit: "Network limit", rosDynMin: "Lifetime of DNS addresses, min", rosDomLimit: "Domain limit",
     rosLocalAS: "Container AS", rosRemoteAS: "Router AS", rosPeer: "Router IP for BGP", rosPeerHint: "Empty — the LAN gateway.",
-    rosSyncDNS: "Forward DNS of domain rules to the container", rosSyncDNSHint: "FWD entries in /ip/dns/static, so the container does not serve all DNS.",
+    rosSyncDNS: "Forward DNS of domain rules to the container", rosSyncDNSHint: "FWD entries in /ip/dns/static, so the container does not serve all DNS. Does not work while DoH is on at the router.",
     rosInsecure: "Do not verify the router certificate", rosInsecureHint: "Only without a pin: otherwise the password can be intercepted.",
     rosOnRouter: "What to set up on the router", rosOnRouterSub: "Run once in the RouterOS terminal (values come from the settings).",
     rosScrUser: "least-privilege user for the container",
@@ -2720,10 +2736,10 @@ function pageLists(r) {
     try { S.pol = await api("PUT", "/api/policy", { ...ed, geo_extra: extra, geo_update_hours: parseInt(ed.geo_update_hours, 10) || 0 }); } catch (e) { throw new Error(e.data && e.data.errors ? e.data.errors.join(" · ") : e.message); }
     if (urls) S.pol = await api("POST", "/api/geo/update");
     reset();
-  }, t("polSaved"));
+  }, t(r.tab === "dns" ? "dnsSaved" : "polSaved"));
   const text = (id, key, ph) => h("input", { id, type: "text", class: "mono", value: ed[key] || "", spellcheck: "false", placeholder: ph || "", oninput: (e) => { ed[key] = e.target.value; dirty(); } });
   const body = { geo: () => listsGeo(ed, v, dirty, text), extra: () => listsExtra(ex, v, dirty),
-    dns: () => panel({ title: "DNS", hint: t("dnsHint") }, !v.dns && note("info", t("polDnsOff")), rows(null, row("pol-pdns", t("polProxyDNS"), t("polDnsHint"), text("pol-pdns", "proxy_dns")), row("pol-ddns", t("polDirectDNS"), null, text("pol-ddns", "direct_dns")))) }[r.tab]();
+    dns: () => listsDNS(ed, v, dirty) }[r.tab]();
   return h("div", { class: "stack" }, sectionHead("lists"),
     h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, railed(t("tabLists"), [["#/lists/geo", "layers", t("polGeoTitle"), r.tab === "geo", (v.geo_sources || []).some((x) => x.error) || (g.missing && g.missing.length && !v.geo_busy) ? "warn" : ""], ["#/lists/extra", "plus", t("extraNav"), r.tab === "extra"], ["#/lists/dns", "link", "DNS", r.tab === "dns"]], body)),
     savebar(() => save(), revertPage(reset)));
@@ -2767,6 +2783,79 @@ function listsGeo(ed, v, dirty, text) {
       row("pol-def-src", t("geoDefSrc"), t("geoDefSrcHint"), h("select", { id: "pol-def-src", onchange: (e) => setDefault(e.target.value) }, Object.keys(GEO_SRC).concat("").map((k) => h("option", { value: k, selected: k === def }, geoName(k))))),
       def === "" && row("pol-gs", "geosite.dat", t("geoWhatSite"), text("pol-gs", "geosite_url", "https://…/geosite.dat")), def === "" && row("pol-gi", "geoip.dat", t("geoWhatIp"), text("pol-gi", "geoip_url", "https://…/geoip.dat")))));
 }
+/* DNS: у каждого пути (через VPN, мимо VPN) сервер, шифрование и запасной. На сервере это одна строка
+   (proxy_dns, direct_dns); здесь она раскладывается по полям и собирается обратно. */
+const dnsForms = new WeakMap(); // правка политики -> поля обеих панелей
+const dnsList = (str) => String(str || "").split(/[\s,;]+/).filter(Boolean);
+const dnsEnc = (x) => (/^https:/i.test(x) ? "doh" : /^tls:/i.test(x) ? "dot" : "plain");
+const dnsHost = (x) => { const m = /^(?:https|tls):\/\/(\[[^\]]+\]|[^/:#?]+)/i.exec(x || ""); return m ? m[1].toLowerCase() : ""; };
+const dnsNamed = (host) => !!host && host[0] !== "[" && !/^\d+(\.\d+){3}$/.test(host);
+const dnsName = (p) => (p.id === "yandex" && lang === "ru" ? "Яндекс" : p.name);
+function dnsParse(str, provs) {
+  const of = (x) => provs.find((p) => p[dnsEnc(x)] === x || p.plain + ":53" === x);
+  const l = dnsList(str), first = l.length ? of(l[0]) : null, last = l.length > 1 ? of(l[l.length - 1]) : null;
+  const back = last && dnsEnc(l[l.length - 1]) === dnsEnc(l[0]) ? last.id : "";
+  if (first && (l.length === 1 || (l.length === 2 && back))) return { id: first.id, enc: dnsEnc(l[0]), back, text: "", pin: "" };
+  const own = back ? l.slice(0, -1) : l, cut = own.length === 1 ? own[0].split("#sha256=") : [own.join(", "), ""];
+  return { id: "own", enc: dnsEnc(own[0] || ""), back, text: cut[0], pin: cut[1] || "" };
+}
+function dnsCompose(f, provs) {
+  const p = provs.find((x) => x.id === f.id), b = provs.find((x) => x.id === f.back), enc = p ? f.enc : dnsEnc(f.text.trim());
+  const main = p ? p[enc] : f.text.trim() + (f.pin.trim() && enc !== "plain" ? "#sha256=" + f.pin.replace(/[\s:]/g, "") : "");
+  return [main, b && b[enc] !== main ? b[enc] : ""].filter(Boolean).join(", ");
+}
+function listsDNS(ed, v, dirty) {
+  const provs = v.dns_providers || [], hosts = ed.dns_hosts || (ed.dns_hosts = []);
+  let forms = dnsForms.get(ed);
+  if (!forms) dnsForms.set(ed, forms = { proxy: dnsParse(ed.proxy_dns, provs), direct: dnsParse(ed.direct_dns, provs) });
+  const checks = S.dnsCheck || (S.dnsCheck = {}), used = new Map();
+  const opt = (value, label, cur) => h("option", { value, selected: value === cur }, label);
+  const path = (key, title, hint) => {
+    const f = forms[key], id = "dns-" + key, p = provs.find((x) => x.id === f.id), enc = p ? f.enc : dnsEnc(f.text.trim());
+    const put = (draw) => { ed[key + "_dns"] = dnsCompose(f, provs); dirty(); if (draw) renderMain(); };
+    const servers = dnsList(ed[key + "_dns"]), host = p ? "" : dnsHost(f.text.trim());
+    for (const x of servers) { const q = provs.find((y) => y.doh === x || y.dot === x); if (q) used.set(dnsHost(x), q); }
+    // последний ответ: проверка кнопкой, если она была для этих же серверов, иначе — из работы
+    const c = checks[key] && checks[key].servers === ed[key + "_dns"] ? checks[key] : null, norm = (x) => (dnsEnc(x) === "plain" && !/:\d+$/.test(x) ? x + ":53" : x);
+    const st = servers.map((x, i) => (c && c.list ? c.list[i] : ((v.dns_status || {})[key] || []).find((y) => y.server === norm(x))));
+    const label = (i) => { const q = provs.find((y) => [y.plain, y.doh, y.dot].includes(servers[i])); return q ? dnsName(q) : servers[i].split("#")[0]; };
+    const run = async () => {
+      const now = checks[key] = { servers: ed[key + "_dns"], busy: true };
+      renderMain();
+      try { now.list = (await api("POST", "/api/dns/check", { path: key, servers: now.servers, hosts: hosts.filter((x) => x.name && x.ips) })).dns_status[key]; } catch (e) { now.error = e.message; }
+      now.busy = false;
+      if (onPage("lists")) renderMain();
+    };
+    const m = st[0], pill = c && c.busy ? h("span", { class: "pill pill-idle" }, t("dnsChecking")) : m && h("span", { class: "pill " + (m.ok ? "pill-on" : "pill-warn") }, m.ok ? t("dnsAnswers", { ms: m.ms }) : t("dnsSilent"));
+    const known = host && (hosts.find((x) => x.name === host) || {}).ips, setIP = (val) => { const e = hosts.find((x) => x.name === host); if (e) e.ips = val; else hosts.push({ name: host, ips: val }); dirty(); };
+    return panel({ title, hint, actions: [pill, h("button", { class: "btn btn-secondary", type: "button", disabled: !v.dns || !servers.length || (c && c.busy), onclick: run }, t("dnsCheck"))] },
+      c && c.error && note("warn", c.error),
+      st.map((x, i) => x && !x.ok && note("warn", h("span", {}, h("b", {}, label(i)), ": " + x.error, x.fingerprint && h("span", { class: "sub mono dns-fp" }, t("dnsFp") + " " + x.fingerprint)))),
+      rows(null,
+        row(id + "-srv", t("dnsServer"), p ? h("span", { class: "mono" }, p[enc]) : t("dnsOwnHint"), h("select", { id: id + "-srv", onchange: (e) => { f.id = e.target.value; if (f.back === f.id) f.back = ""; if (f.id !== "own" && !p) f.enc = enc; put(true); } },
+          provs.map((x) => opt(x.id, dnsName(x) + (DNS_NOTE[x.id] ? " · " + t(DNS_NOTE[x.id]) : ""), f.id)), opt("own", t("dnsOwn"), f.id))),
+        !p && row(id + "-own", t("dnsOwnAddr"), null, h("input", { id: id + "-own", type: "text", class: "mono", value: f.text, placeholder: "tls://ns.home", spellcheck: "false", oninput: (e) => { f.text = e.target.value; put(); }, onchange: () => renderMain() })),
+        !p && dnsNamed(host) && !provs.some((x) => [dnsHost(x.doh), dnsHost(x.dot)].includes(host)) && row(id + "-ip", t("dnsOwnIP"), t("dnsOwnIPHint", { name: host }), h("input", { id: id + "-ip", type: "text", class: "mono", value: known || "", placeholder: "192.168.88.5", spellcheck: "false", oninput: (e) => setIP(e.target.value), onchange: () => renderMain() })),
+        p && row(id + "-enc", t("dnsEnc"), t("dnsEncHint"), h("select", { id: id + "-enc", onchange: (e) => { f.enc = e.target.value; put(true); } }, opt("doh", "HTTPS (DoH)", enc), opt("dot", "TLS (DoT)", enc), opt("plain", t("dnsPlain"), enc))),
+        !p && enc !== "plain" && row(id + "-pin", t("dnsPin"), t("dnsPinHint"), h("input", { id: id + "-pin", type: "text", class: "mono", value: f.pin, placeholder: "SHA-256", spellcheck: "false", oninput: (e) => { f.pin = e.target.value; put(); } })),
+        row(id + "-back", t("dnsBackup"), t("dnsBackupHint"), h("select", { id: id + "-back", onchange: (e) => { f.back = e.target.value; put(true); } }, opt("", t("dnsNone"), f.back), provs.filter((x) => x.id !== f.id).map((x) => opt(x.id, dnsName(x), f.back)))),
+        row(null, t("dnsCert"), null, h("span", { class: "dns-cert" }, enc === "plain" ? t("dnsCertPlain") : m && m.cert_until ? t(m.pinned ? "dnsCertPinned" : "dnsCertOK", { until: new Date(m.cert_until).toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB") }) + (m.issuer ? " · " + m.issuer : "") : m && !m.ok ? t("dnsCertNone") : t("dnsCertLater")))));
+  };
+  const cards = [path("proxy", t("polProxyDNS"), t("dnsProxyHint")), path("direct", t("polDirectDNS"), t("dnsDirectHint"))];
+  const own = (x, i) => h("tr", {},
+    h("td", { "data-label": t("dnsRecName") }, h("input", { type: "text", class: "mono", value: x.name, placeholder: "nas.home", "aria-label": t("dnsRecName"), spellcheck: "false", oninput: (e) => { x.name = e.target.value; dirty(); } })),
+    h("td", { "data-label": "IP" }, h("input", { type: "text", class: "mono", value: x.ips, placeholder: "192.168.88.20", "aria-label": "IP", spellcheck: "false", oninput: (e) => { x.ips = e.target.value; dirty(); } })),
+    h("td", {}, h("div", { class: "row-actions" }, h("button", { type: "button", class: "icon-btn", "aria-label": t("delete"), title: t("delete"), onclick: () => { hosts.splice(i, 1); dirty(); renderMain(); } }, icon("trash", 16)))));
+  const fixed = [...used].filter(([n]) => !hosts.some((x) => x.name === n)).map(([n, p]) => h("tr", {},
+    h("td", { "data-label": t("dnsRecName") }, h("div", { class: "mono" }, n), h("div", { class: "sub" }, t("dnsRecBuiltin", { name: dnsName(p) }))), h("td", { "data-label": "IP" }, h("span", { class: "mono" }, p.ips)),
+    h("td", {}, h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn btn-secondary btn-small", onclick: () => { hosts.push({ name: n, ips: p.ips }); dirty(); renderMain(); } }, t("dnsRecEdit"))))));
+  return h("div", { class: "stack" }, !v.dns && note("info", t("polDnsOff")), cards,
+    panel({ title: t("dnsRecTitle"), hint: t("dnsRecHint"), cls: "pnl-table", actions: h("button", { class: "btn btn-secondary", type: "button", disabled: hosts.length >= 200, onclick: () => { hosts.push({ name: "", ips: "" }); dirty(); renderMain(); } }, icon("plus", 16), t("dnsRecAdd")) },
+      (fixed.length || hosts.length) ? h("div", { class: "table-scroll" }, h("table", { class: "tbl-form dns-table" }, h("thead", {}, h("tr", {}, [t("dnsRecName"), "IP", ""].map((l) => h("th", { scope: "col" }, l)))), h("tbody", {}, fixed, hosts.map(own)))) : h("p", { class: "hint" }, t("dnsRecEmpty"))),
+    panel({ title: t("dnsLocalTitle"), hint: t("dnsLocalHint") }, rows(null, row("dns-local", t("dnsLocalLabel"), t("dnsLocalNote"), h("input", { id: "dns-local", type: "text", class: "mono", value: ed.dns_local || "", placeholder: "lan, home.arpa", spellcheck: "false", oninput: (e) => { ed.dns_local = e.target.value; dirty(); } })))));
+}
+const DNS_NOTE = { quad9: "dnsNoteQuad9", adguard: "dnsNoteAdguard" };
+
 function listsExtra(ex, v, dirty) {
   const exStat = {};
   for (const x of v.geo_extra || []) exStat[x.kind + ":" + x.tag] = x;

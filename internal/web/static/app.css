@@ -730,6 +730,8 @@ select.cell-input,.inline-field select{width:auto}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .row-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .tbl-form td{padding-top:8px;padding-bottom:8px}.extra-table td:nth-child(2){width:130px}.extra-table td:nth-child(3){width:140px}
+.dns-table td:last-child{width:120px}.dns-table td{vertical-align:middle}@media (max-width:640px){.dns-table{min-width:0;display:block}.dns-table thead{display:none}.dns-table tbody{display:block}.dns-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line-soft)}.dns-table td{display:block;padding:0!important;border:0}.dns-table td:last-child{width:auto;grid-column:2;grid-row:1/span 2}}
+.dns-fp{display:block;margin-top:4px;overflow-wrap:anywhere}.dns-cert{color:var(--on-surface-var);font-size:13px;text-align:right}.row-l .hint .mono{overflow-wrap:anywhere}
 .dev-table td:first-child{width:200px}.dev-kind-sel{height:40px;min-height:40px}.dev-kind-sel select{border:0!important;background-color:transparent!important}
 .sub-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:16px 0 12px;border-top:1px solid var(--line-soft)}
 .empty{padding:38px 20px;gap:8px}.empty p{max-width:54ch;font-size:13px;color:var(--on-surface-var)}.empty :is(.btn,.actions){margin-top:8px}

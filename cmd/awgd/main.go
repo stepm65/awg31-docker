@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -331,7 +332,7 @@ func run() error {
 
 	srv := web.New(web.Config{
 		Update: upd,
-		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv),
+		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv), DNS: dnsSrv,
 		Autostart:      func(ctx context.Context) { autostart(ctx, st, tm, logf) },
 		Sessions:       auth.NewSessions(24*time.Hour, 64),
 		Limiter:        auth.NewLimiter(5, 2*time.Minute, time.Minute, 4096),
@@ -418,12 +419,13 @@ func run() error {
 	geoStore.OnFile = func() { _ = pol.Reload() } // чего ещё не хватает, скажет OnDone
 	go geoUpdater(ctx, st, geoStore)
 	if dnsSrv != nil {
-		go func() {
+		dnsSrv.Router = cachedAddr(func() netip.Addr { return rosMgr.RouterIP(ctx) })
+		if serve, err := dnsSrv.Bind(ctx); err != nil {
+			logf("DNS forwarder not started: %v (needs NET_BIND_SERVICE for port 53, or DNS_LISTEN with a port above 1024)", err)
+		} else {
 			logf("DNS forwarder: %s (UDP/TCP)", dnsSrv.Listen)
-			if err := dnsSrv.ListenAndServe(ctx); err != nil {
-				logf("DNS forwarder not started: %v (needs NET_BIND_SERVICE for port 53, or DNS_LISTEN with a port above 1024)", err)
-			}
-		}()
+			go serve()
+		}
 	}
 	go func() {
 		autostart(ctx, st, tm, logf)
@@ -445,6 +447,12 @@ func run() error {
 
 // autostart поднимает туннели, которые были подняты до перезапуска контейнера.
 func autostart(ctx context.Context, st *store.Store, tm *tunnel.Manager, logf func(string, ...any)) {
+	var failed []string
+	defer func() {
+		if len(failed) > 0 {
+			go retryStart(ctx, st, tm, failed, 30*time.Second, logf)
+		}
+	}()
 	snap := st.Snapshot()
 	profiles, _ := st.ListProfiles()
 	// порядок: сначала список приоритета, потом остальные по имени — так первый
@@ -469,6 +477,7 @@ func autostart(ctx context.Context, st *store.Store, tm *tunnel.Manager, logf fu
 		cancel()
 		if err != nil && !errors.Is(err, tunnel.ErrAlreadyUp) {
 			logf("autostart %s: %v", name, err)
+			failed = append(failed, name)
 			continue
 		}
 		logf("autostart: tunnel %s is up", name)
@@ -477,6 +486,54 @@ func autostart(ctx context.Context, st *store.Store, tm *tunnel.Manager, logf fu
 		if err := tm.SetPrimary(ctx, p); err != nil {
 			logf("autostart: primary tunnel %s: %v", p, err)
 		}
+	}
+}
+
+// retryStart поднимает туннели, которые не поднялись при старте: после включения роутера ещё нет
+// интернета или верного времени (без него не проходит проверка сертификата DNS), и имя сервера VPN
+// не находится. Туннель, который тем временем выключили, не трогаем.
+func retryStart(ctx context.Context, st *store.Store, tm *tunnel.Manager, names []string, every time.Duration, logf func(string, ...any)) {
+	for try := 0; try < 20 && len(names) > 0; try++ {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+		var left []string
+		for _, name := range names {
+			text, err := st.ReadProfile(name)
+			if err != nil || !st.Snapshot().Up[name] {
+				continue
+			}
+			cctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+			err = tm.Up(cctx, name, text)
+			cancel()
+			switch {
+			case err == nil:
+				logf("autostart: tunnel %s is up", name)
+			case !errors.Is(err, tunnel.ErrAlreadyUp):
+				left = append(left, name)
+			}
+		}
+		names = left
+	}
+	if len(names) > 0 {
+		logf("autostart: gave up on %s", strings.Join(names, ", "))
+	}
+}
+
+// cachedAddr запоминает ответ f на минуту.
+func cachedAddr(f func() netip.Addr) func() netip.Addr {
+	var mu sync.Mutex
+	var a netip.Addr
+	var until time.Time
+	return func() netip.Addr {
+		mu.Lock()
+		defer mu.Unlock()
+		if time.Now().After(until) {
+			a, until = f(), time.Now().Add(time.Minute)
+		}
+		return a
 	}
 }
 

@@ -67,7 +67,9 @@ type Config struct {
 	DNSEnabled bool
 	// DNSCache — состояние кэша ответов форвардера (nil — форвардера нет).
 	DNSCache func() (dns.CacheStats, bool)
-	Logf     func(format string, args ...any)
+	// DNS — сам форвардер: состояние серверов и их проверка (nil — форвардера нет).
+	DNS  *dns.Server
+	Logf func(format string, args ...any)
 }
 
 // Server — HTTP-сервер приложения.
@@ -151,6 +153,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/policy", s.requireAuth(s.handleGetPolicy))
 	mux.HandleFunc("PUT /api/policy", s.requireAuth(s.handlePutPolicy))
 	mux.HandleFunc("POST /api/policy/test", s.requireAuth(s.handleTestPolicy))
+	mux.HandleFunc("POST /api/dns/check", s.requireAuth(s.handleCheckDNS))
 	mux.HandleFunc("POST /api/geo/update", s.requireAuth(s.handleGeoUpdate))
 	mux.HandleFunc("DELETE /api/geo/source/{tag}", s.requireAuth(s.handleGeoRemove))
 	mux.HandleFunc("GET /api/geo/categories", s.requireAuth(s.handleGeoCategories))
@@ -368,6 +371,19 @@ func englishMessages(v any) any {
 			continue
 		}
 		m[k], changed = out, true
+	}
+	// причины отказа DNS-серверов лежат глубже: у каждого сервера своя
+	if raw, ok := m["dns_status"]; ok {
+		var by map[string][]dns.UpStatus
+		if json.Unmarshal(raw, &by) == nil {
+			for _, list := range by {
+				for i := range list {
+					list[i].Error = english.Text(list[i].Error)
+				}
+			}
+			m["dns_status"], _ = json.Marshal(by)
+			changed = true
+		}
 	}
 	if !changed {
 		return v

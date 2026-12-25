@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +27,10 @@ type policyView struct {
 	Gateway    bool               `json:"gateway"`
 	DNS        bool               `json:"dns"`
 	DNSCache   *dns.CacheStats    `json:"dns_cache,omitempty"`
-	Errors     []string           `json:"errors,omitempty"`
+	// DNSProviders — публичные серверы со встроенными адресами; DNSStatus — как отвечали выбранные.
+	DNSProviders []dns.Provider            `json:"dns_providers"`
+	DNSStatus    map[string][]dns.UpStatus `json:"dns_status,omitempty"`
+	Errors       []string                  `json:"errors,omitempty"`
 }
 
 func (s *Server) policyView() policyView {
@@ -39,6 +43,10 @@ func (s *Server) policyView() policyView {
 		if cs, ok := s.cfg.DNSCache(); ok {
 			v.DNSCache = &cs
 		}
+	}
+	v.DNSProviders = dns.Providers
+	if s.cfg.DNS != nil {
+		v.DNSStatus = map[string][]dns.UpStatus{"proxy": s.cfg.DNS.Status(v.Settings.ProxyDNS), "direct": s.cfg.DNS.Status(v.Settings.DirectDNS)}
 	}
 	v.GeoExtra, v.GeoSources = []geo.ExtraStatus{}, []geo.SourceStatus{}
 	if s.cfg.Geo != nil {
@@ -63,11 +71,14 @@ func validatePolicy(p store.Policy, allowHTTP bool) []string {
 		}
 		errs = append(errs, e.Error())
 	}
-	if _, err := dns.ParseUpstreams(p.ProxyDNS); err != nil {
-		errs = append(errs, "DNS через VPN: "+err.Error())
-	}
-	if _, err := dns.ParseUpstreams(p.DirectDNS); err != nil {
-		errs = append(errs, "DNS мимо VPN: "+err.Error())
+	for _, l := range []struct{ title, list string }{{"DNS через VPN: ", p.ProxyDNS}, {"DNS мимо VPN: ", p.DirectDNS}} {
+		missing, err := dns.CheckUpstreams(l.list, p.Hosts)
+		if err != nil {
+			errs = append(errs, l.title+err.Error())
+		}
+		for _, h := range missing {
+			errs = append(errs, l.title+fmt.Sprintf("нет IP сервера %s: добавьте статическую запись", h))
+		}
 	}
 	for _, u := range []string{p.GeoSiteURL, p.GeoIPURL} {
 		if strings.TrimSpace(u) != "" {
@@ -85,6 +96,61 @@ func validatePolicy(p store.Policy, allowHTTP bool) []string {
 	return errs
 }
 
+// normalizeDNS приводит к одному виду статические записи и домашние имена. Запись, без которой не
+// найти выбранный сервер, остаётся: её мог добавить сам контейнер, а страница ещё не знать о ней.
+func normalizeDNS(p *store.Policy, old store.Policy) (errs []string) {
+	hosts, err := dns.NormalizeHosts(p.Hosts)
+	if err != nil {
+		return []string{err.Error()}
+	}
+	for _, list := range []string{p.ProxyDNS, p.DirectDNS} {
+		missing, _ := dns.CheckUpstreams(list, hosts)
+		for _, m := range missing {
+			for _, h := range old.Hosts {
+				if h.Name == m && !slices.Contains(hosts, h) {
+					hosts = append(hosts, h)
+				}
+			}
+		}
+	}
+	p.Hosts = hosts
+	if p.LocalNames, err = dns.NormalizeLocal(p.LocalNames); err != nil {
+		errs = append(errs, err.Error())
+	}
+	return errs
+}
+
+// handleCheckDNS опрашивает серверы (в том числе ещё не сохранённые) и показывает их сертификаты.
+func (s *Server) handleCheckDNS(w http.ResponseWriter, r *http.Request, _ string) {
+	var body struct {
+		Path    string          `json:"path"` // proxy | direct
+		Servers string          `json:"servers"`
+		Hosts   []store.DNSHost `json:"hosts"`
+	}
+	if !decode(w, r, &body, 32<<10) {
+		return
+	}
+	if s.cfg.DNS == nil {
+		writeErr(w, http.StatusConflict, "DNS-форвардер выключен")
+		return
+	}
+	if body.Path != "proxy" && body.Path != "direct" {
+		writeErr(w, http.StatusBadRequest, "укажите путь: proxy или direct")
+		return
+	}
+	hosts, err := dns.NormalizeHosts(body.Hosts)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	res, err := s.cfg.DNS.Check(r.Context(), body.Path == "proxy", body.Servers, hosts)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dns_status": map[string][]dns.UpStatus{body.Path: res}})
+}
+
 func (s *Server) handleGetPolicy(w http.ResponseWriter, _ *http.Request, _ string) {
 	writeJSON(w, http.StatusOK, s.policyView())
 }
@@ -96,7 +162,8 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request, _ strin
 	}
 	p.DefaultAction = strings.ToLower(strings.TrimSpace(p.DefaultAction))
 	p.Rules = geo.NameTags(p.Rules, p.GeoSiteURL, p.GeoIPURL)
-	errs := validatePolicy(p, s.cfg.AllowHTTPSubs)
+	errs := normalizeDNS(&p, s.cfg.Store.Snapshot().PolicySettings())
+	errs = append(errs, validatePolicy(p, s.cfg.AllowHTTPSubs)...)
 	if len(errs) == 0 {
 		snap := s.cfg.Store.Snapshot()
 		for _, id := range deviceRefs(p.Rules) {

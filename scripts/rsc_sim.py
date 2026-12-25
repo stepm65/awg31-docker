@@ -318,6 +318,7 @@ PROPS = {
     "/interface/list/member": "list interface comment",
     "/interface": "name",
     "/routing/table": "name fib",
+    "/ip/dhcp-server/network": "address gateway dns-server",
     "/ip/route": "dst-address gateway routing-table comment distance blackhole active immediate-gw disabled",
     "/ipv6/route": "dst-address gateway routing-table comment distance blackhole",
     "/ip/firewall/address-list": "list address comment dynamic",
@@ -737,6 +738,10 @@ class Interp:
                     self.r.g.pop(h["name"], None)
                 if path == "/interface/veth":
                     self.r.t["/interface"] = [i for i in self.r.t["/interface"] if i["name"] != h["name"]]
+            return None
+        if act in ("enable", "disable"):
+            for h in hit:
+                h["disabled"] = act == "disable"
             return None
         if act == "set":
             for h in hit:

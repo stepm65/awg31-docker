@@ -55,13 +55,19 @@
   :put ("netwatch: removed " . $n)
 } on-error={ :put "netwatch: skipped" }
 
-# DNS роутера, если он шёл через контейнер: возвращаем прежние серверы
+# Перехват DNS клиентов: сначала проба, потом правила — роутер сразу отвечает им сам
+:do {
+  /tool/netwatch/remove [find comment=($pfx . "homedns")]
+  /ip/firewall/nat/remove [find comment~("^" . $pfx . "dns_")]
+} on-error={}
+# 0.10.0 переключала /ip/dns роутера на контейнер: возвращаем прежние серверы
 :do {
   :local nw [/tool/netwatch/find comment=($pfx . "dns")]
   :if ([:len $nw] > 0) do={
+    :local dnsip [:tostr [/tool/netwatch/get [:pick $nw 0] host]]
     :local undo [:parse [/tool/netwatch/get [:pick $nw 0] down-script]]
     /tool/netwatch/remove $nw
-    $undo
+    :if ([:tostr [/ip/dns/get servers]] = $dnsip) do={ $undo }
     :put "home DNS: previous servers are restored"
   }
 } on-error={ :put "home DNS: check /ip/dns/print, the servers were not restored" }

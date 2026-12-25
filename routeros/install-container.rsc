@@ -5,7 +5,7 @@
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.1/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -22,7 +22,7 @@
 #                                    настройки (после перезагрузки образ скачивается снова сам).
 #                                    По умолчанию auto: где контейнер стоит сейчас, иначе первый диск
 #                                    не tmpfs со 100 МиБ свободного места, иначе встроенная память
-#    :global AWG31TAR "awg31-0.10.0-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#    :global AWG31TAR "awg31-0.10.1-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
 #                                    уже лежащий на роутере (скачайте его на компьютере со страницы
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
@@ -34,7 +34,10 @@
 #    :global AWG31NAME "awg31"       имя контейнера (до 10 знаков); veth — veth-<имя>
 #    :global AWG31NET "10.99.0.0/30" подсеть контейнера: роутер .1, контейнер .2
 #    :global AWG31V6 "off"           без IPv6 (само, если IPv6 на роутере выключен)
-#    :global AWG31DNS "1.1.1.1"      DNS самого контейнера
+#    :global AWG31DNS "127.0.0.1"    у кого контейнер спрашивает свои имена (серверы VPN, списки):
+#                                    127.0.0.1 — у себя: статические записи, затем шифрованный DNS из
+#                                    консоли; либо IP обычного DNS-сервера, например "1.1.1.1"
+#    :global AWG31HOMEDNS "router"   запросы DNS от ваших устройств к роутеру — в контейнер (router-setup.rsc)
 #    :global AWG31PORT "8443"        порт консоли
 #    :global AWG31MEM "64"           мягкий предел памяти, МиБ
 #    :global AWG31TZ "UTC"           время журнала по UTC (по умолчанию — часовой пояс роутера)
@@ -111,12 +114,12 @@
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.10.0"
+:local ver "0.10.1"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.10.0"
+:local image "ghcr.io/stepm65/awg31-docker:0.10.1"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
@@ -172,7 +175,7 @@
 :local cip6 [$ula $cip]
 :local rip6 [$ula $rip]
 :global AWG31DNS
-:local dns "1.1.1.1"
+:local dns ""
 :if ([:typeof $AWG31DNS] = "str") do={ :if ([:len $AWG31DNS] > 0) do={ :set dns $AWG31DNS } }
 :global AWG31PORT
 :local port "8443"
@@ -266,11 +269,17 @@
 :if ($fetchOff) do={
   :put "WARNING: device-mode fetch is off: the router cannot take router-setup.rsc from the container. Either /system/device-mode/update fetch=yes (confirm with the button or a power cycle), or upload router-setup.rsc from the release to Files"
 }
+# Новая установка спрашивает имена у самого контейнера (127.0.0.1), то есть шифрованно.
 # Контейнер уже стоит: без явного выбора остаёмся там же, где он сейчас (образ — по root-dir, данные —
 # по тому /data). Иначе новый диск на роутере увёл бы обновление от настроек и профилей.
 :local oldroot ""
 :local olddata ""
 :if ([:len [/container/find name=$cname]] > 0) do={
+  # DNS контейнера без явного выбора остаётся прежним
+  :if ([:len $dns] = 0) do={
+    :do { :foreach d in=[/container/get [find name=$cname] dns] do={ :if ([:len $dns] = 0) do={ :set dns [:tostr $d] } } } on-error={}
+    :if ([:len $dns] = 0) do={ :set dns "1.1.1.1" }
+  }
   :do { :set oldroot [:tostr [/container/get [find name=$cname] root-dir]] } on-error={}
   :do {
     :foreach m in=[/container/mounts/find list=($cname . "-data")] do={
@@ -286,6 +295,7 @@
     :put "place: the same as now"
   }
 }
+:if ([:len $dns] = 0) do={ :set dns "127.0.0.1" }
 # Диск auto: первый диск, который не tmpfs и где свободно не меньше 100 МиБ. Свойства читаются
 # осторожно: на разных версиях RouterOS набор полей /disk отличается, и нечитаемый диск пропускается.
 :if ($disk = "auto") do={
