@@ -133,7 +133,7 @@ const I18N = {
     upTitle: "Вышла версия {v}", upNow: "Сейчас установлена {v}. Обновление ставите вы сами: контейнер себя не обновляет. Данные в /data сохраняются.", upNotes: "Что нового", upHow: "Как обновить",
     upHide: "Скрыть до следующей версии", upMikrotik: "MikroTik, терминал RouterOS", upDocker: "Docker, в каталоге с проектом", upCard: "Обновления",
     upToggle: "Проверять новые версии", upToggleHint: "Раз в сутки один запрос к api.github.com. Версия и сведения об установке в нём не передаются.", upLocked: "Выключено переменной UPDATE_CHECK.", upCheck: "Проверить сейчас",
-    upLatest: "Последняя версия", upSaved: "Настройка сохранена.", upDone: "Проверено: последняя версия {v}.",
+    upLatest: "Последняя версия", upSaved: "Настройка сохранена.", upChecked: "Проверено: последняя версия {v}.",
     ntEv_new_version: "Вышла новая версия awg31",
     secTunnels: "Туннели", tabProfiles: "Профили", tabGroups: "Группы", tabRules: "Правила",
     tabLists: "Списки и DNS", tabTrace: "Проверка маршрута", tabTraffic: "Трафик и нагрузка", tabMap: "Карта соединений",
@@ -144,7 +144,7 @@ const I18N = {
     cfgSummary: "Параметры", moreSecurity: "Безопасность ссылки", moreTuning: "Тонкая настройка", moreLimits: "Пределы и адреса",
     subBindShort: "Ссылка привяжется к этому контейнеру при первом запросе.", modeConfH: "Готовый файл от вашего сервера", modeSubH: "Ссылка из AWG Console, обновляется сама", accSession: "Сеанс",
     foInterval1: "Проверка", foTuneSum: "Проверка раз в {a} с, сбой после {b} неудач, пауза {c} с", grpNameHint: "В правилах пишется как PROXY@{name}.", grpHashNow: "Соединения распределяются {v}.",
-    polDefaultHint: "Всё, что не попало ни под одно правило.", dnsHint: "Серверы, у которых контейнер спрашивает адреса доменов.", geoCustom: "Свои ссылки", 
+    dnsHint: "Серверы, у которых контейнер спрашивает адреса доменов.", geoCustom: "Свои ссылки", 
     geoRetag: "Теги в правилах", polGeoEvery1: "Обновлять базы",
     uHours: "ч", traceHint: "Показывает, по какому правилу и через какой выход пойдёт адрес. Трафик не отправляется.", mapHint: "Кто из устройств куда ходит, по какому правилу и через какой туннель.", mapVpn: "Через VPN",
     mapIdle: "Показывать без трафика", mapSummary: "Сейчас", mapPick: "Нажмите на карточку, чтобы увидеть её путь и соединения.", mapLegend: "Толщина линии — число соединений, цвет — выход: янтарный через VPN, зелёный напрямую, красный заблокировано.",
@@ -427,7 +427,7 @@ const I18N = {
     upTitle: "Version {v} is out", upNow: "You are running {v}. You install the update yourself: the container does not update itself. Data in /data is kept.", upNotes: "What's new", upHow: "How to update",
     upHide: "Hide until the next version", upMikrotik: "MikroTik, RouterOS terminal", upDocker: "Docker, in the project directory", upCard: "Updates",
     upToggle: "Check for new versions", upToggleHint: "One request to api.github.com a day. It carries neither the version nor any details of this installation.", upLocked: "Turned off by the UPDATE_CHECK variable.", upCheck: "Check now",
-    upLatest: "Latest version", upSaved: "Setting saved.", upDone: "Checked: the latest version is {v}.",
+    upLatest: "Latest version", upSaved: "Setting saved.", upChecked: "Checked: the latest version is {v}.",
     ntEv_new_version: "A new awg31 version is out",
     secTunnels: "Tunnels", tabProfiles: "Profiles", tabGroups: "Groups", tabRules: "Rules",
     tabLists: "Lists and DNS", tabTrace: "Route check", tabTraffic: "Traffic and load", tabMap: "Connection map",
@@ -438,7 +438,7 @@ const I18N = {
     cfgSummary: "Parameters", moreSecurity: "Link security", moreTuning: "Fine tuning", moreLimits: "Limits and addresses",
     subBindShort: "The link binds to this container on the first request.", modeConfH: "A ready file from your server", modeSubH: "A link from AWG Console, updates itself", accSession: "Session",
     foInterval1: "Check", foTuneSum: "Check every {a} s, failure after {b} misses, pause {c} s", grpNameHint: "Used in rules as PROXY@{name}.", grpHashNow: "Connections are distributed {v}.",
-    polDefaultHint: "Everything no rule matched.", dnsHint: "Servers the container asks for domain addresses.", geoCustom: "Custom links", 
+    dnsHint: "Servers the container asks for domain addresses.", geoCustom: "Custom links", 
     geoRetag: "Tags in rules", polGeoEvery1: "Update the databases",
     uHours: "h", traceHint: "Shows which rule and which exit an address takes. No traffic is sent.", mapHint: "Which device goes where, by which rule and through which tunnel.", mapVpn: "Through VPN",
     mapIdle: "Show idle", mapSummary: "Now", mapPick: "Select a card to see its path and connections.", mapLegend: "Line width is the number of connections; colour is the exit: amber through the VPN, green direct, red blocked.",
@@ -834,7 +834,7 @@ function go(path) {
 function enterPage(page) {
   S.why = null;
   if (page === "failover") { S.foEdit = null; loadFailover(true); }
-  if (page === "groups") { S.grpEdit = null; S.grpWarn = null; loadGroups(true); }
+  if (page === "groups") { S.grpEdit = null; loadGroups(true); }
   if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; S.geoCustom = false; loadPolicy(true); }
   if (page === "router") { S.rosEdit = null; loadRouter(true); }
   if (page === "notify") { S.ntEdit = null; loadNotify(true); }
@@ -865,7 +865,8 @@ async function act(fn, ok) {
   S.busy = true;
   try {
     const r = await fn();
-    if (ok) say("ok", typeof ok === "function" ? ok(r) : ok);
+    const m = typeof ok === "function" ? ok(r) : ok; // текст или { kind, text }
+    if (m) say(m.kind || "ok", m.text || m);
     S.dirty = false;
   } catch (e) {
     S.busy = false;
@@ -1604,7 +1605,7 @@ function pageMaintenance() {
   return h("div", { class: "stack" }, sectionHead("maintenance"),
     updateBanner(),
     panel({ title: t("aboutTitle"), actions: u && h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || !u.enabled,
-      onclick: () => act(() => api("POST", "/api/update/check"), (x) => t("upDone", { v: x.latest })) }, icon("restart", 16), t("upCheck")) },
+      onclick: () => act(() => api("POST", "/api/update/check"), (x) => t("upChecked", { v: x.latest })) }, icon("restart", 16), t("upCheck")) },
       defs([t("version"), "v" + ((S.data && S.data.version) || "—")], u && [t("upLatest"), u.latest ? "v" + u.latest : "—", u.checked_at ? fmtDate(u.checked_at) : null],
         rt && rt.ct_size ? [t("ovCtSize"), fmtBytes(rt.ct_size)] : null, hs.disk_total ? [t("ovDisk"), t("ovDiskFree", { free: fmtBytes(hs.disk_free), total: fmtBytes(hs.disk_total) })] : null),
       u && rows(null, row("up-on", t("upToggle"), u.locked ? t("upLocked") : t("upToggleHint"), sw("up-on", u.enabled, (on) => act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")), { "data-nodirty": "", disabled: u.locked || S.busy })))),
@@ -1757,8 +1758,8 @@ function pageGroups() {
     const r = await api("PUT", "/api/groups", { groups: body });
     S.grp = r.view;
     S.grpEdit = { groups: cloneGroups(S.grp.groups) };
-    S.grpWarn = r.warnings || [];
-  }, t("grpSaved"));
+    return r.warnings || [];
+  }, (bad) => (bad.length ? { kind: "warn", text: t("grpSavedWarn") + ": " + bad.join("; ") } : t("grpSaved")));
   const balanced = (v.groups || []).filter((g) => g.mode === "balance" && (g.members || []).length > 1);
   const wantClient = balanced.some((g) => g.affinity === "client");
   // нужный хеш: по портам (политика 1) или по клиенту (политика 3, на старом ядре — 0)
@@ -1824,7 +1825,6 @@ function pageGroups() {
   return h("div", { class: "stack" }, sectionHead("groups"),
     !v.gateway && note("warn", t("grpNoGateway")),
     needHash && note("warn", t("grpHashWarn", { v: v.hash_policy || "?" })),
-    S.grpWarn && S.grpWarn.length > 0 && note("warn", t("grpSavedWarn") + ": " + S.grpWarn.join("; ")),
     v.ipv6_mode === "fallback" && note("warn", t("grpV6Fallback")),
     groups.length === 0 ? panel({}, h("div", { class: "empty" }, icon("merge", 32), h("strong", {}, t("grpNone")), h("p", {}, t("grpNoneHint")),
       h("button", { class: "btn btn-primary", type: "button", onclick: addGroup }, icon("plus", 16), t("grpAdd"))))
