@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Сценарии установки на имитаторе роутера (scripts/rsc_sim.py)."""
+import os
+import sys
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rsc_sim import RscError, Router, norm, text  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VER = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip()
+RUN = {n: open(os.path.join(ROOT, "routeros", n + ".rsc"), encoding="utf-8").read() for n in ("install", "install-container", "uninstall")}
+FW = [f"/{f}/firewall/{t}" for f in ("ip", "ipv6") for t in ("mangle", "nat", "filter")] + ["/ip/route", "/ipv6/route"]
+
+
+def router(**kw):
+    return Router(ROOT, VER, **kw)
+
+
+def env(r):
+    return {e["key"]: text(e["value"]) for e in r.t["/container/envs"]}
+
+
+def comments(r, menus=FW):
+    return [text(x.get("comment")) for m in menus for x in r.t[m] if text(x.get("comment")) not in ("", "mine", "defconf: fasttrack")]
+
+
+def eq(a, b, what=""):
+    if a != b:
+        raise AssertionError(f"{what}: {a!r} вместо {b!r}")
+
+
+def fails(r, src, word, answers=()):
+    try:
+        r.run(src, answers)
+    except RscError as e:
+        if word not in str(e):
+            raise AssertionError(f"не та ошибка: {e}")
+        return
+    raise AssertionError("ошибки нет: " + word)
+
+
+def test_enter_enter():
+    """Одни Enter: встроенная память, без USB."""
+    r = router()
+    out = r.run(RUN["install"], ["", "", ])
+    c = r.t["/container"][0]
+    eq((c["name"], c["state"], c["root-dir"]), ("awg31", "running", "awg31/root"))
+    eq(text(c["dns"]), "1.1.1.1")
+    e = env(r)
+    eq((e["CACHE_DIR"], e["AWG_ENABLE_IPV6"], e["TZ"], e["TZ_OFFSET"], e["UI_LISTEN"], e["GOMEMLIMIT"]), ("/cache", "on", "Asia/Novosibirsk", "25200", ":8443", "64MiB"))
+    eq(sorted((m["src"], m["dst"]) for m in r.t["/container/mounts"]), [("awg31/data", "/data"), ("awg31ram/cache", "/cache")])
+    eq([x["comment"] for x in r.t["/ip/firewall/mangle"]], ["awg31_accept_veth", "awg31_accept_container", "awg31_mark_conn", "awg31_route", "mine"])
+    eq(len(r.rows("/ipv6/firewall/mangle")), 4)
+    assert "0123456789abcdef" in out and "https://192.168.253.2:8443" in out
+    eq(r.g, {}, "переменные")
+
+
+def test_ipv6_disabled():
+    """IPv6 выключен на роутере: в /ipv6 не появляется ничего."""
+    r = router(v6=False)
+    r.run(RUN["install"], ["3", "", ""])
+    for m in ("/ipv6/address", "/ipv6/route", "/ipv6/firewall/mangle", "/ipv6/firewall/nat", "/ipv6/firewall/filter"):
+        eq(r.t[m], [], m)
+    eq(env(r)["AWG_ENABLE_IPV6"], "off")
+    eq(r.t["/interface/veth"][0]["address"], "192.168.253.2/30")
+
+
+def old_install(**kw):
+    """Как после 0.9.19: без сохранённых настроек, с IPv6-мусором, на диске pcie1, свой список."""
+    r = router(v6=True, **kw)
+    r.add("/disk", {"slot": "pcie1", "type": "hardware", "free": 5 << 30})
+    r.g["AWG31LIST"], r.g["AWG31DISK"] = "my-vpn", "pcie1"
+    r.run(RUN["install-container"])
+    r.single["/ipv6/settings"]["disable-ipv6"] = True
+    r.g = {}
+    r.t["/system/script/environment"] = []
+    r.t["/container/envs"] = [e for e in r.t["/container/envs"] if e["key"] != "UI_LISTEN"] + [{"list": "awg31", "key": "UI_LISTEN", "value": ":8443", ".id": "*z"}]
+    return r
+
+
+def test_update_old():
+    """Обновление без меню в прошлом: место, данные и список сохраняются, IPv6 убирается."""
+    r = old_install()
+    assert r.t["/ipv6/route"]
+    r.add("/disk", {"slot": "a-usb", "type": "hardware", "free": 9 << 30})
+    r.run(RUN["install"], ["1"])
+    c = r.t["/container"][0]
+    eq((c["root-dir"], c["state"]), ("pcie1/awg31/root", "running"))
+    eq([(m["src"], m["dst"]) for m in r.t["/container/mounts"]], [("pcie1/awg31/data", "/data")])
+    eq(r.rows("/ip/firewall/mangle", comment="awg31_mark_conn")[0]["dst-address-list"], "my-vpn")
+    for m in ("/ipv6/address", "/ipv6/route", "/ipv6/firewall/mangle", "/ipv6/firewall/nat", "/ipv6/firewall/filter"):
+        eq(r.t[m], [], m)
+    eq(r.rows("/tool/netwatch", comment="awg31_dns"), [], "обновление не меняет DNS дома без спроса")
+
+
+def test_update_old_by_command():
+    """Прежний способ: AWG31UPGRADE и install-container.rsc, рядом появился другой диск."""
+    r = old_install()
+    r.t["/disk"].insert(0, {"slot": "a-usb", "type": "hardware", "free": 9 << 30, ".id": "*y"})
+    r.g["AWG31LIST"] = "my-vpn"
+    r.g["AWG31UPGRADE"] = True
+    r.run(RUN["install-container"])
+    eq(r.t["/container"][0]["root-dir"], "pcie1/awg31/root")
+    eq(r.t["/container/mounts"][0]["src"], "pcie1/awg31/data")
+    eq(r.t["/ipv6/route"], [])
+
+
+CUSTOM = ["2", "192.168.88.0/30", "2", "8.8.8.0/30", "2", "10.99.0.5/29", "4", "9.9.9.9", "5", "53", "5", "9443", "6", "2", "7", "!WAN",
+          "9", "too-long-name", "9", "vpn", "10", "vpn-sites", "11", "main", "11", "tunnel", "12", "AWG: ", "13", "20", "13", "128", "14", "15", "16", "99", "p"]
+
+
+def test_custom_and_remove():
+    """Все строки меню, неверные ответы, затем удаление без следа."""
+    r = router()
+    before = {m: [dict(x) for x in r.t[m]] for m in r.t}
+    r.add("/ip/firewall/address-list", {"list": "vpn-sites", "address": "example.com"})
+    out = r.run(RUN["install"], CUSTOM + ["", ""])
+    assert "Busy: 192.168.88.1/24 on bridge. Free: 192.168.253.0/30" in out and "14 entries" not in out and "1 entries: they will be used" in out
+    c = r.t["/container"][0]
+    eq((c["name"], c["interface"], norm(c["start-on-boot"]), text(c["dns"]), c.get("privileged")), ("vpn", "veth-vpn", "no", "9.9.9.9", None))
+    eq(r.t["/interface/veth"][0]["address"], "10.99.0.2/29,fd00:10:99:0::2/64")
+    eq(r.rows("/ip/address", interface="veth-vpn")[0]["address"], "10.99.0.1/29")
+    e = env(r)
+    eq((e["UI_LISTEN"], e["GOMEMLIMIT"], e["TZ"], e["TZ_OFFSET"]), (":9443", "128MiB", "UTC", "0"))
+    bad = [x for x in comments(r) if not x.startswith("AWG: ")]
+    eq(bad, [], "чужое начало комментария")
+    eq(r.rows("/ip/firewall/mangle", comment="AWG: route")[0]["new-routing-mark"], "tunnel")
+    mk = r.rows("/ip/firewall/mangle", comment="AWG: mark_conn")[0]
+    eq((mk["dst-address-list"], mk["in-interface-list"]), ("!awg31-local", "!WAN"))
+    assert "https://10.99.0.2:9443" in out
+    # повторный запуск помнит имена; удаление находит всё
+    r.run(RUN["install"], ["3", "y", "n"])
+    for m in FW + ["/container", "/container/envs", "/container/mounts", "/interface/veth", "/routing/table", "/tool/netwatch", "/system/scheduler", "/system/script", "/disk"]:
+        eq([{k: v for k, v in x.items() if k != "connection-mark"} for x in r.t[m]], before[m], m)
+    eq(len(r.rows("/ip/firewall/address-list", list="vpn-sites")), 1, "свои записи списка")
+    eq(r.g, {}, "переменные")
+
+
+def test_change_names():
+    """Смена имён у установленного: старое убрано, данные на месте, профили не тронуты."""
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    r.run(RUN["install"], ["2", "12", "vpn_", "11", "t2", "2", "10.50.0.0/30", "", ""])
+    eq([x for x in comments(r) if not x.startswith("vpn_")], [])
+    eq([x["name"] for x in r.t["/routing/table"]], ["t2"])
+    eq(len(r.t["/container"]), 1)
+    eq(r.t["/container"][0]["state"], "running")
+    eq(sorted(m["src"] for m in r.t["/container/mounts"]), ["awg31/data", "awg31ram/cache"])
+    eq(r.rows("/ip/route", comment="vpn_default")[0]["gateway"], "10.50.0.2")
+    r.run(RUN["install"], ["1"])  # обновление с сохранёнными именами
+    eq([x for x in comments(r) if not x.startswith("vpn_")], [])
+    n = len(comments(r))
+    eq(n, len(set((m, text(x.get("comment"))) for m in FW for x in r.t[m] if text(x.get("comment")).startswith("vpn_"))), "дубли")
+
+
+def test_change_net_in_place():
+    """Подсеть, IPv6 и порт меняются без переустановки правил."""
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    r.run(RUN["install"], ["2", "2", "10.50.0.0/30", "3", "5", "9000", "", ""])
+    eq(r.t["/interface/veth"][0]["address"], "10.50.0.2/30")
+    assert "gateway6" not in r.t["/interface/veth"][0]
+    eq([a["address"] for a in r.rows("/ip/address", interface="veth-awg31")], ["10.50.0.1/30"])
+    eq((r.t["/ipv6/address"], r.t["/ipv6/route"], r.t["/ipv6/firewall/mangle"]), ([], [], []))
+    eq(r.rows("/ip/firewall/nat", comment="awg31_nat")[0]["src-address"], "10.50.0.2")
+
+
+def test_ram():
+    """Образ в оперативной памяти: после перезагрузки возвращается сам, данные на флеше."""
+    r = router(hdd=20, flash=True)
+    out = r.run(RUN["install"], ["1", "1", "1", "2", "", ""])
+    assert "Not enough space there" in out
+    c = r.t["/container"][0]
+    eq((c["root-dir"], norm(c["start-on-boot"])), ("awg31ram/awg31/root", "no"))
+    eq(sorted(m["src"] for m in r.t["/container/mounts"]), ["awg31ram/cache", "flash/awg31/data"])
+    assert r.file("flash/awg31-install.rsc")
+    r.reboot()
+    c = r.t["/container"][0]
+    eq((c["state"], c["lost"], c["root-dir"]), ("running", False, "awg31ram/awg31/root"))
+    eq(sorted(m["src"] for m in r.t["/container/mounts"]), ["awg31ram/cache", "flash/awg31/data"])
+    eq(len(comments(r)), len(set((x) for x in enumerate(comments(r)))))
+    r.run(RUN["install"], ["3", "y", "y"])
+    eq(r.t["/system/scheduler"], [])
+
+
+def test_ram_too_small():
+    r = router(hdd=20, ram=120)
+    out = r.run(RUN["install"], ["1", "2", "1", "", "q"])
+    assert "Not enough space there" in out and not r.t["/container"]
+
+
+def test_prepare_router():
+    """Нет ни пакета, ни режима: человек нажимает кнопку один раз, дальше всё само."""
+    r = router(pkg=False, mode=False)
+    r.run(RUN["install"], ["12", "vpn_", "", ""])
+    eq(r.reboots, 2)
+    eq(r.t["/container"][0]["state"], "running")
+    eq([x for x in comments(r) if not x.startswith("vpn_")], [])
+    eq(r.t["/system/scheduler"], [])
+
+
+def test_package_only():
+    r = router(pkg=False)
+    r.run(RUN["install"], ["", "", "y"])
+    eq((r.reboots, r.t["/container"][0]["state"]), (1, "running"))
+
+
+def test_package_never_installs():
+    """Пакет не ставится: роутер не перезагружается по кругу."""
+    r = router(pkg=False)
+    r.pkg_ready = "broken"
+    r.run(RUN["install"], ["", "", "y"])
+    eq(r.reboots, 1)
+    eq(r.t["/system/scheduler"], [])
+    assert any("did not install" in x["message"] for x in r.t["/log"])
+
+
+def test_button_not_pressed():
+    r = router(mode=False)
+    r.confirm = False
+    out = r.run(RUN["install"], ["", ""])
+    assert "Not confirmed" in out and not r.t["/container"] and r.t["/system/scheduler"]
+
+
+def test_home_dns():
+    """DNS дома идёт в контейнер только при работающем VPN; прежние серверы и DoH возвращаются."""
+    r = router()
+    d = r.single["/ip/dns"]
+    d["use-doh-server"] = "https://cloudflare-dns.com/dns-query"
+    r.run(RUN["install"], ["", ""])
+    eq(text(d["servers"]), "8.8.8.8;77.88.8.8", "до подключения VPN")
+    r.vpn(True)
+    eq((text(d["servers"]), d["use-doh-server"]), ("192.168.253.2", ""))
+    r.run(RUN["install"], ["1"])  # обновление, пока DNS указывает на контейнер
+    r.vpn(False)
+    eq((text(d["servers"]), d["use-doh-server"]), ("8.8.8.8;77.88.8.8", "https://cloudflare-dns.com/dns-query"))
+    r.vpn(True)
+    r.run(RUN["install"], ["2", "8", "", ""])
+    eq(text(d["servers"]), "8.8.8.8;77.88.8.8", "выключили в меню")
+    r.run(RUN["install"], ["2", "8", "", ""])
+    r.vpn(True)
+    r.run(RUN["install"], ["3", "y", "n"])
+    eq(text(d["servers"]), "8.8.8.8;77.88.8.8", "после удаления")
+
+
+def test_offline_changes_nothing():
+    r = router()
+    r.online = False
+    before = {m: list(r.t[m]) for m in r.t if m != "/system/script/environment"}
+    fails(r, RUN["install"], "Nothing was changed", ["", ""])
+    eq({m: r.t[m] for m in before}, before)
+
+
+def test_refuse():
+    fails(router(arch="mipsbe"), RUN["install"], "cannot run containers")
+    fails(router(ros="7.19.4 (stable)"), RUN["install"], "too old")
+    r = router()
+    r.run(RUN["install"], ["", "n", "q"])
+    eq(r.t["/container"], [])
+
+
+def test_disk_preferred():
+    r = router()
+    r.add("/disk", {"slot": "usb1", "type": "hardware", "free": 9 << 30})
+    r.run(RUN["install"], ["1", "3", "", ""])
+    eq(r.t["/container"][0]["root-dir"], "usb1/awg31/root")
+    assert "CACHE_DIR" not in env(r)
+
+
+def test_busy_default_net():
+    r = router()
+    r.add("/ip/address", {"address": "192.168.253.1/24", "interface": "vlan5", "disabled": False})
+    r.run(RUN["install"], ["", ""])
+    eq(r.rows("/ip/address", interface="veth-awg31")[0]["address"], "172.31.253.1/30")
+
+
+def main():
+    bad = 0
+    for name, fn in list(globals().items()):
+        if not name.startswith("test_") or (len(sys.argv) > 1 and name not in sys.argv[1:]):
+            continue
+        try:
+            fn()
+            print("OK  ", name)
+        except Exception as e:  # noqa: BLE001
+            bad += 1
+            print("FAIL", name, "-", type(e).__name__, e)
+            if len(sys.argv) > 1:
+                traceback.print_exc()
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

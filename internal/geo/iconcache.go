@@ -41,10 +41,14 @@ func (s *Store) openIcons() (*iconCache, error) {
 	if s.icons != nil {
 		return s.icons, nil
 	}
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+	dir := s.scratch()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(s.Dir, iconFile), os.O_RDWR|os.O_CREATE, 0o600)
+	if dir != s.Dir { // значки перешли в оперативную память: прежний файл только занимает место
+		_ = os.Remove(filepath.Join(s.Dir, iconFile))
+	}
+	f, err := os.OpenFile(filepath.Join(dir, iconFile), os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +147,7 @@ func (c *iconCache) get(site string) (data []byte, at time.Time, found bool) {
 // compactIcons переписывает файл без устаревших записей и сайтов, для которых keep отвечает «нет».
 func (s *Store) compactIcons(keep func(site string) bool) error {
 	old := s.icons
-	path := filepath.Join(s.Dir, iconFile)
+	path := filepath.Join(s.scratch(), iconFile)
 	f, err := os.OpenFile(path+".tmp", os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
@@ -211,7 +215,8 @@ func (s *Store) importOldIcons(c *iconCache) {
 // открытии каталога сервисов.
 func (s *Store) PrepareIcons() {
 	// недокачанное, если контейнер остановили во время загрузки: на внутренней памяти каждый мегабайт на счету
-	if left, _ := filepath.Glob(filepath.Join(s.Dir, ".geo-*")); len(left) > 0 {
+	for _, dir := range []string{s.Dir, s.scratch()} {
+		left, _ := filepath.Glob(filepath.Join(dir, ".geo-*"))
 		for _, f := range left {
 			_ = os.Remove(f)
 		}

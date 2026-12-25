@@ -79,6 +79,8 @@ def variables(text, name):
     code = "\n".join(code_lines(text))
     declared = set(re.findall(r":(?:local|global)\s+([A-Za-z_]\w*)", code))
     declared |= set(re.findall(r":foreach\s+([A-Za-z_]\w*)\s+in", code))
+    for pair in re.findall(r":foreach\s+([A-Za-z_]\w*),([A-Za-z_]\w*)\s+in", code):
+        declared |= set(pair)
     declared |= set(re.findall(r":for\s+([A-Za-z_]\w*)\s+from", code))
     for ln, line in enumerate(code.split("\n"), 1):
         for m in re.finditer(r"\$([A-Za-z_]\w*|\d)", line):
@@ -106,6 +108,8 @@ def version(text, name):
                 errs.append(f"{name}:{ln}: версия {m.group(1)}, а в VERSION {want}")
     if not re.search(r':local ver "%s"' % re.escape(want), text):
         errs.append(f'{name}: нет строки :local ver "{want}"')
+    if name.endswith("install.rsc"):
+        return errs
     if f"awg31-docker:{want}" not in text:
         errs.append(f"{name}: образ ghcr.io/stepm65/awg31-docker:{want} не найден")
     return errs
@@ -114,12 +118,12 @@ def version(text, name):
 def prechecks(text, name):
     """Предпроверки обязаны стоять до первого изменения на роутере: они обещают «Nothing was changed»."""
     code = "\n".join(code_lines(text))
-    change = re.search(r"/interface/veth/add |/ip/address/add |/container/(?:envs|mounts)/(?:add|remove) ", code)
+    change = re.search(r"/disk/add |/interface/veth/add |/ip/address/add |/container/(?:envs|mounts)/(?:add|remove) ", code)
     if not change:
         return [f"{name}: не найдено ни одного изменения (проверка устарела)"]
     late = [m for m in re.finditer(r"Nothing was changed", code) if m.start() > change.start()]
     errs = [f"{name}: предпроверка стоит после первого изменения" for _ in late]
-    if len(re.findall(r"Nothing was changed", code)) < 3:
+    if len(re.findall(r"Nothing was changed", code)) < 6:
         errs.append(f"{name}: пропала предпроверка (версия, место на диске или подсеть)")
     return errs
 
@@ -135,6 +139,12 @@ def main(argv):
         # на экран идёт всё, что в :put и в comment=; проверяем все литералы целиком: русский
         # текст в строках скриптов не нужен (комментарии # исключены выше)
         errs += ascii_strings(strings, name)
+        if os.path.basename(path) == "install.rsc":
+            errs += version(text, name)
+            for ln, line in enumerate(code_lines(text), 1):
+                # без пакета container этих команд нет, и RouterOS не разобрал бы весь файл
+                if re.search(r"/container/|/interface/veth", re.sub(r'"(?:\\.|[^"\\])*"', '""', line)):
+                    errs.append(f"{name}:{ln}: команда пакета container вне :parse")
         if os.path.basename(path) == "install-container.rsc":
             errs += version(text, name)
             errs += prechecks(text, name)

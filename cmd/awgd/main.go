@@ -107,6 +107,42 @@ func envBool(key string, def bool) bool {
 	return def
 }
 
+// setLocalZone задаёт время журнала: таблиц часовых поясов в образе нет, поэтому установщик передаёт
+// смещение роутера (/system/clock get gmt-offset). RouterOS отдаёт его секундами (отрицательное — как
+// беззнаковое 32-битное число) или строкой «+07:00».
+func setLocalZone(v string) {
+	if sec, ok := parseOffset(strings.TrimSpace(v)); ok {
+		time.Local = time.FixedZone("", sec)
+	}
+}
+
+func parseOffset(v string) (int, bool) {
+	const day = 24 * 3600
+	if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+		if n > 1<<31 {
+			n -= 1 << 32
+		}
+		return int(n), n > -day && n < day
+	}
+	sign := 1
+	switch {
+	case strings.HasPrefix(v, "-"):
+		sign, v = -1, v[1:]
+	case strings.HasPrefix(v, "+"):
+		v = v[1:]
+	}
+	p := strings.Split(v, ":")
+	if len(p) < 2 || len(p) > 3 {
+		return 0, false
+	}
+	h, err1 := strconv.Atoi(p[0])
+	m, err2 := strconv.Atoi(p[1])
+	if err1 != nil || err2 != nil || h < 0 || h > 14 || m < 0 || m > 59 {
+		return 0, false
+	}
+	return sign * (h*3600 + m*60), true
+}
+
 // parseCacheSize разбирает DNS_CACHE_SIZE: число записей кэша ответов DNS
 // (пусто — значение по умолчанию, 0 — кэш выключен).
 func parseCacheSize(v string) (int, error) {
@@ -158,6 +194,7 @@ func adminPassword() (string, error) {
 var jrnl = journal.New(3000)
 
 func run() error {
+	setLocalZone(os.Getenv("TZ_OFFSET"))
 	log.SetOutput(io.MultiWriter(asciiWriter{os.Stderr}, &journal.Writer{J: jrnl}))
 	importEntrypointLog(jrnl, env("RUN_DIR", "/run/awg31"))
 	logf := log.New(io.MultiWriter(asciiWriter{os.Stdout}, &journal.Writer{J: jrnl}), "", log.LstdFlags).Printf
@@ -255,7 +292,7 @@ func run() error {
 	}
 	fo.Keep = func(name string) bool { return grp.Members()[name] }
 	fo.IsGroup = grp.Has
-	geoStore := &geo.Store{Dir: filepath.Join(dataDir, "geo")}
+	geoStore := &geo.Store{Dir: filepath.Join(dataDir, "geo"), CacheDir: env("CACHE_DIR", "")}
 	geoStore.PrepareIcons()
 	geoStore.Via = geoVia(tm, fo)
 	if err := nameGeoTags(st, logf); err != nil {

@@ -15,7 +15,7 @@ info = json.load(open(os.path.join(d, "BUILD-INFO.json"), encoding="utf-8"))
 sums = {l.split()[1]: l.split()[0] for l in open(os.path.join(d, "SHA256SUMS"))}
 have = set(os.listdir(d)) - {"SHA256SUMS"}
 assert set(sums) == have, (set(sums) ^ have)
-assert {"install-container.rsc", "router-setup.rsc", "uninstall.rsc", "app.yaml", "store.yaml", "BUILD-INFO.json"} <= have, have
+assert {"install.rsc", "install-container.rsc", "router-setup.rsc", "uninstall.rsc", "app.yaml", "store.yaml", "BUILD-INFO.json"} <= have, have
 assert info["version"] == v and info["image"]["digest"] == "sha256:test" and info["base_image"], info
 assert {f["name"]: f["sha256"] for f in info["files"]} == {k: s for k, s in sums.items() if k != "BUILD-INFO.json"}
 PY

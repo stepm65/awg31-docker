@@ -46,6 +46,8 @@ jobs:
         run: |
           python3 scripts/check-rsc.py
           bash scripts/test-check-rsc.sh
+      - name: Установка на имитаторе роутера
+        run: python3 scripts/test-rsc-sim.py
 
   test-arm:
     # Тесты на эмулированных arm64 и ARMv7 (MikroTik): ловят ошибки 32-битных
