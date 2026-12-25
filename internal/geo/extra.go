@@ -160,7 +160,7 @@ func (s *Store) ExtraStatus() []ExtraStatus {
 			st.Categories = len(s.extraCategories(e))
 		}
 		s.mu.RLock()
-		st.Busy, st.Error = s.busy[s.extraPath(e.Kind, e.Tag)], s.fileErr[s.extraPath(e.Kind, e.Tag)]
+		st.Busy, st.Error = s.busy[s.extraPath(e.Kind, e.Tag)] > 0, s.fileErr[s.extraPath(e.Kind, e.Tag)]
 		s.mu.RUnlock()
 		out = append(out, st)
 	}

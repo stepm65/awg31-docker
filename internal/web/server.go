@@ -121,6 +121,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /app.css", files)
 	mux.Handle("GET /chev.svg", files)
 	mux.Handle("GET /services.js", files)
+	mux.Handle("GET /topics.js", files)
 	mux.Handle("GET /rules.js", files)
 	mux.Handle("GET /icon.svg", files)
 	// Шаблон с одним сегментом: каталог /fonts/ не листается, отдаются только файлы по имени.

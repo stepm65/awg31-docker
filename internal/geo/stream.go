@@ -225,3 +225,27 @@ func fileCategories(path string) []string {
 	sort.Strings(list)
 	return list
 }
+
+// errPage — вместо списка пришла веб-страница: заглушка провайдера или страница ошибки.
+var errPage = errors.New("вместо списка сервер прислал веб-страницу")
+
+func isPage(head []byte) bool { return strings.HasPrefix(strings.TrimSpace(string(head)), "<") }
+
+func fileIsPage(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, 64)
+	n, _ := io.ReadFull(f, head)
+	return isPage(head[:n])
+}
+
+// netErr — понятный текст ошибки чтения из сети.
+func netErr(r io.Reader, err error) error {
+	if d, ok := r.(*download); ok {
+		return d.explain(err)
+	}
+	return err
+}

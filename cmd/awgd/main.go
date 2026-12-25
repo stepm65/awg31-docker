@@ -32,6 +32,7 @@ import (
 	"awg31/internal/policy"
 	"awg31/internal/ros"
 	"awg31/internal/store"
+	"awg31/internal/subfetch"
 	"awg31/internal/subsync"
 	"awg31/internal/tlsutil"
 	"awg31/internal/tunnel"
@@ -256,6 +257,10 @@ func run() error {
 	fo.IsGroup = grp.Has
 	geoStore := &geo.Store{Dir: filepath.Join(dataDir, "geo")}
 	geoStore.PrepareIcons()
+	geoStore.Via = geoVia(tm, fo)
+	if err := nameGeoTags(st, logf); err != nil {
+		return err
+	}
 	pol := &policy.Engine{Store: st, Geo: geoStore, Tunnels: router, Runner: runner, Dir: topts.RunDir, Logf: logf}
 	if err := pol.Reload(); err != nil {
 		logf("policy: geo databases: %v", err)
@@ -373,6 +378,7 @@ func run() error {
 	go nt.Run(ctx)
 	go upd.Run(ctx)
 	geoStore.OnDone = geoDone(pol, nt, logf)
+	geoStore.OnFile = func() { _ = pol.Reload() } // чего ещё не хватает, скажет OnDone
 	go geoUpdater(ctx, st, geoStore)
 	if dnsSrv != nil {
 		go func() {
@@ -529,6 +535,38 @@ func orDash(s string) string {
 		return "—"
 	}
 	return s
+}
+
+// nameGeoTags один раз дописывает источник тегам geosite/geoip, у которых его нет (так правила
+// хранились до 0.9.17): смена источника по умолчанию больше не уводит их к чужому списку.
+func nameGeoTags(st *store.Store, logf func(string, ...any)) error {
+	p := st.Snapshot().PolicySettings()
+	named := geo.NameTags(p.Rules, p.GeoSiteURL, p.GeoIPURL)
+	if named == p.Rules {
+		return nil
+	}
+	p.Rules = named
+	logf("rules: list categories without a source now name it (geosite:iplist:youtube.com)")
+	return st.Update(func(s *store.State) error { s.Policy = &p; return nil })
+}
+
+// geoVia — через какой туннель качать списки, если напрямую не получается: основной, если он
+// работает, иначе любой работающий.
+func geoVia(tm *tunnel.Manager, fo *failover.Monitor) func() *geo.Route {
+	return func() *geo.Route {
+		fs, name := fo.Status(), ""
+		for _, h := range fs.Tunnels {
+			if h.Up && h.State == failover.StateHealthy && tm.Table(h.Name) != 0 && (name == "" || h.Name == fs.Primary) {
+				name = h.Name
+			}
+		}
+		if name == "" {
+			return nil
+		}
+		return &geo.Route{Name: name, Dial: func(ctx context.Context, _, addr string) (net.Conn, error) {
+			return tm.DialVia(ctx, name, addr, func(a string) error { return subfetch.CheckAddr(a, false, "списков") })
+		}}
+	}
 }
 
 // geoUpdater раз в час проверяет, не пора ли обновить базы geo (по GeoUpdateHours) и всё ли

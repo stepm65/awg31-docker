@@ -93,7 +93,7 @@ func (s *Store) cachedIcon(site string) ([]byte, time.Time, bool) {
 }
 
 func (s *Store) fetchIcon(ctx context.Context, allowHTTP bool, rawURL string) ([]byte, error) {
-	client := s.httpClient(20*time.Second, allowHTTP)
+	client := s.httpClient(20*time.Second, allowHTTP, nil)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err

@@ -95,6 +95,7 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request, _ strin
 		return
 	}
 	p.DefaultAction = strings.ToLower(strings.TrimSpace(p.DefaultAction))
+	p.Rules = geo.NameTags(p.Rules, p.GeoSiteURL, p.GeoIPURL)
 	errs := validatePolicy(p, s.cfg.AllowHTTPSubs)
 	if len(errs) == 0 {
 		snap := s.cfg.Store.Snapshot()
