@@ -2387,7 +2387,7 @@ function rtDialog(b) {
     }
     list.replaceChildren(...(items.length ? items.map((x) => {
       const gt = x.geo ? geoTag(x.value) : null, e = x.geo && cat.all.find((y) => y.conds.some((k) => k === x.conds[0].key)), was = x.geo && !e && ui.picks.find((y) => y.conds.includes(x.conds[0].key));
-      const topic = gt && iplistLike(gt.src) && SVC.topics[gt.tag], name = e ? e.name : was ? was.name : topic ? topicName(gt.tag) : gt ? gt.tag : x.value;
+      const name = e ? e.name : was ? was.name : gt ? tagName(gt) : x.value;
       const kind = x.conds.length > 1 ? t("pkBoth") : x.geo ? t(x.conds[0].kind === "geosite" ? "geoWhatSite" : "geoWhatIp") : t("rtKind" + { domain: "Domain", full: "Full", keyword: "Keyword", cidr: "Cidr" }[x.conds[0].kind]);
       return h("li", { class: x.conds.every((c) => c.off) ? "is-off" : "", title: x.conds.map((c) => c.key).join(", ") },
         x.geo ? rtTile(e ? e.tile : was ? was.tile : tagTile(gt.tag, gt.tag, null, gt.src)) : null, h("span", { class: "pk-name" }, h("span", {}, name), h("small", {}, (gt ? geoName(gt.src) + " · " : "") + kind)),
