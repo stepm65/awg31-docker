@@ -178,6 +178,7 @@ func TestDownloadGoesThroughTunnel(t *testing.T) {
 // Неудача повторяется сама и только для своего файла.
 func TestFailedSourceIsRetried(t *testing.T) {
 	fastTune(t)
+	tune.retries = []time.Duration{time.Second} // успеть увидеть ошибку до повтора и на медленной машине
 	hits := map[string]int{}
 	var fails atomic.Int32
 	fails.Store(1)
