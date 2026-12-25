@@ -336,7 +336,11 @@
               :local nn ([:tostr $nb] . "/" . $nl)
               :local h [$busy $nn ("veth-" . ($s->"name"))]
               :if ([:len $h] > 0) do={
-                :put (" Busy: " . $h . ". Choose another one")
+                :local free ""
+                :foreach fc in={"192.168.253.0/30"; "172.31.253.0/30"; "10.253.253.0/30"; "192.168.249.0/30"} do={
+                  :if (([:len $free] = 0) && ([:len [$busy $fc ("veth-" . ($s->"name"))]] = 0)) do={ :set free $fc }
+                }
+                :put (" Busy: " . $h . ". Free: " . $free)
               } else={
                 :set ($s->"net") $nn
                 :put (" ok  router " . [:tostr ($nb + 1)] . ", container " . [:tostr ($nb + 2)])

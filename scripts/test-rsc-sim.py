@@ -116,7 +116,7 @@ def test_custom_and_remove():
     before = {m: [dict(x) for x in r.t[m]] for m in r.t}
     r.add("/ip/firewall/address-list", {"list": "vpn-sites", "address": "example.com"})
     out = r.run(RUN["install"], CUSTOM + ["", ""])
-    assert "Busy: 192.168.88.1/24 on bridge" in out and "14 entries" not in out and "1 entries: they will be used" in out
+    assert "Busy: 192.168.88.1/24 on bridge. Free: 192.168.253.0/30" in out and "14 entries" not in out and "1 entries: they will be used" in out
     c = r.t["/container"][0]
     eq((c["name"], c["interface"], norm(c["start-on-boot"]), text(c["dns"]), c.get("privileged")), ("vpn", "veth-vpn", "no", "9.9.9.9", None))
     eq(r.t["/interface/veth"][0]["address"], "10.99.0.2/29,fd00:10:99:0::2/64")
