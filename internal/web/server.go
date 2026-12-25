@@ -2,7 +2,6 @@
 package web
 
 import (
-	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
@@ -104,7 +103,7 @@ func (s *Server) cookieName() string {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(staticFS, "static")
-	files := http.FileServerFS(sub)
+	files := assets(sub)
 
 	// index.html отдаём напрямую: http.FileServer редиректит любой путь на
 	// /index.html в "./", и переписанный «/» зацикливался бы.
@@ -112,11 +111,7 @@ func (s *Server) Handler() http.Handler {
 	if err != nil {
 		panic("web: no index.html in the embedded static files: " + err.Error())
 	}
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
-		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(index))
-	})
+	mux.Handle("GET /{$}", assetHandler("index.html", index))
 	mux.Handle("GET /app.js", files)
 	mux.Handle("GET /app.css", files)
 	mux.Handle("GET /chev.svg", files)

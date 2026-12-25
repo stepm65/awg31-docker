@@ -421,6 +421,8 @@ type Store struct {
 	tries          map[string]int      // неудач подряд, по файлам
 	retry          *time.Timer         // повтор после неудачи
 	retryAt        time.Time
+	gate           gate
+	gaveUp         map[string]time.Time // файлы с ошибкой не в связи: когда случилась
 	running        int
 	idle           chan struct{}
 
@@ -589,17 +591,26 @@ func (s *Store) defaultPath(kind string) string {
 	return s.sitePath()
 }
 
+func (s *Store) queue() gate {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gate == nil {
+		s.gate = make(gate, 1)
+	}
+	return s.gate
+}
+
 // fetch скачивает файл в dst. Обрывы переживает download, а если продолжить нельзя, файл качается
 // сначала (не больше трёх раз).
 func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) error {
 	if err := ValidURL(rawURL, allowHTTP); err != nil {
-		return err
+		return permanent{err}
 	}
 	limit := s.MaxSize
 	if limit <= 0 {
 		limit = 128 << 20
 	}
-	d := &download{ctx: ctx, url: rawURL, direct: s.httpClient(0, allowHTTP, nil), note: func(got, total int64) { s.setProgress(dst, got, total) }}
+	d := &download{ctx: ctx, url: rawURL, gate: s.queue(), direct: s.httpClient(0, allowHTTP, nil), note: func(got, total int64) { s.setProgress(dst, got, total) }}
 	if s.Via != nil {
 		d.other = func() *http.Client {
 			if r := s.Via(); r != nil {
@@ -608,6 +619,7 @@ func (s *Store) fetch(ctx context.Context, rawURL, dst string, allowHTTP bool) e
 			return nil
 		}
 	}
+	defer d.leave()
 	defer d.close()
 	for try := 1; ; try++ {
 		err := s.save(d, limit, dst)
@@ -639,7 +651,7 @@ func (s *Store) save(body io.Reader, limit int64, dst string) error {
 		return netErr(body, err)
 	}
 	if n > limit {
-		return fmt.Errorf("файл больше %d МБ", limit>>20)
+		return permanent{fmt.Errorf("файл больше %d МБ", limit>>20)}
 	}
 	if n == 0 {
 		return errors.New("пустой файл")

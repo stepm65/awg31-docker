@@ -1,0 +1,63 @@
+package web
+
+import (
+	"bytes"
+	"compress/gzip"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestAssetsAreCompressedAndCached(t *testing.T) {
+	e := newEnv(t)
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+	get := func(path string, hdr ...string) (*http.Response, []byte) {
+		req, _ := http.NewRequest(http.MethodGet, e.ts.URL+path, nil)
+		for i := 0; i < len(hdr); i += 2 {
+			req.Header.Set(hdr[i], hdr[i+1])
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp, b
+	}
+	total := 0
+	for _, p := range []string{"/", "/app.js", "/app.css", "/services.js", "/topics.js", "/rules.js"} {
+		_, plain := get(p)
+		resp, z := get(p, "Accept-Encoding", "gzip, br")
+		if resp.Header.Get("Content-Encoding") != "gzip" {
+			t.Fatalf("%s: не сжат", p)
+		}
+		zr, err := gzip.NewReader(bytes.NewReader(z))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if raw, _ := io.ReadAll(zr); !bytes.Equal(raw, plain) {
+			t.Fatalf("%s: после распаковки другое содержимое", p)
+		}
+		total += len(z)
+		again, b := get(p, "Accept-Encoding", "gzip", "If-None-Match", resp.Header.Get("ETag"))
+		if again.StatusCode != http.StatusNotModified || len(b) != 0 {
+			t.Fatalf("%s: повторный запрос: %d, %d байт", p, again.StatusCode, len(b))
+		}
+		if cc := resp.Header.Get("Cache-Control"); cc != "no-cache" {
+			t.Fatalf("%s: Cache-Control %q", p, cc) // после обновления контейнера нужен новый файл
+		}
+	}
+	if total > 280<<10 {
+		t.Errorf("интерфейс в сжатом виде весит %d КБ", total>>10)
+	}
+	if resp, _ := get("/fonts/exo-2-latin-wght-normal.woff2", "Accept-Encoding", "gzip"); resp.Header.Get("Content-Encoding") != "" || !strings.HasPrefix(resp.Header.Get("Content-Type"), "font/") {
+		t.Errorf("шрифт: %v", resp.Header)
+	}
+	if resp, _ := get("/fonts/"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("каталог /fonts/ отвечает %d", resp.StatusCode)
+	}
+	if resp, _ := get("/app.js", "Accept-Encoding", "gzip;q=0"); resp.Header.Get("Content-Encoding") != "" {
+		t.Error("gzip;q=0 — отказ от сжатия")
+	}
+}

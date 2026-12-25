@@ -86,12 +86,13 @@ func (s *Store) SetDefault(siteURL, ipURL string) {
 var iplistTopics = map[string]bool{"ai": true, "socials": true, "messengers": true, "video": true, "music": true, "games": true, "news": true, "education": true,
 	"art": true, "tools": true, "hosting": true, "finance": true, "shop": true, "torrent": true, "casino": true, "porn": true}
 
-var reBareTag = regexp.MustCompile(`(?i)\b(geosite|geoip):([a-z0-9!@_.-]+)(:?)`)
+var reBareTag = regexp.MustCompile(`(?i)\b(geosite|geoip):(?:(loyalsoldier|runetfreedom):)?([a-z0-9!@_.-]+)(:?)`)
 
 // NameTags дописывает имя источника тегам правил, у которых его нет, чтобы смена источника по
 // умолчанию их больше не касалась. Сайты и темы IPList узнаются по виду (youtube.com, messengers):
 // у других источников таких имён нет. Остальные теги относятся к источнику по умолчанию. Если он
-// задан своими ссылками, правила не меняются.
+// задан своими ссылками, теги без имени не меняются. Сайт IPList, записанный за другим источником
+// (runetfreedom:youtube.com — так делала смена источника в 0.9.17), возвращается к IPList.
 func NameTags(rules, siteURL, ipURL string) string {
 	def := map[string]string{"geosite": builtinByURL("geosite", siteURL), "geoip": builtinByURL("geoip", ipURL)}
 	lines := strings.Split(rules, "\n")
@@ -101,13 +102,15 @@ func NameTags(rules, siteURL, ipURL string) string {
 		}
 		lines[i] = reBareTag.ReplaceAllStringFunc(line, func(m string) string {
 			p := reBareTag.FindStringSubmatch(m)
-			kind, tag := strings.ToLower(p[1]), strings.ToLower(p[2])
-			src := def[kind]
-			if src == "" || p[3] != "" {
+			kind, tag := strings.ToLower(p[1]), strings.ToLower(p[3])
+			src, named := def[kind], p[2] != ""
+			if p[4] != "" || (src == "" && !named) {
 				return m
 			}
 			if site := strings.Contains(tag, ".") || iplistTopics[tag]; site {
 				src = "iplist"
+			} else if named {
+				return m
 			} else if src == "iplist" && !strings.Contains("|discord|youtube|anime|jetbrains|", "|"+tag+"|") {
 				return m // в IPList такого тега нет: оставляем как написано
 			}
@@ -206,6 +209,14 @@ type Request struct {
 
 // needs — файл j пора скачать.
 func (s *Store) needs(j job, r Request) bool {
+	if !r.Force && r.Tag == "" && r.only == nil {
+		s.mu.RLock()
+		at, off := s.gaveUp[j.path]
+		s.mu.RUnlock()
+		if off && time.Since(at) < giveUp {
+			return false
+		}
+	}
 	if r.only != nil {
 		return r.only[j.path]
 	}
@@ -257,7 +268,7 @@ func (s *Store) Refresh(ctx context.Context, r Request) (done int, err error) {
 	if s.busy == nil {
 		s.busy, s.fileErr = map[string]int{}, map[string]string{}
 		s.progress, s.tries = map[string][2]int64{}, map[string]int{}
-		s.locks = map[string]*sync.Mutex{}
+		s.locks, s.gaveUp = map[string]*sync.Mutex{}, map[string]time.Time{}
 	}
 	for _, j := range todo {
 		s.busy[j.path]++
@@ -325,8 +336,13 @@ func (s *Store) refreshFile(ctx context.Context, j job, r Request) (skipped bool
 		if err != nil {
 			s.fileErr[j.path] = err.Error()
 			s.tries[j.path]++
+			if isPermanent(err) {
+				s.tries[j.path] = len(tune.retries) + 1
+				s.gaveUp[j.path] = time.Now()
+			}
 		} else {
 			delete(s.tries, j.path)
+			delete(s.gaveUp, j.path)
 		}
 	})
 	if err != nil {

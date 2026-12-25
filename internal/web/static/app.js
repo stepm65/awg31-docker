@@ -2337,6 +2337,7 @@ function rtDialog(b) {
       tile, h("span", {}, name), h("small", {}, fmtNum(n)))));
   }
   function setCatalog(sites, ips, full) {
+    if (sites) sites = sites.filter((x) => !GT.hidden.includes(x)); // слишком велики для контейнера
     const src = ui.src, pop = SVC.catalog.map((s) => ({ key: src + "|" + s.id, id: s.id, name: svcName(s), sec: "pop", tile: tagTile(s.id, svcName(s), s, src), conds: svcConds(s, src), n: (svcName(s) + " " + s.name + " " + s.id).toLowerCase() }));
     if (sites) {
       const have = new Set(sites.map((x) => "geosite:" + x).concat(ips.map((x) => "geoip:" + x)).map((c) => geoCond(c, src)));

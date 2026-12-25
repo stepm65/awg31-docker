@@ -104,7 +104,15 @@ func scanStream(r *bufio.Reader, size uint64, need func(code string) bool, fn fu
 			continue
 		}
 		if l > maxEntry {
-			return false, errFormat
+			// Категория слишком велика для памяти контейнера: пропускаем её одну, остальной файл годен.
+			// От неё остаётся имя без содержимого, поэтому из-за неё файл не качается заново.
+			if _, err := r.Discard(rest); err != nil {
+				return false, errFormat
+			}
+			if err := fn(code, append(appendVarint([]byte{1<<3 | 2}, uint64(len(code))), code...)); err != nil {
+				return false, err
+			}
+			continue
 		}
 		entry := pre
 		if rest > 0 {
@@ -160,7 +168,7 @@ func LoadSitesFile(path string, need []string) (map[string]*Site, error) {
 	out := map[string]*Site{}
 	text, err := scanFile(path, func(c string) bool { return want[c] }, func(c string, e []byte) error {
 		s, err := parseSiteEntry(e)
-		if err == nil {
+		if err == nil && s.Count > 0 { // пустая категория ничего не направит: пусть видна как отсутствующая
 			out[c] = s
 		}
 		return err
@@ -187,7 +195,7 @@ func LoadIPsFile(path string, need []string) (map[string]*IP, error) {
 	out := map[string]*IP{}
 	text, err := scanFile(path, func(c string) bool { return want[c] }, func(c string, e []byte) error {
 		ip, err := parseIPEntry(e)
-		if err == nil {
+		if err == nil && (len(ip.Prefixes) > 0 || ip.Reverse) {
 			out[c] = ip
 		}
 		return err

@@ -46,7 +46,6 @@ PRIORITY = ["ai", "messengers", "socials", "games", "video", "news", "tools", "h
 RUSSIA = [
     ("ru-blocked", "Заблокировано в России", "Blocked in Russia", "Самое нужное для обхода", "What you need most to get around blocking"),
     ("ru-available-only-inside", "Открывается только из России", "Opens only from Russia", "Для правила «Напрямую»", "For a \"Direct\" rule"),
-    ("ru-blocked-all", "Заблокировано, полный список", "Blocked, the full list", "", ""),
     ("category-ru", "Все российские сайты", "All Russian sites", "", ""),
     ("category-gov-ru", "Госуслуги и госсайты", "Government sites", "", ""),
     ("category-bank-ru", "Банки", "Banks", "", ""),
@@ -76,7 +75,13 @@ ADS = [
     ("category-telemetry", "Телеметрия", "Telemetry", "", ""),
     ("win-spy", "Телеметрия Windows", "Windows telemetry", "", ""),
 ]
+# Больше, чем контейнер берёт в память (maxEntry в internal/geo/stream.go): в окне выбора не показываются.
+MAX_ENTRY = 32 << 20
+
 MANUAL = {"cloudfront": "hosting", "ddos-guard": "hosting", "tor": "sec", "cn-without-bgp": "china", "cn": "china", "gfw": "china", "greatfire": "china", "china-list": "china"}
+
+
+HIDDEN = set()
 
 
 def varint(b, i):
@@ -115,6 +120,8 @@ def load(path, sites):
             elif n == 2 and sites:
                 items |= {bytes(x) for k, x in fields(v) if k == 2}
         out[code] = items
+        if len(entry) > MAX_ENTRY:
+            HIDDEN.add(code)
     return out
 
 
@@ -128,7 +135,7 @@ def main():
     whole = {k: c[0] for k, c in cats.items() if c and k not in NO_WHOLE}
     topic, part = {}, {}
     cn = doms["cn"] | doms.get("geolocation-cn", set())
-    for tag in sorted(set(doms) | set(li) | set(ri)):
+    for tag in sorted((set(doms) | set(li) | set(ri)) - HIDDEN):
         d = doms.get(tag, set())
         if tag in named:
             topic[tag] = named[tag]
@@ -164,6 +171,7 @@ def main():
         "tags": {k: [" ".join(a), " ".join(b)] for k, (a, b) in tags.items() if a or b},
         "names": names,
         "manual": {t: k for t, k in MANUAL.items() if t not in doms},
+        "hidden": sorted(HIDDEN),
         "only": {"loyalsoldier": minus(ls, rs), "runetfreedom": minus(rs, ls)},
         "ip": {"both": both(li, ri), "loyalsoldier": minus(li, ri), "runetfreedom": minus(ri, li)},
     }
