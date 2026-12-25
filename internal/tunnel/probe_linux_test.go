@@ -31,6 +31,7 @@ func TestProbeMarksAndBindsSocket(t *testing.T) {
 		t.Fatalf("проба через не поднятый туннель: %v", err)
 	}
 	m.tables["lo"] = TunnelTableMin // «туннель» — loopback, чтобы проверить сокет без NET_ADMIN-стенда
+	m.clients["lo"] = true
 	rtt, err := m.Probe(context.Background(), "lo", ln.Addr().String())
 	if err != nil {
 		if skipSockopt(err) {
@@ -43,6 +44,7 @@ func TestProbeMarksAndBindsSocket(t *testing.T) {
 	}
 	// сокет, привязанный к другому интерфейсу, до loopback-адреса не дойдёт
 	m.tables["nonexistent0"] = TunnelTableMin + 1
+	m.clients["nonexistent0"] = true
 	if _, err := m.Probe(context.Background(), "nonexistent0", ln.Addr().String()); err == nil {
 		t.Fatal("привязка к интерфейсу должна действовать")
 	}

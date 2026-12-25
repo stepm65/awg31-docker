@@ -2,6 +2,7 @@ package policy
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -75,6 +76,11 @@ func (r *rec) Run(_ context.Context, name string, args ...string) ([]byte, error
 	if len(args) >= 2 && args[len(args)-2] == "-batch" {
 		b, _ := os.ReadFile(args[len(args)-1])
 		r.batches = append(r.batches, string(b))
+		for _, l := range strings.Split(string(b), "\n") {
+			if _, after, ok := strings.Cut(l, " nexthop "); ok && strings.Contains(after, " table ") {
+				return nil, errors.New(`Error: "nexthop" or end of line is expected instead of "table"`) // как настоящий ip
+			}
+		}
 	}
 	switch line {
 	case "ip -o -4 route show default dev eth0":
@@ -198,8 +204,8 @@ func TestApplyDiffAndDisable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(r.batches) != 1 || !strings.HasPrefix(r.batches[0], "route flush table 210\n") ||
-		!strings.Contains(r.batches[0], "route replace throw 203.0.113.0/24 table 210") ||
-		!strings.Contains(r.batches[0], "route replace 198.51.100.0/24 via 192.168.253.1 dev eth0 table 210") {
+		!strings.Contains(r.batches[0], "route replace table 210 throw 203.0.113.0/24") ||
+		!strings.Contains(r.batches[0], "route replace table 210 198.51.100.0/24 via 192.168.253.1 dev eth0") {
 		t.Fatalf("первое применение — полная заливка:\n%v", r.batches)
 	}
 	all := strings.Join(r.calls, "\n")
@@ -217,7 +223,7 @@ func TestApplyDiffAndDisable(t *testing.T) {
 	}
 	b := r.batches[0]
 	if strings.Contains(b, "flush") || strings.Contains(b, "203.0.113.0/24") ||
-		!strings.Contains(b, "route del 198.51.100.0/24 via 192.168.253.1 dev eth0 table 210") || !strings.Contains(b, "route replace blackhole 192.0.2.0/24 table 210") {
+		!strings.Contains(b, "route del table 210 198.51.100.0/24 via 192.168.253.1 dev eth0") || !strings.Contains(b, "route replace table 210 blackhole 192.0.2.0/24") {
 		t.Fatalf("второе применение — только изменения:\n%s", b)
 	}
 	// выключение — правило и таблица убираются
@@ -299,7 +305,7 @@ func TestGroupMembershipChangeReplacesOnlyGroupRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := r.batches[0]
-	if !strings.Contains(b, "route replace 203.0.113.0/24 dev awg0 table 210") || strings.Contains(b, "198.51.100.0/24") || strings.Contains(b, "flush") {
+	if !strings.Contains(b, "route replace table 210 203.0.113.0/24 dev awg0") || strings.Contains(b, "198.51.100.0/24") || strings.Contains(b, "flush") {
 		t.Fatalf("изменился только маршрут группы:\n%s", b)
 	}
 }
@@ -322,13 +328,24 @@ func TestInvalidateReplacesEverythingEvenIfPlanIsUnchanged(t *testing.T) {
 	if err := e.Apply(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.batches) != 1 || !strings.Contains(r.batches[0], "route replace 203.0.113.0/24 dev awg0 table 210") ||
-		!strings.Contains(r.batches[0], "route replace 198.51.100.0/24 via 192.168.253.1 dev eth0 table 210") || strings.Contains(r.batches[0], "flush") {
+	if len(r.batches) != 1 || !strings.Contains(r.batches[0], "route replace table 210 203.0.113.0/24 dev awg0") ||
+		!strings.Contains(r.batches[0], "route replace table 210 198.51.100.0/24 via 192.168.253.1 dev eth0") || strings.Contains(r.batches[0], "flush") {
 		t.Fatalf("после Invalidate все маршруты кладутся заново, но без flush (окна без политики нет):\n%v", r.batches)
 	}
 	r.batches = nil
 	_ = e.Apply(ctx)
 	if len(r.batches) != 0 {
 		t.Fatal("принудительная перезаливка разовая")
+	}
+}
+
+func TestBatchErrorIsBrief(t *testing.T) {
+	const one = "ip -4: exit status 1: Error: Device for nexthop is not up."
+	long := one + strings.Repeat("\nCommand failed /run/awg31/policy-1.batch:2\nError: Device for nexthop is not up.", 24) + "\nCommand failed /run/awg31/policy-1.batch:30"
+	if got := briefBatch(long); got != one+" (x25)" {
+		t.Errorf("%q", got)
+	}
+	if got := briefBatch(one + "\nCommand failed x:2"); got != one {
+		t.Errorf("%q", got)
 	}
 }

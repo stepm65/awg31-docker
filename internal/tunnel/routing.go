@@ -183,6 +183,9 @@ func (m *Manager) Primary() string {
 func (m *Manager) Table(name string) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.clients[name] {
+		return 0 // таблица выделена, но интерфейс ещё поднимается: маршрут в него ядро не примет
+	}
 	return m.tables[name]
 }
 
@@ -288,8 +291,8 @@ func (m *Manager) applyGroupPrimaryLocked(ctx context.Context) {
 			_, _ = m.r.Run(ctx, "ip", fam, "route", "replace", "blackhole", "default", "table", tbl)
 			continue
 		}
-		args := append([]string{fam, "route", "replace", "default"}, strings.Fields(spec)...)
-		args = append(args, "table", tbl)
+		// table — до «nexthop …»: после списка выходов команда ip других слов не принимает
+		args := append([]string{fam, "route", "replace", "default", "table", tbl}, strings.Fields(spec)...)
 		if _, err := m.r.Run(ctx, "ip", args...); err != nil {
 			if fam == "-4" {
 				m.logf("primary group %s: %v", m.primary, err)

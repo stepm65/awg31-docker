@@ -366,7 +366,7 @@ const I18N = {
     grpModeNote_ordered: "Трафик идёт через первого исправного участника; если он упал, то через следующего.",
     grpMembers: "Участники", grpColMember: "Туннель", grpColWeight: "Вес", grpAddMember: "Туннель для добавления", grpAddBtn: "Добавить",
     grpNoMembers: "В группе нет туннелей.", grpNoFree: "Свободных профилей клиента нет.", grpInRoute: "В маршруте", grpNotSaved: "Не сохранён",
-    grpRemove: "Убрать", grpTable: "таблица {n}", grpActiveOf: "в маршруте {a} из {n}",
+    grpRemove: "Убрать", grpTable: "таблица {n}", grpActiveOf: "в маршруте {a} из {n}", grpRouteErr: "маршрут не применён",
     grpEmpty: "Нет исправных участников: через группу сейчас ничего не передаётся (при включённом kill switch трафик блокируется).",
     grpSaved: "Группы сохранены.", grpSavedWarn: "Сохранено, но не всё поднялось",
     grpNoGateway: "Группы работают только в режиме шлюза: включите AWG_AUTO_ROUTE и проверьте LAN-интерфейс на странице «Обслуживание».",
@@ -652,7 +652,7 @@ const I18N = {
     grpModeNote_ordered: "Traffic goes through the first healthy member; if it fails, through the next one.",
     grpMembers: "Members", grpColMember: "Tunnel", grpColWeight: "Weight", grpAddMember: "Tunnel to add", grpAddBtn: "Add",
     grpNoMembers: "The group has no tunnels.", grpNoFree: "No free client profiles.", grpInRoute: "In the route", grpNotSaved: "Not saved",
-    grpRemove: "Remove", grpTable: "table {n}", grpActiveOf: "{a} of {n} in the route",
+    grpRemove: "Remove", grpTable: "table {n}", grpActiveOf: "{a} of {n} in the route", grpRouteErr: "route not applied",
     grpEmpty: "No healthy members: nothing goes through the group right now (with the kill switch on, traffic is blocked).",
     grpSaved: "Groups saved.", grpSavedWarn: "Saved, but not everything came up",
     grpNoGateway: "Groups work only in gateway mode: turn on AWG_AUTO_ROUTE and check the LAN interface on the Maintenance page.",
@@ -989,10 +989,24 @@ function renderFlash() {
   if (box && S.flash.kind === "error") slot.scrollIntoView({ block: "nearest" });
 }
 
+// Сообщение об успехе закрывается само, ошибки и предупреждения ждут человека. Отсчёт идёт, пока
+// сообщение видно: наведение, фокус на нём и скрытая вкладка его останавливают.
+function flashTimer(f) {
+  let left = Math.min(10000, 4000 + f.text.length * 30);
+  const step = 250, id = setInterval(() => {
+    if (S.flash !== f) { clearInterval(id); return; }
+    if (document.hidden || document.querySelector(".flash.toast:hover, .flash.toast:focus-within")) return;
+    if ((left -= step) > 0) return;
+    clearInterval(id); S.flash = null; renderFlash();
+  }, step);
+}
+
 function flashBox() {
   if (!S.flash) return null;
-  const f = S.flash;
-  return h("div", { class: "flash " + f.kind, role: f.kind === "error" ? "alert" : "status" },
+  const f = S.flash, toast = f.kind === "ok", fresh = !f.shown;
+  if (toast && fresh) flashTimer(f);
+  f.shown = true;
+  return h("div", { class: "flash " + f.kind + (toast ? " toast" : "") + (toast && fresh ? " is-new" : ""), role: f.kind === "error" ? "alert" : "status" },
     icon(f.kind === "ok" ? "check" : "alert", 18), h("div", { class: "msg" }, f.text),
     h("button", { type: "button", "aria-label": t("close"), onclick: () => { S.flash = null; renderFlash(); } }, icon("x", 16)));
 }
@@ -1280,7 +1294,7 @@ function overviewCards(list) {
   const grpRow = (g) => {
     const s2 = gst(g.name);
     return h("tr", {}, h("td", {}, h("a", { class: "name", href: "#/groups" }, icon("merge", 18), g.name)),
-      h("td", { "data-label": t("colState") }, h("div", { class: "actions" }, s2 && h("span", { class: "pill " + (s2.active ? "pill-on" : "pill-off") }, t("grpActiveOf", { a: s2.active, n: (s2.members || []).length })), s2 && s2.primary && h("span", { class: "pill pill-warn" }, t("primary")))),
+      h("td", { "data-label": t("colState") }, h("div", { class: "actions" }, s2 && h("span", { class: "pill " + (s2.active && !s2.error ? "pill-on" : "pill-off") }, s2.error ? t("grpRouteErr") : t("grpActiveOf", { a: s2.active, n: (s2.members || []).length })), s2 && s2.primary && h("span", { class: "pill pill-warn" }, t("primary")))),
       h("td", { class: "muted", colspan: "2" }, t(g.mode === "balance" ? "ovBalance" : "ovOrdered") + ": " + g.members.map((x) => x.name).join(", ")),
       h("td", { class: "num", "data-label": t("monStatConns") }, conns(g.name)), anySub && h("td", {}), h("td", {}));
   };
@@ -1783,7 +1797,7 @@ function pageGroups() {
           h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => { g.members.splice(i, 1); dirty(); renderMain(); } }, t("grpRemove")))));
     };
     const cols = [!bal && "foColRank", "grpColMember", bal && "grpColWeight", "colState", "colActions"].filter(Boolean);
-    const grpPill = st && h("span", { class: "pill " + (st.active ? "pill-on" : "pill-off") }, t("grpActiveOf", { a: st.active, n: (st.members || []).length }));
+    const grpPill = st && h("span", { class: "pill " + (st.active && !st.error ? "pill-on" : "pill-off") }, st.error ? t("grpRouteErr") : t("grpActiveOf", { a: st.active, n: (st.members || []).length }));
     return h("section", { class: "card pnl", "data-group": g.name },
       h("div", { class: "pnl-head" }, h("div", { class: "pnl-t" }, h("h2", {}, g.name || "—"), h("div", { class: "actions" }, grpPill, st && st.primary && h("span", { class: "pill pill-warn", title: t("primaryHint") }, t("primary")))),
         h("div", { class: "actions" },
@@ -1801,6 +1815,7 @@ function pageGroups() {
       g.members.length ? h("div", { class: "table-scroll" }, h("table", {},
         h("thead", {}, h("tr", {}, cols.map((k) => h("th", { scope: "col" }, t(k))))),
         h("tbody", {}, g.members.map(line)))) : h("p", { class: "hint" }, t("grpNoMembers")),
+      st && st.error && note("error", t("grpRouteErr") + ": " + st.error),
       st && st.members && st.members.length > 0 && st.active === 0 && h("p", { class: "info-line" }, icon("alert", 16), h("span", {}, t("grpEmpty"))),
       st && st.route && h("p", { class: "hint mono" }, st.route + " · " + t("grpTable", { n: st.table })));
   };

@@ -359,8 +359,8 @@ func TestGroupAsPrimaryKeepsKillSwitchAndSurvivesTunnelEvents(t *testing.T) {
 	if m.Primary() != "pool" || !m.PrimaryIsGroup() {
 		t.Fatalf("основной — группа: %q", m.Primary())
 	}
-	if !strings.Contains(all, "ip -4 route replace default nexthop dev a1 weight 1 nexthop dev b2 weight 1 table 103") ||
-		!strings.Contains(all, "ip -6 route replace default dev a1 table 103") {
+	if !strings.Contains(all, "ip -4 route replace default table 103 nexthop dev a1 weight 1 nexthop dev b2 weight 1") ||
+		!strings.Contains(all, "ip -6 route replace default table 103 dev a1") {
 		t.Fatalf("default таблицы 103 — маршрут группы (IPv6 через одного):\n%s", all)
 	}
 	// остановка участника не должна менять основной на одиночный туннель
@@ -427,5 +427,30 @@ func TestRefreshPrimaryIgnoresTunnelPrimary(t *testing.T) {
 	m.RefreshPrimary(context.Background())
 	if len(f.calls) != 0 || m.Primary() != "a1" {
 		t.Fatalf("основной туннель не трогается: %v", f.calls)
+	}
+}
+
+// Пока awg-quick поднимает туннель, его таблицы ещё «нет»: маршрут в такой интерфейс ядро отвергает.
+type upProbe struct {
+	fakeRunner
+	m      *Manager
+	during int
+}
+
+func (f *upProbe) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	if strings.HasSuffix(name, "awg-quick") && args[0] == "up" {
+		f.during = f.m.Table("wg0")
+	}
+	return f.fakeRunner.Run(ctx, name, args...)
+}
+
+func TestTableIsZeroWhileTunnelIsComingUp(t *testing.T) {
+	f := &upProbe{during: -1}
+	f.m = New(f, Options{RunDir: t.TempDir(), AutoRoute: true, LanIface: "eth0"})
+	if err := f.m.Up(context.Background(), "wg0", goodConf); err != nil {
+		t.Fatal(err)
+	}
+	if f.during != 0 || f.m.Table("wg0") == 0 {
+		t.Fatalf("во время подъёма %d, после %d", f.during, f.m.Table("wg0"))
 	}
 }

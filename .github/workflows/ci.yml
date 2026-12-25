@@ -202,6 +202,12 @@ jobs:
             iptables-save >/dev/null; ip6tables-save >/dev/null
             ip rule add priority 205 from 10.0.0.0/24 iif eth0 ipproto tcp dport 443 lookup 300
             ip route add blackhole default table 300
+            # группа туннелей: порядок слов — как в internal/group и internal/policy
+            ip link add grp0 type veth peer name grp1; ip link set grp0 up; ip link set grp1 up
+            ip -4 route replace default table 301 nexthop dev grp0 weight 2 nexthop dev grp1 weight 1
+            ip -4 route show table 301 | grep -c nexthop | grep -qx 2
+            echo "route replace table 302 203.0.113.0/24 nexthop dev grp0 weight 1 nexthop dev grp1 weight 1" | ip -4 -force -batch -
+            ip link del grp0
             ip -batch - <<EOF
           route flush table 300
           rule del priority 205
