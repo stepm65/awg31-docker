@@ -210,6 +210,12 @@ func (s *Store) importOldIcons(c *iconCache) {
 // PrepareIcons открывает кеш при запуске: старый каталог значков исчезает сразу, а не при первом
 // открытии каталога сервисов.
 func (s *Store) PrepareIcons() {
+	// недокачанное, если контейнер остановили во время загрузки: на внутренней памяти каждый мегабайт на счету
+	if left, _ := filepath.Glob(filepath.Join(s.Dir, ".geo-*")); len(left) > 0 {
+		for _, f := range left {
+			_ = os.Remove(f)
+		}
+	}
 	s.iconMu.Lock()
 	defer s.iconMu.Unlock()
 	_, _ = s.openIcons()

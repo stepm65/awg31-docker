@@ -163,7 +163,7 @@ func writeCompact(r io.Reader, limit int64, need map[string]bool, dir, dst strin
 		return cr.n, netErr(r, cr.err) // оборванный файл не разбирается, но формат ни при чём
 	}
 	if cr.n > limit {
-		return cr.n, fmt.Errorf("файл больше %d МБ", limit>>20)
+		return cr.n, permanent{fmt.Errorf("файл больше %d МБ", limit>>20)}
 	}
 	if err != nil {
 		return cr.n, err

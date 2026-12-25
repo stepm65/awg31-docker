@@ -69,6 +69,62 @@ type download struct {
 
 	winAt  time.Time
 	winGot int64
+
+	gate   gate // очередь: качает один файл
+	inside bool
+	since  time.Time // когда подошла очередь
+	lim    limiter
+}
+
+// enter и leave — занять и освободить очередь.
+func (d *download) enter() error {
+	if d.gate == nil || d.inside {
+		return nil
+	}
+	if err := d.gate.enter(d.ctx); err != nil {
+		return err
+	}
+	d.inside, d.since = true, time.Now()
+	return nil
+}
+
+func (d *download) leave() {
+	if d.inside {
+		d.gate.leave()
+		d.inside = false
+	}
+}
+
+// yield отдаёт очередь другому файлу и возвращается, когда она снова подойдёт. Срок «нет данных»
+// на это время останавливается: молчит не сервер, а мы.
+func (d *download) yield(wait time.Duration) error {
+	turn := d.gate != nil && time.Since(d.since) >= pacing.turn
+	if wait <= 0 && !turn {
+		return nil
+	}
+	d.timer.Stop()
+	from := time.Now()
+	if wait > 0 {
+		t := time.NewTimer(wait)
+		select {
+		case <-d.ctx.Done():
+			t.Stop()
+			return d.ctx.Err()
+		case <-t.C:
+		}
+	}
+	if turn {
+		d.leave()
+		if err := d.enter(); err != nil {
+			return err
+		}
+		if time.Since(from)-wait > 100*time.Millisecond { // ждали: за это время накопились данные
+			d.lim = limiter{}
+		}
+	}
+	d.winAt = d.winAt.Add(time.Since(from)) // паузы скорость сервера не портят
+	d.timer.Reset(tune.idle)
+	return nil
 }
 
 func (d *download) close() {
@@ -87,6 +143,7 @@ func (d *download) close() {
 // connect открывает соединение с того места, до которого файл уже прочитан.
 func (d *download) connect() error {
 	d.close()
+	d.leave() // пока сервер не ответил, очередь не занимаем: молчащий никого не держит
 	client := d.direct
 	if d.via {
 		if client = d.other(); client == nil {
@@ -109,6 +166,12 @@ func (d *download) connect() error {
 		return err
 	}
 	d.body = resp.Body
+	d.timer.Stop()
+	if err := d.enter(); err != nil {
+		return err
+	}
+	d.timer.Reset(tune.idle)
+	d.lim = limiter{}
 	etag := strings.TrimPrefix(resp.Header.Get("ETag"), "W/")
 	switch {
 	case d.got == 0 && resp.StatusCode == http.StatusOK:
@@ -170,6 +233,7 @@ func contentRange(v string) (from, total int64) {
 // again решает, что делать после ошибки: пауза и другой путь (nil) или отказ.
 func (d *download) again(err error) error {
 	d.close()
+	d.leave() // пока ждём повтора, пусть качают другие
 	if e := d.ctx.Err(); e != nil {
 		return err
 	}
@@ -242,6 +306,12 @@ func (d *download) read(p []byte) (int, error) {
 				if slow && !d.via && d.other != nil && d.other() != nil {
 					d.via, d.pinned = true, true
 					d.close() // следующий Read продолжит через туннель
+				}
+			}
+			if err == nil && d.body != nil {
+				if werr := d.yield(d.lim.took(n, time.Now())); werr != nil {
+					err = werr
+					d.close()
 				}
 			}
 			return n, nil // ошибка, если была, вернётся следующим чтением
