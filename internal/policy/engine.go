@@ -78,6 +78,8 @@ type Stats struct {
 	LastError string    `json:"last_error,omitempty"`
 	// Resolve — как контейнер сам узнаёт адреса доменов из правил.
 	Resolve ResolveStats `json:"resolve"`
+	// ClientDNS — устройства спрашивают DNS через контейнер: адреса из правил по именам точны.
+	ClientDNS bool `json:"client_dns"`
 }
 
 // Engine — правила, выученные адреса и применение их к таблице маршрутов.
@@ -116,6 +118,9 @@ type Engine struct {
 	replan        chan struct{} // правила изменились: пройти домены сразу
 	ready         chan struct{} // первый проход по доменам закончен
 	readyOnce     sync.Once
+	seenAt        time.Time // начало текущих пятнадцати минут счёта запросов клиентов
+	seen, seenOld int
+	taken         map[string]int // категория geosite -> сколько её доменов в проходе
 }
 
 func (e *Engine) init() {
@@ -364,6 +369,7 @@ func (e *Engine) Note(a Action) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.stats.Queries++
+	e.noteClient()
 	switch a {
 	case Proxy:
 		e.stats.Proxy++
@@ -389,6 +395,7 @@ func (e *Engine) Stats() Stats {
 	}
 	s.Resolve = e.resolve
 	s.Resolve.Addrs = e.selfCount
+	s.ClientDNS = e.clientDNS()
 	return s
 }
 

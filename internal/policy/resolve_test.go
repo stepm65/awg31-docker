@@ -164,3 +164,30 @@ func TestRunResolve(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestCoverAndClientDNS(t *testing.T) {
+	e, _, _, _ := env(t, "PROXY geosite:youtube\n", "direct")
+	e.resolveNames(1)
+	if c := e.Cover()["geosite:youtube"]; c.Names != 0 {
+		t.Fatal("ключ — тег без вида")
+	}
+	if c := e.Cover()["youtube"]; c.Names != 2 || c.Taken != 1 || c.Hard {
+		t.Fatalf("%+v", c)
+	}
+	now := time.Now()
+	e.Now = func() time.Time { return now }
+	for range 29 {
+		e.Note(Proxy)
+	}
+	if e.Stats().ClientDNS {
+		t.Fatal("несколько запросов — это проба, а не DNS дома")
+	}
+	e.Note(Proxy)
+	if !e.Stats().ClientDNS {
+		t.Fatal("DNS устройств идёт через контейнер")
+	}
+	now = now.Add(31 * time.Minute)
+	if e.Stats().ClientDNS {
+		t.Fatal("запросов давно нет")
+	}
+}

@@ -30,14 +30,17 @@ type policyView struct {
 	// DNSProviders — публичные серверы со встроенными адресами; DNSStatus — как отвечали выбранные.
 	DNSProviders []dns.Provider            `json:"dns_providers"`
 	DNSStatus    map[string][]dns.UpStatus `json:"dns_status,omitempty"`
-	Errors       []string                  `json:"errors,omitempty"`
+	// Cover — охват категорий geosite; HardNames — домены, адреса которых заранее не узнать.
+	Cover     map[string]policy.Cover `json:"cover,omitempty"`
+	HardNames []string                `json:"hard_names,omitempty"`
+	Errors    []string                `json:"errors,omitempty"`
 }
 
 func (s *Server) policyView() policyView {
 	o := s.cfg.Tunnels.Options()
 	v := policyView{Settings: s.cfg.Store.Snapshot().PolicySettings(), Gateway: o.AutoRoute && o.LanIface != "", DNS: s.cfg.DNSEnabled}
 	if s.cfg.Policy != nil {
-		v.Stats = s.cfg.Policy.Stats()
+		v.Stats, v.Cover, v.HardNames = s.cfg.Policy.Stats(), s.cfg.Policy.Cover(), policy.HardNames()
 	}
 	if s.cfg.DNSCache != nil {
 		if cs, ok := s.cfg.DNSCache(); ok {

@@ -84,6 +84,67 @@ func (e *Engine) dropStale() {
 	}
 }
 
+type nameSet struct {
+	tag   string // категория geosite
+	names []string
+}
+
+// hardNames — домены, у которых рабочие серверы сидят на заранее неизвестных поддоменах: адрес
+// самого домена ничего не даёт.
+var hardNames = []string{"googlevideo.com", "gvt1.com", "nflxvideo.net", "fbcdn.net", "cdninstagram.com", "akamaihd.net", "akamaized.net",
+	"cloudfront.net", "ttvnw.net", "scdn.co", "tiktokcdn.com", "discord.media"}
+
+// Cover — насколько контейнер может сам узнать адреса категории geosite.
+type Cover struct {
+	Names int  `json:"names"` // доменов в категории
+	Taken int  `json:"taken"` // из них проверяется
+	Hard  bool `json:"hard"`  // есть домены с неизвестными поддоменами
+}
+
+// HardNames — см. hardNames (для отдельных доменов в правилах).
+func HardNames() []string { return hardNames }
+
+// Cover возвращает охват категорий geosite из правил.
+func (e *Engine) Cover() map[string]Cover {
+	e.init()
+	e.mu.RLock()
+	rules, taken := e.all, e.taken
+	e.mu.RUnlock()
+	out := map[string]Cover{}
+	for _, r := range rules {
+		if _, ok := out[r.Value]; ok || r.Kind != KindGeoSite || e.Geo == nil {
+			continue
+		}
+		names := e.Geo.SiteDomains(r.Value, 0)
+		c := Cover{Names: len(names), Taken: taken[r.Value]}
+		for _, n := range names {
+			for _, h := range hardNames {
+				c.Hard = c.Hard || n == h
+			}
+		}
+		out[r.Value] = c
+	}
+	return out
+}
+
+// noteClient считает запросы устройств по четвертям часа (под e.mu).
+func (e *Engine) noteClient() {
+	if now := e.Now(); now.Sub(e.seenAt) >= 15*time.Minute {
+		e.seenOld = e.seen
+		if now.Sub(e.seenAt) >= 30*time.Minute {
+			e.seenOld = 0
+		}
+		e.seen, e.seenAt = 0, now
+	}
+	e.seen++
+}
+
+// clientDNS — за последние полчаса запросов было столько, что это уже DNS дома, а не проба (под e.mu).
+func (e *Engine) clientDNS() bool {
+	d := e.Now().Sub(e.seenAt)
+	return (d < 15*time.Minute && e.seen+e.seenOld >= 30) || (d < 30*time.Minute && e.seen >= 30)
+}
+
 // resolveNames — домены правил для прохода. Предел делится между правилами: огромный список не
 // вытесняет правило из одного сайта. Сначала PROXY; DIRECT нужен, только если остальное идёт в VPN.
 func (e *Engine) resolveNames(limit int) (names []string, skipped int) {
@@ -93,30 +154,36 @@ func (e *Engine) resolveNames(limit int) (names []string, skipped int) {
 	if !on {
 		return nil, 0
 	}
-	seen := map[string]bool{}
+	seen, taken := map[string]bool{}, map[string]int{}
+	defer func() {
+		e.mu.Lock()
+		e.taken = taken
+		e.mu.Unlock()
+	}()
 	for _, act := range []Action{Proxy, Direct} {
 		if act == Direct && def != Proxy {
 			break
 		}
-		var sets [][]string
+		var sets []nameSet
 		for _, r := range rules {
 			if r.Action != act {
 				continue
 			}
 			switch r.Kind {
 			case KindDomain, KindFull:
-				sets = append(sets, []string{r.Value})
+				sets = append(sets, nameSet{"", []string{r.Value}})
 			case KindGeoSite:
 				if e.Geo != nil {
-					sets = append(sets, e.Geo.SiteDomains(r.Value, 0))
+					sets = append(sets, nameSet{r.Value, e.Geo.SiteDomains(r.Value, 0)})
 				}
 			}
 		}
-		sort.SliceStable(sets, func(i, j int) bool { return len(sets[i]) < len(sets[j]) })
+		sort.SliceStable(sets, func(i, j int) bool { return len(sets[i].names) < len(sets[j].names) })
 		for i, set := range sets {
 			share := (limit - len(names)) / (len(sets) - i)
-			for _, d := range set {
+			for _, d := range set.names {
 				if seen[d] {
+					taken[set.tag]++
 					continue
 				}
 				if share <= 0 {
@@ -125,6 +192,7 @@ func (e *Engine) resolveNames(limit int) (names []string, skipped int) {
 				}
 				seen[d] = true
 				names = append(names, d)
+				taken[set.tag]++
 				share--
 			}
 		}
@@ -193,6 +261,9 @@ func (e *Engine) resolvePass(ctx context.Context, look Lookup) bool {
 			defer wg.Done()
 			for n := range jobs {
 				err := e.resolveOne(ctx, look, n)
+				if ctx.Err() != nil {
+					continue // проход прерван: это не ответ DNS
+				}
 				mu.Lock()
 				if err == nil {
 					fails, last = 0, nil

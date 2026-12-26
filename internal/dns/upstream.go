@@ -348,7 +348,7 @@ func (s *Server) Lookup(ctx context.Context, name string, proxy bool) ([]netip.A
 		}
 		resp, err := s.ask(ctx, q, ups, mark)
 		if err != nil {
-			return out, err
+			return out, errors.New(explain(err))
 		}
 		for _, a := range dnswire.Answers(resp) {
 			out = append(out, a.Addr)

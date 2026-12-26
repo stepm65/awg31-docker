@@ -303,7 +303,17 @@
   } else={
     /ip/firewall/filter/set [find comment=($pfx . "out")] in-interface=$vif
   }
-  :put ("+ firewall: container (" . $vif . ") may reach the internet: " . $pfx . "icmp, " . $pfx . "out")
+  # REST API (443) и BGP (179) роутера — только контейнеру: стандартный firewall режет вход не из LAN
+  :if ([:len [/ip/firewall/filter/find comment=($pfx . "api")]] = 0) do={
+    :if ([:len $first] > 0) do={
+      /ip/firewall/filter/add chain=input action=accept protocol=tcp dst-port=443,179 src-address=$ip in-interface=$vif comment=($pfx . "api") place-before=[:pick $first 0]
+    } else={
+      /ip/firewall/filter/add chain=input action=accept protocol=tcp dst-port=443,179 src-address=$ip in-interface=$vif comment=($pfx . "api")
+    }
+  } else={
+    /ip/firewall/filter/set [find comment=($pfx . "api")] src-address=$ip in-interface=$vif
+  }
+  :put ("+ firewall: container (" . $vif . ") may reach the internet, REST API and BGP of the router: " . $pfx . "icmp, " . $pfx . "out, " . $pfx . "api")
 } else={
   :put "WARNING: container veth not found by address. If the container has no internet, allow forward from its veth to WAN in /ip/firewall/filter"
 }
