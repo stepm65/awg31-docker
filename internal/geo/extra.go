@@ -23,6 +23,11 @@ type Extra struct {
 	Kind string `json:"kind"` // geosite | geoip
 }
 
+// FeedTag — источник категорий geoip, которые приходят по BGP: «bgp:сервер:список».
+const FeedTag = "bgp"
+
+func isFeed(cat string) bool { return strings.HasPrefix(cat, FeedTag+":") }
+
 // ExtraStatus — состояние набора для UI.
 type ExtraStatus struct {
 	Extra
@@ -40,6 +45,8 @@ func ValidateExtra(list []Extra, allowHTTP bool) error {
 	seen := map[string]bool{}
 	for _, e := range list {
 		switch {
+		case e.Tag == FeedTag:
+			return fmt.Errorf("тег набора «%s» занят списками BGP-серверов", e.Tag)
 		case !reExtraTag.MatchString(e.Tag):
 			return fmt.Errorf("тег набора «%s»: латиница, цифры, _ и -, до 24 символов", e.Tag)
 		case seen[e.Kind+":"+e.Tag]:

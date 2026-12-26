@@ -24,7 +24,7 @@ awg31 работает контейнером на роутерах MikroTik с 
 ## Вариант 1: меню (RouterOS 7.20+)
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.3/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 ```
 
 Меню показывает все настройки сразу. Номер меняет строку, `p` показывает таблицу снова, Enter показывает, что появится на роутере, и спрашивает подтверждение. До подтверждения на роутере ничего не меняется.
@@ -65,10 +65,10 @@ awg31 работает контейнером на роутерах MikroTik с 
 Вставьте в терминал RouterOS (WinBox: New Terminal, SSH или serial):
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.3/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 ```
 
-Ссылка ведёт на файл фиксированной версии (тег `v0.10.2`), без перенаправлений. Скрипт сам:
+Ссылка ведёт на файл фиксированной версии (тег `v0.10.3`), без перенаправлений. Скрипт сам:
 
 1. проверяет всё заранее, до первого изменения на роутере: пакет `container` и режим контейнеров, версию RouterOS (7.20+), свободное место (35 МиБ на выбранном диске или во внутренней памяти), пересечение подсети контейнера с адресами на других интерфейсах; предупреждает, если в device-mode выключен `fetch`. Если чего-то не хватает, говорит, что сделать, и останавливается;
 2. выбирает место: где контейнер стоит сейчас, иначе первый диск не tmpfs со свободными 100 МиБ и более, иначе внутреннюю память с предупреждением (вручную: `:global AWG31DISK "usb1"` перед запуском);
@@ -102,13 +102,13 @@ awg31 работает контейнером на роутерах MikroTik с 
 Добавьте магазин с приложением и установите его из WebFig или WinBox (раздел Apps):
 
 ```
-/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/store.yaml"
+/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.3/routeros/store.yaml"
 ```
 
 `store.yaml` — тот же `app.yaml`, но массивом из одного приложения (так RouterOS ждёт магазин; файл собирает `scripts/gen-store-yaml.py`, CI проверяет, что они не расходятся). Для одного приложения без магазина:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.3/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
 ```
 
 Параметра `yaml-url=` у `/app/add` в документации MikroTik нет: в версиях до 0.9.9 здесь стояла именно такая команда, на неё не стоит полагаться. Если образ с `ghcr.io` не скачивается (таймаут), укажите зеркало: `/app/settings/set registry-mirrors=...`.
@@ -265,6 +265,7 @@ IPv6: `router-setup.rsc` повторяет ту же схему для IPv6 (а
 
   Вход к REST API (443) и BGP (179) роутера с адреса контейнера открывает правило `awg31_api` из `router-setup.rsc`. Если `www-ssl` на другом порту, поправьте в нём `dst-port`.
 
+- **Внешние BGP-серверы (0.10.3)** — источник списков, а не режим синхронизации: «Маршрутизация → Списки и DNS → BGP-серверы». Контейнер сам соединяется с antifilter.download, antifilter.network или вашим сервером (через VPN, напрямую или сначала через VPN), на роутере настраивать ничего не нужно. Полученные сети становятся списками `geoip:bgp:<сервер>:<метка>` в окне «Добавить сервис» → BGP; без правила они ни на что не влияют. Маршрут по умолчанию, частные и служебные сети не принимаются, адреса серверов VPN вырезаются, соседние сети склеиваются. Последний список хранится в `/data/bgp` и работает, пока связи нет. На роутер уходит не больше «Предела сетей» (5000, страница «RouterOS»): для больших списков увеличьте его или возьмите укрупнённый.
 - **DNS FWD.** С флажком «Перенаправлять DNS доменных правил» контейнер добавляет в `/ip/dns/static` записи типа FWD (`match-subdomain=yes`) для доменов из правил и `geosite:` — роутер спрашивает у контейнера только эти домены, весь остальной DNS остаётся на роутере. Если на роутере включён DoH, RouterOS записи FWD не применяет: тогда вариант 2 строки 8 или свой DNS-сервер (см. ниже).
 
 При выключении интеграции или смене имени списка все записи с меткой `awg31` удаляются.

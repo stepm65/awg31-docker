@@ -37,10 +37,24 @@ func (s *Store) keepFullOn() bool {
 // SetNeed запоминает категории, нужные правилам (как в Load: имена в нижнем регистре,
 // категории наборов — «тег:категория»). По ним собирается компактный файл.
 func (s *Store) SetNeed(sites, ips []string) {
+	ips, feeds := splitFeeds(ips)
 	s.mu.Lock()
+	s.feedNeed = feeds
 	s.needSites = append([]string(nil), sites...)
 	s.needIPs = append([]string(nil), ips...)
 	s.mu.Unlock()
+}
+
+// splitFeeds отделяет категории BGP-серверов: их не скачивают.
+func splitFeeds(ips []string) (files, feeds []string) {
+	for _, c := range ips {
+		if isFeed(c) {
+			feeds = append(feeds, c)
+		} else {
+			files = append(files, c)
+		}
+	}
+	return files, feeds
 }
 
 // wanted — категории, которые должны быть в файле path.

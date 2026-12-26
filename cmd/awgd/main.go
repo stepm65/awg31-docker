@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"awg31/internal/auth"
+	"awg31/internal/bgpfeed"
 	"awg31/internal/conf"
 	"awg31/internal/dns"
 	"awg31/internal/failover"
@@ -319,6 +320,12 @@ func run() error {
 		}
 		dnsSrv = &dns.Server{Listen: env("DNS_LISTEN", ":53"), Store: st, Policy: pol, Tunnels: router, Allow: allow, Logf: logf, CacheSize: cacheSize}
 	}
+	var feeds *bgpfeed.Manager
+	if gateway {
+		feeds = &bgpfeed.Manager{Store: st, Dir: filepath.Join(dataDir, "bgp"), Logf: logf, OnChange: pol.MarkDirty, Dial: feedDialer(tm, fo), Exclude: vpnEndpoints(tm)}
+		geoStore.Feeds = feeds.IPs
+		feeds.LoadSaved()
+	}
 	if err := applyFailoverEnv(st); err != nil {
 		return err
 	}
@@ -332,7 +339,7 @@ func run() error {
 
 	srv := web.New(web.Config{
 		Update: upd,
-		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv), DNS: dnsSrv,
+		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv), DNS: dnsSrv, BGP: feeds,
 		Autostart:      func(ctx context.Context) { autostart(ctx, st, tm, logf) },
 		Sessions:       auth.NewSessions(24*time.Hour, 64),
 		Limiter:        auth.NewLimiter(5, 2*time.Minute, time.Minute, 4096),
@@ -411,6 +418,9 @@ func run() error {
 	go guardLocalRule(ctx, runner, topts.IPv6, logf)
 	go subs.Run(ctx)
 	go pol.Run(ctx)
+	if feeds != nil {
+		go feeds.Run(ctx)
+	}
 	go mon.Run(ctx)
 	if dnsSrv != nil {
 		rosMgr.Ready = pol.Ready()
@@ -664,6 +674,53 @@ func geoVia(tm *tunnel.Manager, fo *failover.Monitor) func() *geo.Route {
 		return &geo.Route{Name: name, Dial: func(ctx context.Context, _, addr string) (net.Conn, error) {
 			return tm.DialVia(ctx, name, addr, func(a string) error { return subfetch.CheckAddr(a, false, "списков") })
 		}}
+	}
+}
+
+// feedDialer соединяет с внешним BGP-сервером: через тот же туннель, что и списки, или напрямую.
+func feedDialer(tm *tunnel.Manager, fo *failover.Monitor) bgpfeed.Dialer {
+	via := geoVia(tm, fo)
+	return func(ctx context.Context, vpn bool, addr string, control func(int) error) (net.Conn, error) {
+		if !vpn {
+			d := net.Dialer{Timeout: 15 * time.Second, Control: func(_, _ string, c syscall.RawConn) error {
+				var serr error
+				if control != nil {
+					if err := c.Control(func(fd uintptr) { serr = control(int(fd)) }); err != nil {
+						return err
+					}
+				}
+				return serr
+			}}
+			return d.DialContext(ctx, "tcp4", addr)
+		}
+		name := tm.Primary()
+		if r := via(); r != nil {
+			name = r.Name
+		}
+		if name == "" || tm.Table(name) == 0 {
+			return nil, bgpfeed.ErrNoVPN
+		}
+		return tm.DialViaControl(ctx, name, addr, func(string) error { return nil }, control)
+	}
+}
+
+// vpnEndpoints — адреса серверов VPN: в списках внешнего сервера их быть не должно.
+func vpnEndpoints(tm *tunnel.Manager) func(context.Context) []netip.Addr {
+	return func(ctx context.Context) []netip.Addr {
+		list, err := tm.Status(ctx)
+		if err != nil {
+			return nil
+		}
+		seen, out := map[netip.Addr]bool{}, []netip.Addr{}
+		for _, i := range list {
+			for _, p := range i.Peers {
+				if ap, err := netip.ParseAddrPort(p.Endpoint); err == nil && ap.Addr().Unmap().Is4() && !seen[ap.Addr().Unmap()] {
+					seen[ap.Addr().Unmap()] = true
+					out = append(out, ap.Addr().Unmap())
+				}
+			}
+		}
+		return out
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"awg31/internal/auth"
+	"awg31/internal/bgpfeed"
 	"awg31/internal/dns"
 	"awg31/internal/english"
 	"awg31/internal/failover"
@@ -68,7 +69,9 @@ type Config struct {
 	// DNSCache — состояние кэша ответов форвардера (nil — форвардера нет).
 	DNSCache func() (dns.CacheStats, bool)
 	// DNS — сам форвардер: состояние серверов и их проверка (nil — форвардера нет).
-	DNS  *dns.Server
+	DNS *dns.Server
+	// BGP — внешние BGP-серверы со списками (nil — не запущены).
+	BGP  *bgpfeed.Manager
 	Logf func(format string, args ...any)
 }
 
@@ -154,6 +157,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/policy", s.requireAuth(s.handlePutPolicy))
 	mux.HandleFunc("POST /api/policy/test", s.requireAuth(s.handleTestPolicy))
 	mux.HandleFunc("POST /api/dns/check", s.requireAuth(s.handleCheckDNS))
+	mux.HandleFunc("GET /api/bgp", s.requireAuth(s.handleGetBGP))
+	mux.HandleFunc("PUT /api/bgp", s.requireAuth(s.handlePutBGP))
+	mux.HandleFunc("POST /api/bgp/check", s.requireAuth(s.handleCheckBGP))
 	mux.HandleFunc("POST /api/geo/update", s.requireAuth(s.handleGeoUpdate))
 	mux.HandleFunc("DELETE /api/geo/source/{tag}", s.requireAuth(s.handleGeoRemove))
 	mux.HandleFunc("GET /api/geo/categories", s.requireAuth(s.handleGeoCategories))
@@ -382,6 +388,16 @@ func englishMessages(v any) any {
 				}
 			}
 			m["dns_status"], _ = json.Marshal(by)
+			changed = true
+		}
+	}
+	if raw, ok := m["bgp_status"]; ok {
+		var list []bgpfeed.Status
+		if json.Unmarshal(raw, &list) == nil {
+			for i := range list {
+				list[i].LastError = english.Text(list[i].LastError)
+			}
+			m["bgp_status"], _ = json.Marshal(list)
 			changed = true
 		}
 	}

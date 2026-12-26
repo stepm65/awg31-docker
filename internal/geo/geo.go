@@ -410,6 +410,9 @@ type Store struct {
 
 	// OnDone вызывается после фонового скачивания (см. Start): done — сколько файлов обновлено.
 	OnDone func(done int, err error)
+	// Feeds отдаёт список сетей BGP-сервера по имени «сервер:список» (nil — такого нет).
+	Feeds    func(cat string) *IP
+	feedNeed []string
 	// OnFile вызывается, как только скачался один файл: правилам не нужно ждать остальных.
 	OnFile func()
 
@@ -444,8 +447,9 @@ func (s *Store) Load(needSites, needIPs []string) error {
 	sites, ips := map[string]*Site{}, map[string]*IP{}
 	var missing []string
 	var errs []string
+	s.SetNeed(needSites, needIPs)
+	needIPs, _ = splitFeeds(needIPs)
 	allSites, allIPs := needSites, needIPs
-	s.SetNeed(allSites, allIPs)
 	needSites, siteTags := s.splitExtra("geosite", needSites)
 	needIPs, ipTags := s.splitExtra("geoip", needIPs)
 	if len(needSites) > 0 {
@@ -512,6 +516,12 @@ func (s *Store) MatchSite(cat, host string) bool {
 
 // IPs — сети категории (nil — не загружена).
 func (s *Store) IPs(cat string) *IP {
+	if isFeed(cat) {
+		if s.Feeds == nil {
+			return nil
+		}
+		return s.Feeds(strings.TrimPrefix(cat, FeedTag+":"))
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.ips[cat]
@@ -532,6 +542,13 @@ func (s *Store) Status() Status {
 		st.IPLoaded[k] = len(v.Prefixes)
 	}
 	st.Missing = append([]string(nil), s.missing...)
+	for _, c := range s.feedNeed {
+		if v := s.IPs(c); v != nil {
+			st.IPLoaded[c] = len(v.Prefixes)
+		} else {
+			st.Missing = append(st.Missing, "geoip:"+c)
+		}
+	}
 	sort.Strings(st.Missing)
 	st.LastError = s.lastErr
 	st.Site.Source, st.IP.Source = s.siteURL, s.ipURL

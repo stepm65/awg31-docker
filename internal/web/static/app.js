@@ -300,6 +300,12 @@ const I18N = {
     rsTitle: "Адреса для правил", rsHint: "Контейнер сам узнаёт IP сайтов из правил и заполняет address-list или BGP. Устройствам менять DNS не нужно.", rsOn: "Узнавать IP сайтов самому", rsOnHint: "Раз в 10 минут, через «DNS мимо VPN»; если он без шифрования — через VPN. Адрес помнится сутки.",
     rsNow: "Сейчас", rsCount: "Доменов: {n} · адресов: {a}", rsSkipped: "Не вошло в предел 1000 доменов: {n}", rsAt: "Обновлено {at}", rsWait: "Собираю адреса…", rsFail: "DNS не отвечает", rsRulesOff: "Правила выключены",
     rosBgpLeak: "Если контейнер остановится, его маршруты пропадут и трафик пойдёт мимо VPN. В режиме Address-List он в этом случае блокируется.", rosBgpNoPass: "Пароль роутера не задан: анонсы BGP работают и без него, перенаправление DNS — нет.",
+    bgpTitle: "BGP-серверы", bgpHint: "Контейнер получает от них списки сетей. Куда их направить, решают правила: сами по себе маршруты ничего не меняют.", bgpAdd: "Добавить сервер", bgpEmpty: "Серверов пока нет", bgpEmptyHint: "Подойдут antifilter.download, antifilter.network или ваш собственный BGP-сервер.",
+    bgpNets: "Получено сетей", bgpLists: "Списков", bgpChanged: "Последнее изменение", bgpSince: "Подключён", bgpEdit: "Настроить", bgpClose: "Свернуть", bgpNew: "Не сохранён", bgpOff: "Выключен", bgpInRules: "Его списки стоят в правилах", bgpKept: "Работает прежний список",
+    bgpDropped: "Не вошло в предел: {n}", bgpRefused: "Отклонено частных, служебных и слишком крупных сетей: {n}", bgpFormHint: "Готовые серверы заполняются сами, свой вписывается вручную.", bgpAddrHint: "IPv4 или IPv4:порт. Обычный порт — 179.", bgpRemoteAS: "AS сервера",
+    bgpLocalHint: "Любой из 64512–65534, кроме AS сервера.", bgpVia: "Подключаться", bgpViaHint: "BGP не шифруется: напрямую провайдер видит соединение и может его закрыть.", bgpViaOpt_vpn: "Через VPN", bgpViaOpt_direct: "Напрямую, мимо VPN", bgpViaOpt_auto: "Сначала через VPN, не вышло — напрямую",
+    bgpVia_vpn: "через VPN", bgpVia_direct: "напрямую", bgpVia_auto: "через VPN или напрямую", bgpPass: "Пароль (MD5)", bgpPassHint: "Нужен, только если его требует сервер.", bgpPassNone: "не задан", bgpPassDrop: "Убрать сохранённый пароль", bgpLimitHint: "Если сервер пришлёт больше, лишнее не принимается.",
+    bgpOn: "Получать списки", bgpCheckOK: "Отвечает {via}", bgpSaved: "BGP-серверы сохранены.", bgpNoGateway: "BGP-серверы работают только в режиме шлюза.", bgpAll: "всё, что прислал сервер", bgpMark: "метка {tag}", pkNets: "сетей: {n}", geoAbout_bgp: "Списки внешних BGP-серверов",
     dnsProxyHint: "Для сайтов, которые идут через VPN. Запрос уходит внутри туннеля.", dnsDirectHint: "Для сайтов, которые открываются напрямую, и для самого контейнера. Без шифрования эти запросы видит провайдер.",
     dnsSaved: "Настройки DNS сохранены.", dnsCheck: "Проверить", dnsChecking: "Проверяю…", dnsAnswers: "Отвечает · {ms} мс", dnsSilent: "Не работает", dnsServer: "Сервер", dnsOwn: "Свой сервер", dnsOwnHint: "IP, https://…/dns-query (DoH) или tls://… (DoT).", dnsOwnAddr: "Адрес сервера",
     dnsOwnIP: "IP сервера", dnsOwnIPHint: "Сохранится статической записью для {name}: контейнер не будет искать его открытым запросом.", dnsEnc: "Шифрование", dnsEncHint: "DoH идёт по порту 443, DoT — по порту 853.", dnsPlain: "Без шифрования",
@@ -603,6 +609,12 @@ const I18N = {
     rsTitle: "Addresses for rules", rsHint: "The container finds the IPs of the sites in your rules and fills the address list or BGP. Your devices keep their DNS.", rsOn: "Find site IPs itself", rsOnHint: "Every 10 minutes through the DNS bypassing the VPN; if that one is not encrypted, through the VPN. An address is kept for a day.",
     rsNow: "Now", rsCount: "Domains: {n} · addresses: {a}", rsSkipped: "Beyond the limit of 1000 domains: {n}", rsAt: "Updated {at}", rsWait: "Collecting addresses…", rsFail: "DNS does not answer", rsRulesOff: "Rules are off",
     rosBgpLeak: "If the container stops, its routes disappear and the traffic bypasses the VPN. In Address-List mode it is blocked instead.", rosBgpNoPass: "No router password: BGP announcements work without it, DNS forwarding does not.",
+    bgpTitle: "BGP servers", bgpHint: "The container receives lists of networks from them. The rules decide where they go: the routes change nothing by themselves.", bgpAdd: "Add server", bgpEmpty: "No servers yet", bgpEmptyHint: "antifilter.download, antifilter.network or your own BGP server will do.",
+    bgpNets: "Networks received", bgpLists: "Lists", bgpChanged: "Last change", bgpSince: "Connected", bgpEdit: "Set up", bgpClose: "Collapse", bgpNew: "Not saved", bgpOff: "Off", bgpInRules: "Its lists are used by the rules", bgpKept: "The previous list stays in use",
+    bgpDropped: "Beyond the limit: {n}", bgpRefused: "Private, special and oversized networks refused: {n}", bgpFormHint: "Known servers fill in by themselves, your own is typed in.", bgpAddrHint: "IPv4 or IPv4:port. The usual port is 179.", bgpRemoteAS: "Server AS",
+    bgpLocalHint: "Any of 64512–65534 except the server AS.", bgpVia: "Connect", bgpViaHint: "BGP is not encrypted: directly, your provider sees the connection and can cut it.", bgpViaOpt_vpn: "Through the VPN", bgpViaOpt_direct: "Directly, bypassing the VPN", bgpViaOpt_auto: "Through the VPN first, directly if that fails",
+    bgpVia_vpn: "through VPN", bgpVia_direct: "directly", bgpVia_auto: "through VPN or directly", bgpPass: "Password (MD5)", bgpPassHint: "Only if the server requires it.", bgpPassNone: "not set", bgpPassDrop: "Remove the saved password", bgpLimitHint: "Anything beyond it is not accepted.",
+    bgpOn: "Receive lists", bgpCheckOK: "Answers {via}", bgpSaved: "BGP servers saved.", bgpNoGateway: "BGP servers work only in gateway mode.", bgpAll: "everything the server sent", bgpMark: "mark {tag}", pkNets: "networks: {n}", geoAbout_bgp: "Lists of external BGP servers",
     dnsProxyHint: "For sites that go through the VPN. The query travels inside the tunnel.", dnsDirectHint: "For sites opened directly and for the container itself. Without encryption your provider sees these queries.",
     dnsSaved: "DNS settings saved.", dnsCheck: "Check", dnsChecking: "Checking…", dnsAnswers: "Answers · {ms} ms", dnsSilent: "Not working", dnsServer: "Server", dnsOwn: "Own server", dnsOwnHint: "IP, https://…/dns-query (DoH) or tls://… (DoT).", dnsOwnAddr: "Server address",
     dnsOwnIP: "Server IP", dnsOwnIPHint: "Saved as a static record for {name}: the container will not look it up with a plain query.", dnsEnc: "Encryption", dnsEncHint: "DoH uses port 443, DoT uses port 853.", dnsPlain: "No encryption",
@@ -851,7 +863,7 @@ function announce(text) { if (live.textContent !== text) live.textContent = text
 function say(kind, text) { S.flash = { kind, text }; }
 
 const PAGES = ["profiles", "new", "failover", "groups", "policy", "devices", "lists", "trace", "monitor", "map", "router", "maintenance", "backup", "notify", "log", "access"];
-const SUBS = { lists: ["geo", "extra", "dns"], router: ["state", "connect", "sync", "setup"] };
+const SUBS = { lists: ["geo", "extra", "bgp", "dns"], router: ["state", "connect", "sync", "setup"] };
 function parseRoute(hash) {
   const parts = (hash || location.hash || "#/").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "tools") return { page: "lists", tab: "geo" }; // прежний адрес «Инструментов»
@@ -869,7 +881,7 @@ function enterPage(page) {
   S.why = null;
   if (page === "failover") { S.foEdit = null; loadFailover(true); }
   if (page === "groups") { S.grpEdit = null; loadGroups(true); }
-  if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; loadPolicy(true); }
+  if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; S.bgpEdit = null; S.bgpSel = null; loadBGP(true); loadPolicy(true); }
   if (page === "router") { S.rosEdit = null; loadRouter(true); }
   if (page === "notify") { S.ntEdit = null; loadNotify(true); }
   if (page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
@@ -1893,13 +1905,13 @@ const geoDefault = () => Object.keys(GEO_SRC).find((k) => geoSettings().geosite_
 // Разбирает значение условия: "runetfreedom:ru-blocked" или "ru-blocked".
 function geoTag(v) {
   const i = v.indexOf(":"), src = i > 0 ? v.slice(0, i) : "";
-  if (src && (GEO_SRC[src] || (geoSettings().geo_extra || []).some((x) => x.tag === src))) return { src, tag: v.slice(i + 1) };
+  if (src && (src === "bgp" || GEO_SRC[src] || (geoSettings().geo_extra || []).some((x) => x.tag === src))) return { src, tag: v.slice(i + 1) };
   return { src: geoDefault(), tag: v };
 }
 // Условие "geosite:тег" для источника src. Имя встроенного источника пишется всегда: тогда смена
 // источника по умолчанию правила не задевает. У своих ссылок имени нет.
 const geoCond = (cond, src) => { const i = cond.indexOf(":"); return !src ? cond : cond.slice(0, i + 1) + src + ":" + cond.slice(i + 1); };
-const geoName = (src) => (GEO_SRC[src] ? GEO_SRC[src].name : src || t("geoCustom"));
+const geoName = (src) => (src === "bgp" ? "BGP" : GEO_SRC[src] ? GEO_SRC[src].name : src || t("geoCustom"));
 // У IPList теги называются иначе: это имя портала (telegram.org) или группы (messengers), а не
 // «telegram» как у Loyalsoldier. Для IPList каталог подставляет его имена. Сервисов,
 // которых в IPList нет (Google, Apple, Steam и др.), здесь нет, для них остаются обычные теги.
@@ -1962,7 +1974,7 @@ function gtEntry(tag, isSite, name) {
   return { sec, topic: whole, inWhole: !!(of && of[1]), name: whole ? gtName(whole) : nm ? nm[en ? 1 : 0] : name, sub: nm ? [nm[en ? 3 : 2], n || t("pkOnlyIp")].filter(Boolean).join(" · ") : "" };
 }
 // Понятное имя категории: тема или подборка, иначе сам тег.
-const tagName = (g) => (iplistLike(g.src) ? (SVC.topics[g.tag] ? topicName(g.tag) : g.tag) : GT_WHOLE[g.tag] || GT.names[g.tag] ? gtEntry(g.tag, true, g.tag).name : g.tag);
+const tagName = (g) => (g.src === "bgp" ? bgpTagName(g.tag) : iplistLike(g.src) ? (SVC.topics[g.tag] ? topicName(g.tag) : g.tag) : GT_WHOLE[g.tag] || GT.names[g.tag] ? gtEntry(g.tag, true, g.tag).name : g.tag);
 const gtOrder = Object.keys(GT.names);
 // Весь список из скачанной базы: теги geosite и geoip одним списком, разложенные по разделам окна выбора.
 // Известным сервисам достаются название и значок каталога, прочим — знак из SVC.marks, значок сайта
@@ -2152,7 +2164,7 @@ function rtCondChip(c, g) {
   const loaded = c.kind === "geosite" ? (g.site_loaded || {})[c.value] : c.kind === "geoip" ? (g.ip_loaded || {})[c.value] : undefined;
   const miss = (g.missing || []).includes(c.key), gt = c.kind === "geosite" || c.kind === "geoip" ? geoTag(c.value) : null;
   return h("span", { title: gt ? c.key : null, class: "rt-chip k-" + c.kind + (c.off ? " is-off" : "") + (miss ? " is-missing" : "") },
-    h("i", {}, gt ? geoName(gt.src) + (c.kind === "geoip" ? " ip" : "") : c.kind === "cidr" ? "net" : c.kind), gt ? tagName(gt) : c.value,
+    h("i", {}, gt ? geoName(gt.src) + (c.kind === "geoip" && gt.src !== "bgp" ? " ip" : "") : c.kind === "cidr" ? "net" : c.kind), gt ? tagName(gt) : c.value,
     loaded != null && h("b", {}, fmtNum(loaded)),
     miss && icon("alert", 13),
     (c.off || miss) && h("span", { class: "sr-only" }, " (" + [c.off && t("rtOffCond"), miss && t("rtMissing")].filter(Boolean).join(", ") + ")"));
@@ -2346,9 +2358,9 @@ function rtDialog(b) {
   const cat = { all: [], pop: [], secs: [], sec: "pop", shown: 0, full: false, state: "" };
   // Источник, из которого сейчас выбирают. Отмеченное в других источниках остаётся.
   const firstGeo = b && RULES.conds(b).map((c) => (c.kind === "geosite" || c.kind === "geoip" ? geoTag(c.value).src : null)).find((x) => x != null);
-  ui.src = firstGeo != null && (firstGeo === "" || GEO_SRC[firstGeo]) ? firstGeo : S.pkSrc != null ? S.pkSrc : geoDefault();
+  ui.src = firstGeo != null && (firstGeo === "" || firstGeo === "bgp" || GEO_SRC[firstGeo]) ? firstGeo : S.pkSrc != null ? S.pkSrc : geoDefault();
   const srcBar = h("div", { class: "pk-srcs", role: "radiogroup", "aria-label": t("rtPresetLabel") });
-  const drawSrcs = () => srcBar.replaceChildren(...Object.keys(GEO_SRC).concat(geoDefault() === "" ? [""] : []).map((k) => h("button", { type: "button", class: "pk-src", role: "radio", "aria-checked": String(ui.src === k), title: t("geoAbout_" + (k || "custom")),
+  const drawSrcs = () => srcBar.replaceChildren(...Object.keys(GEO_SRC).concat(geoDefault() === "" ? [""] : [], S.bgp && S.bgp.feeds.length ? ["bgp"] : []).map((k) => h("button", { type: "button", class: "pk-src", role: "radio", "aria-checked": String(ui.src === k), title: t("geoAbout_" + (k || "custom")),
     onclick: () => { if (ui.src === k) return; ui.src = S.pkSrc = k; cat.sec = "pop"; find.value = ""; openSource(); const el = srcBar.querySelector('[aria-checked="true"]'); if (el) el.focus(); } }, geoName(k))));
   const PAGE = 120;
   const find = h("input", { type: "search", id: "rt-find", "aria-label": t("rtCatalogSearch"), placeholder: t("rtCatalogSearch"), autocomplete: "off", oninput: () => { clearTimeout(cat.timer); cat.timer = setTimeout(() => { cat.shown = PAGE; drawCatalog(); }, 120); } });
@@ -2378,14 +2390,14 @@ function rtDialog(b) {
     const top = grid.scrollTop, q = find.value.trim().toLowerCase();
     let list = q ? cat.all.filter((e) => e.n.includes(q)) : cat.sec === "pop" ? cat.pop : cat.all.filter((e) => e.sec === cat.sec && !e.topic);
     if (q) list = list.map((e) => [(e.tag || "").startsWith(q) || e.name.toLowerCase().startsWith(q) ? 0 : 1, e]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-    const wide = !q && cat.sec === "russia", order = (e) => (gtOrder.includes(e.tag) ? gtOrder.indexOf(e.tag) : 99);
-    if (wide) list = list.slice().sort((x, y) => order(x) - order(y));
+    const wide = !q && (cat.sec === "russia" || ui.src === "bgp"), order = (e) => (gtOrder.includes(e.tag) ? gtOrder.indexOf(e.tag) : 99);
+    if (wide && ui.src !== "bgp") list = list.slice().sort((x, y) => order(x) - order(y));
     grid.classList.toggle("is-wide", wide);
     const whole = !q && cat.all.find((e) => e.topic === cat.sec), wholeOn = whole && picked(whole);
     const secName = (e) => (cat.secs.find((x) => x[0] === e.sec) || [])[1] || "";
     const el = (e) => {
       const on = picked(e), inTopic = !on && !e.topic && e.inWhole && cat.all.some((x) => x.topic === e.sec && picked(x));
-      const note = inTopic ? t("pkInTopic") : !on && e.conds.some((c) => inUse.has(c)) ? t("pkInRules") : q && e.topic ? t("pkTopic") : wide && e.sub ? e.sub : q ? secName(e) : "";
+      const note = inTopic ? t("pkInTopic") : !on && e.conds.some((c) => inUse.has(c)) ? t("pkInRules") : q && e.topic ? t("pkTopic") : (wide || e.feed) && e.sub ? e.sub : q ? secName(e) : "";
       return h("button", { type: "button", class: "pk-item", "aria-pressed": String(on), disabled: inTopic, title: e.tag || e.name, "data-key": e.key, onclick: () => { toggle(e); const f = grid.querySelector('[data-key="' + CSS.escape(e.key) + '"]'); if (f) f.focus({ preventScroll: true }); } },
         rtTile(e.tile), h("span", { class: "pk-name" }, h("span", {}, e.name), note && h("small", {}, note)), h("span", { class: "pk-mark" }, (on || inTopic) && icon("check", 14)));
     };
@@ -2419,11 +2431,25 @@ function rtDialog(b) {
     cat.shown = PAGE;
     drawCatalog();
   }
+  // Списки BGP-серверов: слева серверы, в середине их списки.
+  function setFeeds() {
+    const st = (S.bgp && S.bgp.bgp_status) || [];
+    cat.full = true; cat.state = ""; cat.note = ""; cat.pop = [];
+    cat.all = ((S.bgp && S.bgp.feeds) || []).flatMap((f) => ((st.find((x) => x.id === f.id) || {}).lists || []).map((l) => {
+      const tag = f.id + ":" + l.tag, name = bgpListName(l.tag);
+      return { key: "bgp:" + tag, tag, id: "", feed: true, name: l.tag === "all" ? f.name + ": " + name : name, sec: f.id, topic: "", inWhole: false, sub: t("pkNets", { n: fmtNum(l.count) }), tile: { slug: null, id: "", name }, conds: ["geoip:bgp:" + tag], n: (f.name + " " + name + " " + l.tag).toLowerCase() };
+    }));
+    cat.secs = ((S.bgp && S.bgp.feeds) || []).map((f) => [f.id, f.name, cat.all.filter((e) => e.sec === f.id).length, h("span", { class: "svc-tile is-topic" }, icon("route", 18))]);
+    const cur = cat.all.find(picked);
+    if (!cat.secs.some((x) => x[0] === cat.sec)) cat.sec = cur ? cur.sec : (cat.secs[0] || [""])[0];
+    drawConds(); cat.shown = PAGE; drawCatalog();
+  }
   // Каталог источника. Скачанный показывается как есть; пока его нет — перечень из topics.js, а сам
   // список контейнер скачает, когда его категория попадёт в сохранённое правило.
   let srcSeq = 0;
   async function openSource() {
     const src = ui.src, seq = ++srcSeq, alive = () => seq === srcSeq && dlg.isConnected, known = bundled(src);
+    if (src === "bgp") { drawSrcs(); setFeeds(); await loadBGP(true); if (alive() && ui.src === "bgp") setFeeds(); return; }
     const load = () => Promise.all(["geosite", "geoip"].map((k) => api("GET", "/api/geo/categories?kind=" + k + "&all=1&source=" + src).then((r) => r.items || []).catch(() => [])));
     cat.state = cat.note = ""; drawSrcs(); setCatalog(...(known || [null]));
     for (;;) {
@@ -2623,6 +2649,89 @@ function rtDialog(b) {
 let polGen = 0;
 const rtDialogOpen = () => !!document.querySelector("dialog.rt-dialog[open]");
 
+/* ---------- внешние BGP-серверы ---------- */
+// Что означают метки (community) известных серверов: по их документации.
+const BGP_LISTS = {
+  "65432-100": ["Подсети", "Subnets"], "65432-200": ["Отдельные IP, укрупнённые", "Single IPs, summarized"], "65432-400": ["Адреса Google", "Google addresses"], "65432-500": ["Список сообщества", "Community list"],
+  "65444-100": ["Заблокировано в России, до /23", "Blocked in Russia, up to /23"], "65444-101": ["Заблокировано в России, до /24", "Blocked in Russia, up to /24"], "65444-102": ["Заблокировано в России, до /25", "Blocked in Russia, up to /25"],
+  "65444-103": ["Заблокировано в России, до /26", "Blocked in Russia, up to /26"], "65444-104": ["Заблокировано в России, до /27", "Blocked in Russia, up to /27"], "65444-105": ["Заблокировано в России, до /28", "Blocked in Russia, up to /28"],
+  "65444-106": ["Заблокировано в России, до /29", "Blocked in Russia, up to /29"], "65444-107": ["Заблокировано в России, до /30", "Blocked in Russia, up to /30"], "65444-110": ["Заблокировано Роскомнадзором напрямую", "Blocked directly by the regulator"],
+  "65444-200": ["Заблокировано в России, без укрупнения", "Blocked in Russia, not summarized"], "65444-210": ["Роскомнадзор напрямую, без укрупнения", "By the regulator, not summarized"], "65444-600": ["Заблокировано в Украине", "Blocked in Ukraine"],
+  "65444-700": ["Сети Meta (Instagram, Facebook)", "Meta networks (Instagram, Facebook)"], "65444-710": ["Сети Twitter", "Twitter networks"], "65444-900": ["Сети всех стран", "Networks of all countries"],
+};
+const bgpListName = (tag) => (tag === "all" ? t("bgpAll") : BGP_LISTS[tag] ? BGP_LISTS[tag][lang === "en" ? 1 : 0] : t("bgpMark", { tag: tag.replace(/-/g, ":") }));
+const bgpFeed = (id) => ((S.bgp && S.bgp.feeds) || []).find((x) => x.id === id);
+function bgpTagName(v) { const i = v.indexOf(":"), f = bgpFeed(v.slice(0, i)); const l = v.slice(i + 1); return l === "all" ? (f ? f.name : v.slice(0, i)) : bgpListName(l); }
+async function loadBGP(quiet) {
+  try { S.bgp = await api("GET", "/api/bgp"); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
+  if (!keepDraft(S.bgpEdit)) S.bgpEdit = S.bgp.feeds.map((x) => ({ ...x }));
+  const tab = onPage("lists") && S.route.tab === "bgp";
+  if ((tab || onPage("policy")) && !S.dirty && !S.busy && !interacting()) renderMain();
+  if (tab) { clearTimeout(S.bgpTimer); S.bgpTimer = setTimeout(() => { if (onPage("lists") && S.route.tab === "bgp") loadBGP(true); }, 5000); }
+}
+const bgpBody = (x) => ({ id: x.id, name: x.name, addr: x.addr, remote_as: x.remote_as, local_as: x.local_as, via: x.via, limit: x.limit, off: !!x.off, pass: x.pass || "", drop_pass: !!x.drop_pass });
+async function saveBGP() {
+  await act(async () => {
+    S.bgp = await api("PUT", "/api/bgp", { feeds: S.bgpEdit.map(bgpBody) });
+    S.bgpEdit = S.bgp.feeds.map((x) => ({ ...x })); S.bgpCheck = null;
+  }, t("bgpSaved"));
+  if (!S.dirty) loadBGP(true);
+}
+function listsBGP() {
+  if (!S.bgp || !S.bgpEdit) { loadBGP(); return h("div", { class: "loading" }, t("loading")); }
+  const ed = S.bgpEdit, presets = S.bgp.presets || [], stats = S.bgp.bgp_status || [], dirty = () => { S.dirty = true; S.bgpCheck = null; };
+  const add = () => {
+    const p = presets.find((x) => !ed.some((y) => y.id === x.id)), n = p ? 0 : Array.from({ length: 99 }, (_, i) => i + 1).find((i) => !ed.some((y) => y.id === "bgp" + i));
+    ed.push(p ? { id: p.id, name: p.name, addr: p.addr, remote_as: p.remote_as, local_as: 64999, via: "vpn", limit: 50000, fresh: true } : { id: "bgp" + n, name: "", addr: "", remote_as: 0, local_as: 64999, via: "vpn", limit: 50000, fresh: true });
+    S.bgpSel = ed.length - 1; dirty(); renderMain();
+    const el = document.getElementById("bgp-preset"); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+  };
+  const addB = h("button", { class: "btn btn-secondary", type: "button", disabled: ed.length >= 8, onclick: add }, icon("plus", 16), t("bgpAdd"));
+  const line = (x, i) => {
+    const st = (!x.fresh && stats.find((y) => y.id === x.id)) || { state: "idle", lists: [] }, when = (iso) => (iso ? fmtAgo(Math.floor(new Date(iso).getTime() / 1000)) : "—");
+    const pill = x.fresh ? ["pill-idle", t("bgpNew")] : x.off ? ["pill-idle", t("bgpOff")] : [{ established: "pill-on", error: "pill-off", connecting: "pill-warn" }[st.state] || "pill-idle", t("rosBgp_" + st.state)];
+    const facts = [[t("bgpNets"), fmtNum(st.routes || 0)], [t("bgpLists"), fmtNum((st.lists || []).length)], [t("geoUsed"), fmtNum(x.used || 0)], [t("bgpChanged"), when(st.changed_at)], [t("bgpSince"), when(st.since)]];
+    return h("li", { class: "src-row" },
+      h("div", { class: "src-main" }, h("div", { class: "src-name" }, h("b", {}, x.name || x.addr || t("dnsOwn")), h("span", { class: "pill " + pill[0] }, pill[1])),
+        h("div", { class: "sub mono" }, [x.addr || "—", "AS " + (x.remote_as || "—"), t("bgpVia_" + (st.via && st.state === "established" ? st.via : x.via))].join(" · ")),
+        !x.off && st.last_error && h("div", { class: "src-err", role: "alert" }, st.last_error + (st.routes ? ". " + t("bgpKept") : "")),
+        !!st.dropped && h("div", { class: "src-err" }, t("bgpDropped", { n: fmtNum(st.dropped) })), !!st.refused && h("div", { class: "sub" }, t("bgpRefused", { n: fmtNum(st.refused) }))),
+      !x.fresh && h("dl", { class: "src-facts" }, facts.map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v)))),
+      h("div", { class: "actions src-act" }, h("button", { type: "button", class: "btn btn-secondary btn-small", "aria-expanded": String(S.bgpSel === i), onclick: () => { S.bgpSel = S.bgpSel === i ? null : i; renderMain(); } }, t(S.bgpSel === i ? "bgpClose" : "bgpEdit")),
+        h("button", { type: "button", class: "icon-btn", title: x.used ? t("bgpInRules") : t("delete"), "aria-label": t("delete") + ": " + (x.name || x.addr), disabled: !!x.used, onclick: () => { ed.splice(i, 1); S.bgpSel = null; dirty(); renderMain(); } }, icon("trash", 16))));
+  };
+  const form = () => {
+    const x = ed[S.bgpSel], c = S.bgpCheck || {}, pre = presets.find((p) => p.id === x.id);
+    const inp = (id, key, o) => h("input", { id: "bgp-" + id, type: (o && o.type) || "text", class: "mono", value: x[key] == null || x[key] === 0 ? "" : String(x[key]), placeholder: (o && o.ph) || "", spellcheck: "false", autocomplete: "off", inputmode: o && o.num ? "numeric" : null,
+      oninput: (e) => { x[key] = o && o.num ? parseInt(e.target.value, 10) || 0 : e.target.value; dirty(); } });
+    const check = async () => {
+      S.bgpCheck = { busy: true }; renderMain();
+      try { S.bgpCheck = await api("POST", "/api/bgp/check", bgpBody(x)); } catch (e) { S.bgpCheck = { error: e.message }; }
+      if (onPage("lists")) renderMain();
+    };
+    return panel({ title: x.name || t("dnsOwn"), hint: t("bgpFormHint"), actions: [c.busy ? h("span", { class: "pill pill-idle" }, t("dnsChecking")) : c.via ? h("span", { class: "pill pill-on" }, t("bgpCheckOK", { via: t("bgpVia_" + c.via) })) : c.error && h("span", { class: "pill pill-warn" }, t("dnsSilent")),
+      h("button", { class: "btn btn-secondary", type: "button", disabled: c.busy || !x.addr, onclick: check }, t("dnsCheck"))] },
+    c.error && note("warn", c.error),
+    rows(null,
+      x.fresh && row("bgp-preset", t("dnsServer"), null, h("select", { id: "bgp-preset", onchange: (e) => {
+        const p = presets.find((y) => y.id === e.target.value), n = Array.from({ length: 99 }, (_, i) => i + 1).find((i) => !ed.some((y) => y.id === "bgp" + i));
+        Object.assign(x, p ? { id: p.id, name: p.name, addr: p.addr, remote_as: p.remote_as } : { id: "bgp" + n, name: "", addr: "", remote_as: 0 }); dirty(); renderMain(); } },
+      presets.filter((p) => p.id === x.id || !ed.some((y) => y.id === p.id)).map((p) => h("option", { value: p.id, selected: p.id === x.id }, p.name)), h("option", { value: "own", selected: !pre }, t("dnsOwn")))),
+      row("bgp-name", t("rtName"), null, inp("name", "name")),
+      row("bgp-addr", t("dnsOwnAddr"), t("bgpAddrHint"), inp("addr", "addr", { ph: "45.154.73.71" })), row("bgp-ras", t("bgpRemoteAS"), null, inp("ras", "remote_as", { num: true })),
+      row("bgp-las", t("rosLocalAS"), t("bgpLocalHint"), inp("las", "local_as", { num: true })),
+      row("bgp-via", t("bgpVia"), t("bgpViaHint"), h("select", { id: "bgp-via", onchange: (e) => { x.via = e.target.value; dirty(); } }, ["vpn", "direct", "auto"].map((v) => h("option", { value: v, selected: x.via === v }, t("bgpViaOpt_" + v))))),
+      row("bgp-pass", t("bgpPass"), t("bgpPassHint"), inp("pass", "pass", { type: "password", ph: x.pass_set ? t("rosPassKept") : t("bgpPassNone") })),
+      x.pass_set && row("bgp-drop", t("bgpPassDrop"), null, sw("bgp-drop", x.drop_pass, (on) => { x.drop_pass = on; dirty(); })),
+      row("bgp-limit", t("rosLimit"), t("bgpLimitHint"), inp("limit", "limit", { num: true })),
+      row("bgp-on", t("bgpOn"), null, sw("bgp-on", !x.off, (on) => { x.off = !on; dirty(); }))));
+  };
+  return h("div", { class: "stack" }, !(S.pol && S.pol.gateway) && note("warn", t("bgpNoGateway")),
+    panel({ title: t("bgpTitle"), hint: t("bgpHint"), actions: ed.length > 0 && addB },
+      ed.length ? h("ul", { class: "src-list" }, ed.map(line)) : h("div", { class: "empty" }, icon("route", 28), h("strong", {}, t("bgpEmpty")), h("p", {}, t("bgpEmptyHint")), addB)),
+    S.bgpSel != null && ed[S.bgpSel] && form());
+}
+
 async function loadPolicy(quiet) {
   const first = !S.polEdit, gen = polGen;
   try {
@@ -2789,10 +2898,10 @@ function pageLists(r) {
   }, t(r.tab === "dns" ? "dnsSaved" : "polSaved"));
   const text = (id, key, ph) => h("input", { id, type: "text", class: "mono", value: ed[key] || "", spellcheck: "false", placeholder: ph || "", oninput: (e) => { ed[key] = e.target.value; dirty(); } });
   const body = { geo: () => listsGeo(ed, v, dirty, text), extra: () => listsExtra(ex, v, dirty),
-    dns: () => listsDNS(ed, v, dirty) }[r.tab]();
+    bgp: () => listsBGP(), dns: () => listsDNS(ed, v, dirty) }[r.tab](), bgp = r.tab === "bgp";
   return h("div", { class: "stack" }, sectionHead("lists"),
-    h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, railed(t("tabLists"), [["#/lists/geo", "layers", t("polGeoTitle"), r.tab === "geo", (v.geo_sources || []).some((x) => x.error) || (g.missing && g.missing.length && !v.geo_busy) ? "warn" : ""], ["#/lists/extra", "plus", t("extraNav"), r.tab === "extra"], ["#/lists/dns", "link", "DNS", r.tab === "dns"]], body)),
-    savebar(() => save(), revertPage(reset)));
+    h("form", { onsubmit: (e) => { e.preventDefault(); if (bgp) saveBGP(); else save(); } }, railed(t("tabLists"), [["#/lists/geo", "layers", t("polGeoTitle"), r.tab === "geo", (v.geo_sources || []).some((x) => x.error) || (g.missing && g.missing.length && !v.geo_busy) ? "warn" : ""], ["#/lists/extra", "plus", t("extraNav"), r.tab === "extra"], ["#/lists/bgp", "route", t("bgpTitle"), bgp, ((S.bgp && S.bgp.bgp_status) || []).some((x) => x.state === "error") ? "warn" : ""], ["#/lists/dns", "link", "DNS", r.tab === "dns"]], body)),
+    bgp ? savebar(saveBGP, revertPage(() => { S.bgpEdit = null; S.bgpSel = null; S.bgpCheck = null; loadBGP(true); })) : savebar(() => save(), revertPage(reset)));
 }
 // «34 из 97 МБ» или «34 МБ», если сервер не назвал размер.
 const geoProgress = (x) => (x.total ? t("geoGotOf", { a: fmtMB(x.got || 0), b: fmtMB(x.total) }) : t("geoGot", { a: fmtMB(x.got || 0) }));
