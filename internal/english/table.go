@@ -404,4 +404,5 @@ var pairs = [...]struct{ ru, en string }{
 	{"DNS-сервер «%s»: это сам контейнер, он спрашивал бы себя по кругу", "DNS server \"%s\": this is the container itself, it would ask itself in a loop"},
 	{"DNS-форвардер выключен", "the DNS forwarder is off"},
 	{"укажите путь: proxy или direct", "specify the path: proxy or direct"},
+	{"VPN не подключён, а DNS мимо VPN без шифрования", "the VPN is not connected and the DNS bypassing it is not encrypted"},
 }

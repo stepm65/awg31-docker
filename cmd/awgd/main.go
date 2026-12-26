@@ -412,6 +412,9 @@ func run() error {
 	go subs.Run(ctx)
 	go pol.Run(ctx)
 	go mon.Run(ctx)
+	if dnsSrv != nil {
+		rosMgr.Ready = pol.Ready()
+	}
 	go rosMgr.Run(ctx)
 	go nt.Run(ctx)
 	go upd.Run(ctx)
@@ -425,6 +428,7 @@ func run() error {
 		} else {
 			logf("DNS forwarder: %s (UDP/TCP)", dnsSrv.Listen)
 			go serve()
+			go pol.RunResolve(ctx, dnsSrv.Lookup, func() bool { return !st.Snapshot().PolicySettings().ResolveOff })
 		}
 	}
 	go func() {

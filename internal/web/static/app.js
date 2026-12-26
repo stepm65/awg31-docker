@@ -294,6 +294,12 @@ const I18N = {
     polDefaultHint: "Для всего, что не совпало ни с одним правилом.", polGeoKeepFull: "Хранить базы целиком", polGeoKeepFullHint: "Иначе на диске только категории из правил. У runetfreedom это 1,5 МБ вместо 90.", polGeoCompactOf: "хранится {kept} из {total} категорий",
     polGeoEveryHint: "0 — только вручную.",
     polRulesHint: "ДЕЙСТВИЕ УСЛОВИЕ. Действия: PROXY, PROXY@туннель или PROXY@группа, DIRECT, DROP. Условия: domain:, full:, keyword:, geosite:, geoip:, сеть или IP. Для доменов — первое совпавшее правило, для адресов — самый точный префикс. # — комментарий.",
+    cov_ip: "Есть список IP", cov_self: "IP узнаёт сам", cov_dns: "По запросам DNS", cov_part: "Частично", covWhyOff: "IP сайтов контейнер не узнаёт и запросов DNS от устройств не видит. Включите «Адреса для правил» на странице DNS.",
+    covWhyKeyword: "условие по ключевому слову работает, только если DNS устройств идёт через контейнер.", covWhyMany: "в списках доменов: {all}, контейнер проверяет: {n}. Остальные пройдут мимо VPN, если для них нет списка IP.",
+    covWhyHard: "часть серверов работает на поддоменах, имена которых заранее неизвестны. Их адреса пройдут мимо VPN.", covTwin: "В IPList их адреса есть.", covTake: "Взять из IPList", covMoved: "Условия заменены на IPList. Сохраните правила.", covMore: "Ещё правил с неполными адресами: {n}",
+    rsTitle: "Адреса для правил", rsHint: "Контейнер сам узнаёт IP сайтов из правил и заполняет address-list или BGP. Устройствам менять DNS не нужно.", rsOn: "Узнавать IP сайтов самому", rsOnHint: "Раз в 10 минут, через «DNS мимо VPN»; если он без шифрования — через VPN. Адрес помнится сутки.",
+    rsNow: "Сейчас", rsCount: "Доменов: {n} · адресов: {a}", rsSkipped: "Не вошло в предел 1000 доменов: {n}", rsAt: "Обновлено {at}", rsWait: "Собираю адреса…", rsFail: "DNS не отвечает", rsRulesOff: "Правила выключены",
+    rosBgpLeak: "Если контейнер остановится, его маршруты пропадут и трафик пойдёт мимо VPN. В режиме Address-List он в этом случае блокируется.", rosBgpNoPass: "Пароль роутера не задан: анонсы BGP работают и без него, перенаправление DNS — нет.",
     dnsProxyHint: "Для сайтов, которые идут через VPN. Запрос уходит внутри туннеля.", dnsDirectHint: "Для сайтов, которые открываются напрямую, и для самого контейнера. Без шифрования эти запросы видит провайдер.",
     dnsSaved: "Настройки DNS сохранены.", dnsCheck: "Проверить", dnsChecking: "Проверяю…", dnsAnswers: "Отвечает · {ms} мс", dnsSilent: "Не работает", dnsServer: "Сервер", dnsOwn: "Свой сервер", dnsOwnHint: "IP, https://…/dns-query (DoH) или tls://… (DoT).", dnsOwnAddr: "Адрес сервера",
     dnsOwnIP: "IP сервера", dnsOwnIPHint: "Сохранится статической записью для {name}: контейнер не будет искать его открытым запросом.", dnsEnc: "Шифрование", dnsEncHint: "DoH идёт по порту 443, DoT — по порту 853.", dnsPlain: "Без шифрования",
@@ -591,6 +597,12 @@ const I18N = {
     polDefaultHint: "For everything that matches no rule.", polGeoKeepFull: "Keep whole databases", polGeoKeepFullHint: "Otherwise only the categories used by the rules are on disk: 1.5 MB instead of 90 for runetfreedom.", polGeoCompactOf: "{kept} of {total} categories stored",
     polGeoEveryHint: "0 — manual only.",
     polRulesHint: "ACTION CONDITION. Actions: PROXY, PROXY@tunnel or PROXY@group, DIRECT, DROP. Conditions: domain:, full:, keyword:, geosite:, geoip:, a network or an IP. Domains use the first matching rule, addresses the most specific prefix. # starts a comment.",
+    cov_ip: "IP list ready", cov_self: "Finds IPs itself", cov_dns: "From DNS requests", cov_part: "Partial", covWhyOff: "the container neither looks up site IPs nor sees DNS requests of your devices. Turn on \"Addresses for rules\" on the DNS page.",
+    covWhyKeyword: "a keyword condition works only when the DNS of your devices goes through the container.", covWhyMany: "the lists hold {all} domains, the container checks {n}. The rest will bypass the VPN unless there is an IP list for them.",
+    covWhyHard: "some servers work on subdomains whose names are not known in advance. Their addresses will bypass the VPN.", covTwin: "IPList has their addresses.", covTake: "Take from IPList", covMoved: "Conditions replaced with IPList. Save the rules.", covMore: "More rules with incomplete addresses: {n}",
+    rsTitle: "Addresses for rules", rsHint: "The container finds the IPs of the sites in your rules and fills the address list or BGP. Your devices keep their DNS.", rsOn: "Find site IPs itself", rsOnHint: "Every 10 minutes through the DNS bypassing the VPN; if that one is not encrypted, through the VPN. An address is kept for a day.",
+    rsNow: "Now", rsCount: "Domains: {n} · addresses: {a}", rsSkipped: "Beyond the limit of 1000 domains: {n}", rsAt: "Updated {at}", rsWait: "Collecting addresses…", rsFail: "DNS does not answer", rsRulesOff: "Rules are off",
+    rosBgpLeak: "If the container stops, its routes disappear and the traffic bypasses the VPN. In Address-List mode it is blocked instead.", rosBgpNoPass: "No router password: BGP announcements work without it, DNS forwarding does not.",
     dnsProxyHint: "For sites that go through the VPN. The query travels inside the tunnel.", dnsDirectHint: "For sites opened directly and for the container itself. Without encryption your provider sees these queries.",
     dnsSaved: "DNS settings saved.", dnsCheck: "Check", dnsChecking: "Checking…", dnsAnswers: "Answers · {ms} ms", dnsSilent: "Not working", dnsServer: "Server", dnsOwn: "Own server", dnsOwnHint: "IP, https://…/dns-query (DoH) or tls://… (DoT).", dnsOwnAddr: "Server address",
     dnsOwnIP: "Server IP", dnsOwnIPHint: "Saved as a static record for {name}: the container will not look it up with a plain query.", dnsEnc: "Encryption", dnsEncHint: "DoH uses port 443, DoT uses port 853.", dnsPlain: "No encryption",
@@ -2001,6 +2013,37 @@ const keepDraft = (draft) => !!draft && (S.dirty || interacting());
 const svcName = (s) => (s.id === "ru" ? t("svcRu") : s.id === "private" ? t("svcPrivate") : s.name);
 
 // Название, значок и условия блока для показа.
+// Насколько точно контейнер знает адреса правила: "ip" — есть готовый список, "self" — узнаёт сам,
+// "dns" — видит запросы устройств, "part" — часть адресов пройдёт мимо (why — почему).
+function rtCover(b, info) {
+  const d = RULES.dest(b), v = S.pol || {}, st = v.stats || {}, conds = info.conds.filter((c) => !c.off);
+  if (!conds.length || d === "DROP" || (d === "DIRECT" && (S.polEdit || {}).default_action !== "proxy")) return null;
+  const nets = new Set(conds.filter((c) => c.kind === "geoip").map((c) => c.value));
+  const names = conds.filter((c) => c.kind !== "geoip" && c.kind !== "cidr" && !(c.kind === "geosite" && nets.has(c.value)));
+  if (!names.length) return { kind: "ip" };
+  if (st.client_dns) return { kind: "dns" };
+  if (!v.dns || !(st.resolve || {}).on) return { kind: "part", why: t("covWhyOff") };
+  const hard = v.hard_names || [], cover = v.cover || {};
+  let all = 0, taken = 0, open = false;
+  for (const c of names) {
+    if (c.kind === "keyword") return { kind: "part", why: t("covWhyKeyword") };
+    const x = c.kind === "geosite" ? cover[c.value] : null;
+    open = open || (x ? x.hard : hard.includes(c.value));
+    if (x) { all += x.names; taken += x.taken; }
+  }
+  if (all > taken) return { kind: "part", why: t("covWhyMany", { all: fmtNum(all), n: fmtNum(taken) }) };
+  return open ? { kind: "part", why: t("covWhyHard") } : { kind: "self" };
+}
+// Такой же сервис в IPList: там у сайтов есть списки IP.
+function rtIplistTwin(info) {
+  const s = info.svc && SVC_IPLIST[info.svc.id] ? info.svc : null;
+  return s && !info.conds.some((c) => /^geo(site|ip):iplist:/.test(c.key)) ? svcConds(s, "iplist") : null;
+}
+function rtToIplist(b, conds) {
+  conds.forEach((c) => RULES.addCond(b, c));
+  for (let i = RULES.conds(b).length - 1; i >= 0; i--) if (!conds.includes(RULES.conds(b)[i].key)) RULES.removeCond(b, i);
+  rtChanged(); announce(t("covMoved"));
+}
 function rtInfo(b) {
   const conds = RULES.conds(b), geos = conds.filter((c) => c.kind === "geosite" || c.kind === "geoip").map((c) => geoTag(c.value));
   const plain = { ...b, lines: b.lines.map((l) => (l.kind === "geosite" || l.kind === "geoip" ? { ...l, value: geoTag(l.value).tag } : l)) }; // каталог имён источников не знает
@@ -2209,10 +2252,10 @@ function rtRow(b, pos, total, locked, g) {
     onclick: () => { RULES.setOff(b, !off); rtChanged(uid + ":tog"); announce(info.name + ": " + (off ? t("rtStateOn") : t("rtStateOff"))); } },
   h("span", { class: "rt-knob" }), h("span", { class: "sr-only" }, off ? t("rtStateOff") : t("rtStateOn")));
 
-  const MAX = 4, conds = rtCondPairs(info.conds);
+  const MAX = 4, conds = rtCondPairs(info.conds), cov = off ? null : rtCover(b, info);
   li.append(
     grip,
-    h("div", { class: "rt-svc" }, rtTile(info), h("div", { class: "rt-name" }, h("b", {}, info.name), h("span", {}, conds.length ? t("rtColConds") + ": " + conds.length : t("rtNoCond"))),
+    h("div", { class: "rt-svc" }, rtTile(info), h("div", { class: "rt-name" }, h("b", {}, info.name), cov ? h("span", { class: "rt-cov cov-" + cov.kind }, t("cov_" + cov.kind)) : h("span", {}, conds.length ? t("rtColConds") + ": " + conds.length : t("rtNoCond"))),
       rtHits(b)),
     h("div", { class: "rt-conds" }, conds.slice(0, MAX).map((c) => rtCondChip(c, g)),
       conds.length > MAX && h("button", { type: "button", class: "rt-chip rt-more", onclick: () => rtDialog(b) }, t("rtMore", { n: conds.length - MAX })),
@@ -2251,6 +2294,12 @@ function rtDraw(fk) {
           if (ta) { ta.scrollIntoView({ block: "center" }); ta.focus(); }
         } }, icon("file", 16), t("rtBadShow")),
         h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => { m.items = m.items.filter((it) => !it.bad); rtChanged(); } }, icon("trash", 16), t("rtBadDrop")))))] : []));
+  const weak = all.filter((b) => !RULES.isOff(b)).map((b) => { const info = rtInfo(b); return { b, info, cov: rtCover(b, info) }; }).filter((x) => x.cov && x.cov.kind === "part");
+  rtEls.cover.replaceChildren(...weak.slice(0, 4).map(({ b, info, cov }) => {
+    const twin = rtIplistTwin(info);
+    return h("div", { class: "flash warn cov-note", role: "status" }, icon("alert", 18), h("div", { class: "msg" }, h("b", {}, info.name + ": "), cov.why + (twin ? " " + t("covTwin") : "")),
+      twin && h("button", { type: "button", class: "btn btn-secondary btn-small", onclick: () => rtToIplist(b, twin) }, t("covTake")));
+  }), ...(weak.length > 4 ? [h("p", { class: "hint" }, t("covMore", { n: weak.length - 4 }))] : []));
 
   if (!all.length) {
     rtEls.list.replaceChildren(h("li", { class: "rt-empty" }, icon("route", 26), h("b", {}, t("rtNoRules")), h("span", {}, t("rtNoRulesHint")),
@@ -2689,6 +2738,7 @@ function pagePolicy() {
     oninput: (e) => { R.q = e.target.value; rtDraw(); clearTimeout(rtSayTimer); rtSayTimer = setTimeout(() => announce(t("shownOf", { n: rtEls.list.querySelectorAll(".rt-row").length, m: RULES.blocks(R.model).length })), 500); } });
   rtEls.chips = h("div", { class: "filter-chips", role: "group", "aria-label": t("rtSearch") });
   rtEls.notes = h("div", { class: "rt-notes" });
+  rtEls.cover = h("div", { class: "rt-cover" });
   rtEls.list = h("ol", { class: "rt-list", role: "list" });
   const area = h("textarea", { id: "pol-rules", spellcheck: "false", "aria-label": t("rtAdv"), placeholder: "#@ YouTube | youtube\nPROXY geosite:youtube\n\nDIRECT geoip:ru\nPROXY@awg1 domain:example.com\nDROP keyword:ads",
     oninput: (e) => { ed.rules = e.target.value; dirty(); }, onchange: () => { R.model = RULES.parse(ed.rules || ""); rtDraw(); } }, ed.rules || "");
@@ -2711,7 +2761,7 @@ function pagePolicy() {
       some && h("div", { class: "toolbar" }, rtEls.chips, h("label", { class: "search" }, icon("search", 16), search)),
       rtEls.notes,
       some && h("div", { class: "rt-head", "aria-hidden": "true" }, h("span", {}), h("span", {}, t("rtColService")), h("span", {}, t("rtColConds")), h("span", {}, t("rtColDevices")), h("span", {}, t("rtColDest")), h("span", {}, t("rtColOn")), h("span", {})),
-      rtEls.list,
+      rtEls.list, rtEls.cover,
       some && h("p", { class: "hint" }, t("rtOrderHint")),
       h("details", { class: "more rt-adv", open: R.adv, ontoggle: (e) => { R.adv = e.currentTarget.open; } }, moreHead(t("rtAdv"), t("rtAdvHint")),
         h("div", { class: "field" }, area, h("div", { class: "hint" }, t("polRulesHint"))))),
@@ -2849,7 +2899,12 @@ function listsDNS(ed, v, dirty) {
   const fixed = [...used].filter(([n]) => !hosts.some((x) => x.name === n)).map(([n, p]) => h("tr", {},
     h("td", { "data-label": t("dnsRecName") }, h("div", { class: "mono" }, n), h("div", { class: "sub" }, t("dnsRecBuiltin", { name: dnsName(p) }))), h("td", { "data-label": "IP" }, h("span", { class: "mono" }, p.ips)),
     h("td", {}, h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn btn-secondary btn-small", onclick: () => { hosts.push({ name: n, ips: p.ips }); dirty(); renderMain(); } }, t("dnsRecEdit"))))));
-  return h("div", { class: "stack" }, !v.dns && note("info", t("polDnsOff")), cards,
+  const rs = (v.stats || {}).resolve || {}, ran = rs.at && new Date(rs.at).getFullYear() > 2000, pol = (v.settings || {}).enabled;
+  return h("div", { class: "stack" }, !v.dns && note("info", t("polDnsOff")),
+    panel({ title: t("rsTitle"), hint: t("rsHint"), actions: !ed.dns_resolve_off && pol && v.dns && h("span", { class: "pill " + (rs.error ? "pill-warn" : ran ? "pill-on" : "pill-idle") }, rs.error ? t("rsFail") : ran ? t("rsAt", { at: fmtAgo(Math.floor(new Date(rs.at).getTime() / 1000)) }) : t("rsWait")) },
+      !ed.dns_resolve_off && rs.error && note("warn", rs.error),
+      rows(null, row("dns-self", t("rsOn"), t("rsOnHint"), sw("dns-self", !ed.dns_resolve_off, (on) => { ed.dns_resolve_off = !on; dirty(); renderMain(); })),
+        row(null, t("rsNow"), rs.skipped ? t("rsSkipped", { n: fmtNum(rs.skipped) }) : null, h("span", { class: "dns-cert" }, !pol ? t("rsRulesOff") : t("rsCount", { n: fmtNum(rs.names || 0), a: fmtNum(rs.addrs || 0) }))))), cards,
     panel({ title: t("dnsRecTitle"), hint: t("dnsRecHint"), cls: "pnl-table", actions: h("button", { class: "btn btn-secondary", type: "button", disabled: hosts.length >= 200, onclick: () => { hosts.push({ name: "", ips: "" }); dirty(); renderMain(); } }, icon("plus", 16), t("dnsRecAdd")) },
       (fixed.length || hosts.length) ? h("div", { class: "table-scroll" }, h("table", { class: "tbl-form dns-table" }, h("thead", {}, h("tr", {}, [t("dnsRecName"), "IP", ""].map((l) => h("th", { scope: "col" }, l)))), h("tbody", {}, fixed, hosts.map(own)))) : h("p", { class: "hint" }, t("dnsRecEmpty"))),
     panel({ title: t("dnsLocalTitle"), hint: t("dnsLocalHint") }, rows(null, row("dns-local", t("dnsLocalLabel"), t("dnsLocalNote"), h("input", { id: "dns-local", type: "text", class: "mono", value: ed.dns_local || "", placeholder: "lan, home.arpa", spellcheck: "false", oninput: (e) => { ed.dns_local = e.target.value; dirty(); } })))));
@@ -3227,6 +3282,7 @@ async function loadRouter(quiet) {
   if (onPage("router") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 
+const rosHost = (ed) => { const m = /^https?:\/\/(\d+(?:\.\d+){3})/.exec(ed.url || ""); return m ? m[1] : ""; };
 function rosScript(ed, st) {
   const cip = (st && st.container_ip) || ed.forward_to || "192.168.253.2";
   const lines = [
@@ -3239,10 +3295,15 @@ function rosScript(ed, st) {
     "/ip/service/set www-ssl certificate=awg31-www disabled=no address=" + cip + "/32",
   ];
   if (ed.mode === "bgp") {
+    // Маршруты — в своей таблице: пакеты самого контейнера смотрят только в main и не возвращаются к нему.
     lines.push("# " + t("rosScrBgp"),
+      "/routing/table/add name=awg31-bgp fib",
+      "/routing/rule/add action=lookup table=main interface=[/interface/veth/get [find where address~\"^" + cip + "/\"] name] comment=awg31_bgp",
+      "/routing/rule/add action=lookup table=awg31-bgp comment=awg31_bgp",
       "/routing/filter/rule/add chain=awg31-in rule=\"if (dst-len > 0 && dst-len <= 32) { accept } else { reject }\"",
-      "/routing/bgp/connection/add name=awg31 as=" + (ed.bgp_remote_as || 65030) + " remote.address=" + cip + " remote.as=" + (ed.bgp_local_as || 65031) +
-      " local.role=ebgp input.filter=awg31-in");
+      "/routing/bgp/instance/add name=awg31 as=" + (ed.bgp_remote_as || 65030) + " router-id=" + (ed.bgp_peer || rosHost(ed) || "192.168.253.1") + " routing-table=awg31-bgp",
+      "/routing/bgp/connection/add name=awg31 instance=awg31 remote.address=" + cip + " remote.as=" + (ed.bgp_local_as || 65031) + " local.role=ebgp input.filter=awg31-in",
+      ":if ([:len [/ip/firewall/filter/find comment=\"awg31_api\"]] = 0) do={ :local f [/ip/firewall/filter/find]; /ip/firewall/filter/add chain=input action=accept protocol=tcp dst-port=443,179 src-address=" + cip + " comment=awg31_api; :if ([:len $f] > 0) do={ /ip/firewall/filter/move numbers=[find comment=\"awg31_api\"] destination=[:pick $f 0] } }");
   }
   return lines.join("\n");
 }
@@ -3291,7 +3352,7 @@ function pageRouter(r) {
   const test = () => { const was = S.dirty; act(async () => { try { return (await api("POST", "/api/router/test", body())).router; } catch (e) { throw errs(e); } }, (who) => t("rosTestOk", { who })).then(() => { if (was) { S.dirty = true; renderMain(); } }); };
   const syncNow = () => act(async () => { S.ros = await api("POST", "/api/router/sync"); }, t("rosSynced"));
   const modeName = (m) => t("rosMode_" + m);
-  const linked = sv.pass_set && sv.mode !== "off";
+  const linked = sv.mode !== "off" && (sv.pass_set || sv.mode === "bgp");
   const secs = {
     state: () => [
       !linked && panel({}, h("div", { class: "empty" }, icon("link", 28), h("strong", {}, t("rosNotLinked")), h("p", {}, t("rosNotLinkedHint")), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/router/connect" }, t("rosGoConnect"))))),
@@ -3311,6 +3372,7 @@ function pageRouter(r) {
       rows(null, row("ros-mode", t("rosModeLabel"), null, h("select", { id: "ros-mode", onchange: (e) => { ed.mode = e.target.value; dirty(); renderMain(); } }, ["off", "address_list", "bgp"].map((m) => h("option", { value: m, selected: ed.mode === m }, modeName(m))))),
         row("ros-list", t("rosList"), t("rosListHint"), inp("ros-list", "address_list")),
         row("ros-dns", t("rosSyncDNS"), t("rosSyncDNSHint"), sw("ros-dns", ed.sync_dns, (on) => { ed.sync_dns = on; dirty(); }))),
+      ed.mode === "bgp" && note("warn", t("rosBgpLeak")), ed.mode === "bgp" && !sv.pass_set && note("info", t("rosBgpNoPass")),
       ed.mode === "bgp" && rows("BGP", row("ros-las", t("rosLocalAS"), null, inp("ros-las", "bgp_local_as", { num: true })), row("ros-ras", t("rosRemoteAS"), null, inp("ros-ras", "bgp_remote_as", { num: true })), row("ros-peer", t("rosPeer"), t("rosPeerHint"), inp("ros-peer", "bgp_peer", { ph: "192.168.253.1" }))),
       more("ros-lim", t("moreLimits"), t("rosLimSum", { a: ed.static_limit, b: ed.domain_limit, c: ed.dynamic_minutes }), rows(null,
         row("ros-fwd", t("rosFwd"), t("rosFwdHint"), inp("ros-fwd", "forward_to", { ph: "192.168.253.2" })), row("ros-lim", t("rosLimit"), null, inp("ros-lim", "static_limit", { num: true })),

@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/hex"
+	"fmt"
 	"math/big"
 	"net"
 	"net/netip"
@@ -302,5 +303,34 @@ func TestNormalizeHosts(t *testing.T) {
 	}
 	if l, err := NormalizeLocal(".lan, *.Home.arpa"); err != nil || l != "lan, home.arpa" {
 		t.Fatalf("%q %v", l, err)
+	}
+}
+
+// Адреса для правил: шифрованные серверы «мимо VPN»; без шифрования имена PROXY — только через VPN.
+func TestLookupPath(t *testing.T) {
+	s, _, ft := setup(t, "PROXY youtube.com\n")
+	var asked []string
+	s.Exchange = func(_ context.Context, q []byte, up Upstream, mark int) ([]byte, error) {
+		asked = append(asked, fmt.Sprintf("%s/%t", up.String(), mark != 0))
+		return reply(q, "203.0.113.1"), nil
+	}
+	look := func(proxy bool) error {
+		a, err := s.Lookup(context.Background(), "youtube.com", proxy)
+		if err == nil && len(a) != 1 {
+			t.Fatalf("%v", a)
+		}
+		return err
+	}
+	_, _ = look(true), look(false)
+	ft.primary = ""
+	if look(true) == nil {
+		t.Fatal("VPN нет, а DNS мимо VPN открытый: спрашивать нельзя")
+	}
+	_ = s.Store.Update(func(st *store.State) error { st.Policy.DirectDNS = "https://dns.google/dns-query"; return nil })
+	if err := look(true); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(asked, " "); got != "10.0.0.53:53/true 192.168.253.1:53/false https://dns.google/dns-query/false" {
+		t.Fatal(got)
 	}
 }

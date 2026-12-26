@@ -31,11 +31,13 @@ func Validate(r store.Router) []string {
 	if r.Mode == store.RouterOff || len(errs) > 0 {
 		return errs
 	}
-	if _, err := ValidateURL(r.URL); err != nil {
-		errs = append(errs, err.Error())
-	}
-	if !reName.MatchString(r.User) {
-		errs = append(errs, "пользователь RouterOS: латиница, цифры, _ . -")
+	if !bgpOnly(r) { // анонсы идут сами, REST для них не нужен
+		if _, err := ValidateURL(r.URL); err != nil {
+			errs = append(errs, err.Error())
+		}
+		if !reName.MatchString(r.User) {
+			errs = append(errs, "пользователь RouterOS: латиница, цифры, _ . -")
+		}
 	}
 	if !reName.MatchString(r.AddressList) {
 		errs = append(errs, "имя address-list: латиница, цифры, _ . -")
@@ -67,7 +69,12 @@ func Validate(r store.Router) []string {
 	return errs
 }
 
+const readyWait = 75 * time.Second
+
 var reName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+
+// bgpOnly — режим BGP без входа в роутер: пароль не задан.
+func bgpOnly(r store.Router) bool { return r.Mode == store.RouterBGP && r.Pass == "" }
 
 // Status — состояние интеграции для UI.
 type Status struct {
@@ -95,6 +102,10 @@ type Manager struct {
 	Logf    func(format string, args ...any)
 	// NewClient — подменяется в тестах.
 	NewClient func(Conn) (*Client, error)
+
+	// Ready закрывается, когда список адресов заполнен после старта. До этого (но не дольше
+	// readyWait) роутер не трогаем: неполный список убрал бы из address-list рабочие адреса.
+	Ready <-chan struct{}
 
 	bgp      Speaker
 	mu       sync.Mutex
@@ -265,6 +276,22 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
 	if !o.AutoRoute || o.LanIface == "" {
 		return errors.New("интеграция работает только в режиме шлюза")
 	}
+	ex := m.Policy.Export(r.StaticLimit, r.DomainLimit)
+	st.Static, st.Dropped = len(ex.Prefixes), ex.Dropped
+	cip, cerr := m.containerIP(ctx, r)
+	if cerr == nil {
+		st.ContainerV = cip.String()
+	}
+
+	if r.Mode == store.RouterBGP { // сначала анонсы: ошибка входа в роутер им не мешает
+		if err := m.announce(ctx, r, ex, cip, cerr, st); err != nil {
+			return err
+		}
+	}
+	if bgpOnly(r) {
+		m.prevMode, m.prevList, m.prevConn = r.Mode, r.AddressList, connOf(r)
+		return nil
+	}
 	c, err := m.NewClient(connOf(r))
 	if err != nil {
 		return err
@@ -273,12 +300,6 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
 		st.Router = strings.TrimSpace(name + " · RouterOS " + ver)
 	} else {
 		return err
-	}
-	ex := m.Policy.Export(r.StaticLimit, r.DomainLimit)
-	st.Static, st.Dropped = len(ex.Prefixes), ex.Dropped
-	cip, cerr := m.containerIP(ctx, r)
-	if cerr == nil {
-		st.ContainerV = cip.String()
 	}
 
 	switch r.Mode {
@@ -313,28 +334,6 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
 				return err
 			}
 		}
-	case store.RouterBGP:
-		if cerr != nil {
-			return cerr
-		}
-		peer := m.gatewayIP(ctx)
-		if r.BGPPeer != "" {
-			peer, _ = netip.ParseAddr(r.BGPPeer)
-		}
-		if !peer.IsValid() {
-			return errors.New("BGP: не найден адрес роутера, укажите его")
-		}
-		var list []netip.Prefix
-		list = append(list, ex.Prefixes...)
-		for _, l := range ex.Learned {
-			list = append(list, netip.PrefixFrom(l.Addr, l.Addr.BitLen()))
-			st.Dynamic++
-		}
-		if err := m.bgp.Configure(&BGPConfig{Peer: netip.AddrPortFrom(peer, 179), LocalAS: r.BGPLocalAS, RemoteAS: r.BGPRemoteAS,
-			RouterID: cip, NextHop: cip}); err != nil {
-			return err
-		}
-		m.bgp.SetPrefixes(list)
 	}
 
 	if r.SyncDNS {
@@ -358,6 +357,32 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
 	return nil
 }
 
+// announce отдаёт роутеру сети по BGP.
+func (m *Manager) announce(ctx context.Context, r store.Router, ex policy.Export, cip netip.Addr, cerr error, st *Status) error {
+	if cerr != nil {
+		return cerr
+	}
+	peer := m.gatewayIP(ctx)
+	if r.BGPPeer != "" {
+		peer, _ = netip.ParseAddr(r.BGPPeer)
+	}
+	if !peer.IsValid() {
+		return errors.New("BGP: не найден адрес роутера, укажите его")
+	}
+	var list []netip.Prefix
+	list = append(list, ex.Prefixes...)
+	for _, l := range ex.Learned {
+		list = append(list, netip.PrefixFrom(l.Addr, l.Addr.BitLen()))
+		st.Dynamic++
+	}
+	if err := m.bgp.Configure(&BGPConfig{Peer: netip.AddrPortFrom(peer, 179), LocalAS: r.BGPLocalAS, RemoteAS: r.BGPRemoteAS,
+		RouterID: cip, NextHop: cip}); err != nil {
+		return err
+	}
+	m.bgp.SetPrefixes(list)
+	return nil
+}
+
 // Run синхронизирует при изменениях политики (не чаще раза в 10 секунд) и
 // каждые 5 минут.
 func (m *Manager) Run(ctx context.Context) {
@@ -368,6 +393,14 @@ func (m *Manager) Run(ctx context.Context) {
 	defer m.bgp.Close()
 	tick := time.NewTicker(5 * time.Minute)
 	defer tick.Stop()
+	if m.Ready != nil {
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.Ready:
+		case <-time.After(readyWait):
+		}
+	}
 	first := time.After(15 * time.Second)
 	last := time.Time{}
 	for {

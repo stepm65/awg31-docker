@@ -24,7 +24,7 @@ awg31 работает контейнером на роутерах MikroTik с 
 ## Вариант 1: меню (RouterOS 7.20+)
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.1/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 ```
 
 Меню показывает все настройки сразу. Номер меняет строку, `p` показывает таблицу снова, Enter показывает, что появится на роутере, и спрашивает подтверждение. До подтверждения на роутере ничего не меняется.
@@ -65,10 +65,10 @@ awg31 работает контейнером на роутерах MikroTik с 
 Вставьте в терминал RouterOS (WinBox: New Terminal, SSH или serial):
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.1/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 ```
 
-Ссылка ведёт на файл фиксированной версии (тег `v0.10.1`), без перенаправлений. Скрипт сам:
+Ссылка ведёт на файл фиксированной версии (тег `v0.10.2`), без перенаправлений. Скрипт сам:
 
 1. проверяет всё заранее, до первого изменения на роутере: пакет `container` и режим контейнеров, версию RouterOS (7.20+), свободное место (35 МиБ на выбранном диске или во внутренней памяти), пересечение подсети контейнера с адресами на других интерфейсах; предупреждает, если в device-mode выключен `fetch`. Если чего-то не хватает, говорит, что сделать, и останавливается;
 2. выбирает место: где контейнер стоит сейчас, иначе первый диск не tmpfs со свободными 100 МиБ и более, иначе внутреннюю память с предупреждением (вручную: `:global AWG31DISK "usb1"` перед запуском);
@@ -91,7 +91,7 @@ awg31 работает контейнером на роутерах MikroTik с 
 
 Другой образ из реестра (своё зеркало `ghcr.io` или другая версия) задаётся переменной перед запуском: `:global AWG31IMAGE "<имя:тег>"`. Если загрузка образа не удалась, скрипт показывает причину, которую пишет RouterOS (например, `http code: 404` для несуществующего тега), удаляет заготовку контейнера и останавливается; повторный запуск начинает с чистого места.
 
-**Меню, установка в память и подготовка роутера (0.10.0), DNS дома (0.10.1)** проверены на имитаторе (`scripts/rsc_sim.py`, сценарии в `scripts/test-rsc-sim.py`), но не на роутере.
+**Меню, установка в память и подготовка роутера (0.10.0), DNS дома (0.10.1), BGP и доступ к REST (0.10.2)** проверены на имитаторе (`scripts/rsc_sim.py`, сценарии в `scripts/test-rsc-sim.py`), но не на роутере.
 
 **Не проверено на роутере:** предпроверки версии, места на диске, `fetch` и подсети (0.9.12) прошли только статическую проверку.
 
@@ -102,13 +102,13 @@ awg31 работает контейнером на роутерах MikroTik с 
 Добавьте магазин с приложением и установите его из WebFig или WinBox (раздел Apps):
 
 ```
-/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.1/routeros/store.yaml"
+/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/store.yaml"
 ```
 
 `store.yaml` — тот же `app.yaml`, но массивом из одного приложения (так RouterOS ждёт магазин; файл собирает `scripts/gen-store-yaml.py`, CI проверяет, что они не расходятся). Для одного приложения без магазина:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.1/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
 ```
 
 Параметра `yaml-url=` у `/app/add` в документации MikroTik нет: в версиях до 0.9.9 здесь стояла именно такая команда, на неё не стоит полагаться. Если образ с `ghcr.io` не скачивается (таймаут), укажите зеркало: `/app/settings/set registry-mirrors=...`.
@@ -213,7 +213,9 @@ IPv6: `router-setup.rsc` повторяет ту же схему для IPv6 (а
 
 ## DNS дома
 
-Правило по имени (`youtube.com`, `geosite:…`) срабатывает, когда контейнер видел запрос этого имени. Правилам по IP (`geoip:`, списки сетей) DNS не нужен. `/ip/dns` роутера (серверы, DoH) остаётся вашим: он нужен службам самого роутера.
+Правило по имени (`youtube.com`, `geosite:…`) срабатывает, когда контейнер видел запрос этого имени. Правилам по IP (`geoip:`, списки сетей) DNS не нужен.
+
+**Без DNS через контейнер (0.10.2).** Контейнер раз в 10 минут сам узнаёт IP доменов из правил (до 1000 доменов, предел делится между правилами) и помнит их сутки; address-list и BGP заполняются из этого, устройствам и AdGuard менять ничего не нужно. Спрашивает серверы «мимо VPN», а если они без шифрования — имена для VPN спрашивает через VPN. Не узнать заранее поддомены вроде `rr3---sn-….googlevideo.com`: такие правила помечены «Частично», для них берите IPList или направьте DNS через контейнер. Выключатель: «Списки и DNS → DNS → Адреса для правил». `/ip/dns` роутера (серверы, DoH) остаётся вашим: он нужен службам самого роутера.
 
 **Клиенты получают по DHCP адрес роутера** — строка 8, вариант 2. Появляются два правила `dstnat` (UDP и TCP, порт 53, только адрес самого роутера, только домашние интерфейсы: список из строки 7 или всё, кроме `WAN`) и Netwatch `awg31_homedns`. Пока VPN работает, запросы клиентов идут в контейнер; нет VPN или контейнера — правила выключаются за 15 секунд, и отвечает роутер через свой DoH. DHCP менять не нужно. Правило `awg31_dns_in_*` разрешает контейнеру спрашивать роутер о домашних именах. Не перехватываются устройства, где DNS вписан вручную или включён свой DoH, и DNS по IPv6.
 
@@ -248,12 +250,20 @@ IPv6: `router-setup.rsc` повторяет ту же схему для IPv6 (а
 В консоли укажите адрес `https://192.168.253.1`, пользователя, пароль и пин сертификата (`sha256//…`; самоподписанный сертификат роутера иначе не пройдёт проверку). Кнопка «Проверить подключение» показывает модель и версию RouterOS. Готовые команды с вашими значениями есть там же, в строке «Что настроить на роутере».
 
 - **Address-List.** Сети `PROXY` попадают в список `awg31` постоянно, адреса, выученные из DNS, — с ограниченным сроком (`timeout`). Это тот же список, что использует `router-setup.rsc`, поэтому дальше работает обычная схема mangle → таблица `awg31` → контейнер. Записи, добавленные вручную (без комментария `awg31…`), контейнер не трогает.
-- **BGP.** Контейнер подключается к роутеру как eBGP-сосед (AS 65031 → 65030 по умолчанию) и анонсирует те же сети с next-hop = IP контейнера. На роутере нужен фильтр, который не принимает default:
+- **BGP.** Контейнер подключается к роутеру как eBGP-сосед (AS 65031 → 65030 по умолчанию, порт 179) и анонсирует те же сети с next-hop = IP контейнера; только IPv4. Пароль роутера для этого не нужен. Готовые команды с вашими значениями — в консоли, «RouterOS → Подключение → Что настроить на роутере» (RouterOS 7.20+):
 
 ```
+/routing/table/add name=awg31-bgp fib
+/routing/rule/add action=lookup table=main interface=veth-awg31 comment=awg31_bgp
+/routing/rule/add action=lookup table=awg31-bgp comment=awg31_bgp
 /routing/filter/rule/add chain=awg31-in rule="if (dst-len > 0 && dst-len <= 32) { accept } else { reject }"
-/routing/bgp/connection/add name=awg31 as=65030 remote.address=192.168.253.2 remote.as=65031 local.role=ebgp input.filter=awg31-in
+/routing/bgp/instance/add name=awg31 as=65030 router-id=192.168.253.1 routing-table=awg31-bgp
+/routing/bgp/connection/add name=awg31 instance=awg31 remote.address=192.168.253.2 remote.as=65031 local.role=ebgp input.filter=awg31-in
 ```
+
+  Маршруты лежат в своей таблице `awg31-bgp`; первое правило отправляет пакеты самого контейнера только в `main`, иначе пакеты к серверу VPN могли бы вернуться к нему. Проверка: `/routing/bgp/session/print`, `/ip/route/print where routing-table=awg31-bgp`. **Если контейнер остановлен, маршруты пропадают и трафик идёт мимо VPN** (в режиме Address-List его держит blackhole).
+
+  Вход к REST API (443) и BGP (179) роутера с адреса контейнера открывает правило `awg31_api` из `router-setup.rsc`. Если `www-ssl` на другом порту, поправьте в нём `dst-port`.
 
 - **DNS FWD.** С флажком «Перенаправлять DNS доменных правил» контейнер добавляет в `/ip/dns/static` записи типа FWD (`match-subdomain=yes`) для доменов из правил и `geosite:` — роутер спрашивает у контейнера только эти домены, весь остальной DNS остаётся на роутере. Если на роутере включён DoH, RouterOS записи FWD не применяет: тогда вариант 2 строки 8 или свой DNS-сервер (см. ниже).
 

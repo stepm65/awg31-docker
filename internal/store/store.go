@@ -168,7 +168,9 @@ type Policy struct {
 	// Hosts — статические записи: имя и его адреса, без запросов к DNS.
 	Hosts []DNSHost `json:"dns_hosts,omitempty"`
 	// LocalNames — домашние имена через запятую («lan, home.arpa»): их знает роутер.
-	LocalNames     string `json:"dns_local,omitempty"`
+	LocalNames string `json:"dns_local,omitempty"`
+	// ResolveOff — контейнер не узнаёт сам адреса доменов из правил (по умолчанию узнаёт).
+	ResolveOff     bool   `json:"dns_resolve_off,omitempty"`
 	GeoSiteURL     string `json:"geosite_url"`
 	GeoIPURL       string `json:"geoip_url"`
 	GeoUpdateHours int    `json:"geo_update_hours"` // 0 — обновлять только вручную

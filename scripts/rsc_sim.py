@@ -131,7 +131,7 @@ class P:
             c = self.peek()
             if c in ("", ";", "\n", "}", "]"):
                 return pos, kw, cond, unset
-            m = re.compile(r"(!?)([a-z][a-z0-9-]*)(!=|>=|<=|=|~|<|>)?").match(self.s, self.i)
+            m = re.compile(r"(!?)([a-z][a-z0-9.-]*)(!=|>=|<=|=|~|<|>)?").match(self.s, self.i)
             if m and m.group(2) in ("where", "and", "or") and not m.group(3):
                 self.i = m.end()
                 if m.group(2) != "where":
@@ -318,6 +318,10 @@ PROPS = {
     "/interface/list/member": "list interface comment",
     "/interface": "name",
     "/routing/table": "name fib",
+    "/routing/rule": "action table interface comment",
+    "/routing/bgp/instance": "name as router-id routing-table",
+    "/routing/bgp/connection": "name instance remote.address remote.as local.role input.filter",
+    "/routing/filter/rule": "chain rule",
     "/ip/dhcp-server/network": "address gateway dns-server",
     "/ip/route": "dst-address gateway routing-table comment distance blackhole active immediate-gw disabled",
     "/ipv6/route": "dst-address gateway routing-table comment distance blackhole",

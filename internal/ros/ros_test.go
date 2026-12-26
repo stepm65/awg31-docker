@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -468,6 +469,7 @@ func TestValidate(t *testing.T) {
 		t.Fatal(errs)
 	}
 	r.URL, r.User, r.AddressList, r.BGPLocalAS, r.DynamicMin = "http://8.8.8.8", "a b", "x;y", 0, 1
+	r.Pass = "secret"
 	if errs := Validate(r); len(errs) != 5 {
 		t.Fatalf("ожидалось 5 ошибок: %v", errs)
 	}
@@ -562,4 +564,34 @@ func TestParseSizeAndOurContainer(t *testing.T) {
 			t.Errorf("%v: %v", row, got)
 		}
 	}
+}
+
+// BGP без пароля роутера: анонсы идут, REST не трогаем, адрес и пользователь не нужны.
+func TestBGPWithoutPassword(t *testing.T) {
+	st, _ := store.Open(t.TempDir())
+	p := store.DefaultPolicy()
+	p.Enabled, p.Rules = true, "PROXY 203.0.113.0/24\n"
+	r := store.DefaultRouter()
+	r.Mode, r.URL, r.User, r.BGPPeer = store.RouterBGP, "", "", "127.0.0.1"
+	if errs := Validate(r); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	_ = st.Update(func(s *store.State) error { s.Policy, s.Router = &p, &r; return nil })
+	tun := rosTunnels{tunnel.Options{AutoRoute: true, LanIface: "eth0"}}
+	eng := &policy.Engine{Store: st, Tunnels: fakePolTunnels{tun.o}}
+	_ = eng.Reload()
+	m := &Manager{Store: st, Policy: eng, Tunnels: tun, Runner: rosRunner{}, NewClient: func(Conn) (*Client, error) {
+		t.Error("REST не нужен")
+		return nil, errors.New("нет")
+	}}
+	if err := m.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	m.bgp.mu.Lock()
+	n, cfg := len(m.bgp.desired), m.bgp.cfg
+	m.bgp.mu.Unlock()
+	if n != 1 || cfg == nil || cfg.NextHop.String() != "192.168.253.2" {
+		t.Fatalf("анонсов %d, %+v", n, cfg)
+	}
+	m.bgp.Close()
 }

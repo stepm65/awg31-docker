@@ -1,16 +1,20 @@
 package dns
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
+	"awg31/internal/dnswire"
 	"awg31/internal/store"
 	"awg31/internal/subfetch"
+	"awg31/internal/tunnel"
 )
 
 // Upstream — сервер DNS: Addr (IP:порт) без шифрования, DoH (https-адрес) или DoT (хост:порт).
@@ -302,6 +306,55 @@ func (s *Server) localUps(p store.Policy, name string) []Upstream {
 		return nil
 	}
 	return []Upstream{{Addr: netip.AddrPortFrom(a, 53).String()}}
+}
+
+// Lookup узнаёт адреса имени для правил (policy.Lookup). Спрашивает серверы «мимо VPN»: их ответы
+// ближе к тем, что получают клиенты. Если эти серверы без шифрования, имена, которые идут через VPN,
+// спрашиваются через VPN: провайдер увидел бы весь список и мог бы подменить ответы.
+func (s *Server) Lookup(ctx context.Context, name string, proxy bool) ([]netip.Addr, error) {
+	s.init()
+	p := s.Store.Snapshot().PolicySettings()
+	if a := hostAddrs(p.Hosts, name); len(a) > 0 {
+		return a, nil
+	}
+	if s.localUps(p, name) != nil {
+		return nil, nil
+	}
+	ups, err := ParseUpstreams(p.DirectDNS)
+	if err != nil {
+		return nil, err
+	}
+	o, mark := s.Tunnels.Options(), 0
+	if proxy && slices.ContainsFunc(ups, func(u Upstream) bool { return !u.Secure() }) {
+		if s.Tunnels.Primary() == "" {
+			return nil, errors.New("VPN не подключён, а DNS мимо VPN без шифрования")
+		}
+		if ups, err = ParseUpstreams(p.ProxyDNS); err != nil {
+			return nil, err
+		}
+		if o.AutoRoute && o.LanIface != "" {
+			mark = tunnel.PrimaryMark
+		}
+	}
+	types := []uint16{dnswire.TypeA}
+	if o.IPv6 {
+		types = append(types, dnswire.TypeAAAA)
+	}
+	var out []netip.Addr
+	for _, typ := range types {
+		q, ok := dnswire.Query(randomID(), name, typ)
+		if !ok {
+			return nil, nil
+		}
+		resp, err := s.ask(ctx, q, ups, mark)
+		if err != nil {
+			return out, errors.New(explain(err))
+		}
+		for _, a := range dnswire.Answers(resp) {
+			out = append(out, a.Addr)
+		}
+	}
+	return out, nil
 }
 
 // privatePTR — обратное имя адреса из частной сети (4.3.2.10.in-addr.arpa).

@@ -296,6 +296,21 @@ def test_home_dns_after_0_10_0():
         eq((r.rows("/tool/netwatch", comment="awg31_dns"), dns_rules(r), text(r.t["/container"][0]["dns"])), ([], [], "1.1.1.1"))
 
 
+def test_firewall_api():
+    """REST и BGP роутера открыты контейнеру выше правил, которые режут вход."""
+    r = router()
+    r.add("/ip/firewall/filter", {"chain": "input", "action": "drop", "in-interface-list": "!LAN", "comment": "mine"})
+    r.run(RUN["install"], ["", ""])
+    r.run(RUN["install"], ["1"])
+    f = [text(x["comment"]) for x in r.t["/ip/firewall/filter"]]
+    eq(f.count("awg31_api"), 1)
+    assert f.index("awg31_api") < f.index("mine")
+    r.add("/routing/rule", {"action": "lookup", "table": "awg31-bgp", "comment": "awg31_bgp"})
+    r.add("/routing/bgp/connection", {"name": "awg31"})
+    r.run(RUN["install"], ["3", "y", "n"])
+    eq((r.t["/routing/rule"], r.t["/routing/bgp/connection"], comments(r)), ([], [], []))
+
+
 def test_offline_changes_nothing():
     r = router()
     r.online = False

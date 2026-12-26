@@ -73,6 +73,16 @@
 } on-error={ :put "home DNS: check /ip/dns/print, the servers were not restored" }
 :do { /system/scheduler/remove [find where name="awg31-boot" or name="awg31-continue"] } on-error={}
 
+# BGP из консоли («RouterOS», режим BGP): сосед, фильтр, правила и таблица
+:do {
+  :if ([:len [/routing/bgp/connection/find name="awg31"]] > 0) do={ :put "BGP: connection awg31 removed" }
+  /routing/bgp/connection/remove [find name="awg31"]
+  /routing/bgp/instance/remove [find name="awg31"]
+  /routing/filter/rule/remove [find chain="awg31-in"]
+  /routing/rule/remove [find comment="awg31_bgp"]
+  /routing/table/remove [find name="awg31-bgp"]
+} on-error={ :put "BGP: check /routing/bgp/connection/print" }
+
 # --- 2. Контейнер: остановить, дождаться остановки, удалить ---
 :do {
   :local cid [/container/find name=$cname]
