@@ -219,6 +219,20 @@ func (s State) PolicySettings() Policy {
 	return *s.Policy
 }
 
+// BGPFeed — внешний BGP-сервер, от которого контейнер получает списки сетей (пакет bgpfeed).
+type BGPFeed struct {
+	ID       string `json:"id"`   // имя в правилах: geoip:bgp:<id>:<список>
+	Name     string `json:"name"` // подпись
+	Addr     string `json:"addr"` // IPv4 или IPv4:порт
+	RemoteAS uint32 `json:"remote_as"`
+	LocalAS  uint32 `json:"local_as"`
+	RouterID string `json:"router_id,omitempty"` // случайный, свой у каждой установки
+	Via      string `json:"via"`                 // vpn | direct | auto (сначала VPN)
+	Pass     string `json:"pass,omitempty"`      // TCP MD5; никогда не отдаётся через API
+	Limit    int    `json:"limit"`               // предел сетей
+	Off      bool   `json:"off,omitempty"`
+}
+
 // Режимы интеграции с RouterOS.
 const (
 	RouterOff         = "off"
@@ -329,6 +343,8 @@ type State struct {
 	Update *UpdateState `json:"update,omitempty"`
 	// Inbound — профили, из туннелей которых разрешены новые соединения к домашней сети и консоли.
 	Inbound map[string]bool `json:"inbound,omitempty"`
+	// BGPFeeds — внешние BGP-серверы со списками сетей.
+	BGPFeeds []BGPFeed `json:"bgp_feeds,omitempty"`
 }
 
 // FailoverSettings возвращает действующие настройки резервирования.
@@ -345,7 +361,7 @@ func (s State) Configured() bool { return s.User != "" && s.PassHash != "" }
 func (s State) clone() State {
 	c := State{User: s.User, PassHash: s.PassHash, Subs: map[string]Sub{}, Up: map[string]bool{},
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
-		Devices: append([]Device(nil), s.Devices...)}
+		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...)}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f

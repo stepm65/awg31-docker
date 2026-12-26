@@ -4,7 +4,7 @@
 
 An **AmneziaWG 3.1** client in a container with a bilingual (RU/EN) web console that looks and behaves like the [amneziawg31-installer](https://github.com/stepm65/amneziawg31-installer) panel: `.conf` profiles, turning tunnels on and off, autostart after a reboot and **a subscription taken straight from your panel**. Runs in Docker and **on MikroTik routers (arm64 and arm32)**. No CDN, no third-party Go modules, no web terminal.
 
-Version **0.10.2** · GPL-3.0 licence · not affiliated with the AmneziaVPN developers.
+Version **0.10.3** · GPL-3.0 licence · not affiliated with the AmneziaVPN developers.
 
 ![Overview](docs/screenshots/en-overview.png)
 
@@ -62,10 +62,10 @@ The administrator can also be set without a token through a secret: `ADMIN_PASSW
 RouterOS 7.20+ with the `container` package and container mode on (the script installs or explains what is missing). Paste one command into the RouterOS terminal:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.3/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 ```
 
-A menu opens with every setting visible: where to install, subnet, IPv6, port, what goes through the VPN, names of the objects on the router, the comment prefix. Enter installs with what is shown; a number changes a line. No external disk is required: the image (about 20 MiB) fits the internal storage and temporary files are kept in RAM. If the internal storage is small, the whole image lives in RAM and only the settings stay on flash. The script turns on a missing `container` package and container mode by itself (you press the button on the router) and goes on after the reboot. Run it again to update, change settings or remove. `install-container.rsc` does the same without questions, with `AWG31*` variables. On RouterOS 7.22+ the `/app` store is an alternative: `/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.2/routeros/store.yaml"` and then install "awg31" in WebFig or WinBox. Once the console is open, the **RouterOS** page shows a ready command that sets up the router for the mode you choose. Installation without the menu was verified on a CHR (x86_64, RouterOS 7.25); the menu, installation into RAM, arm and arm64 routers and the `/app` variant were only run in a simulator or not at all: report what you see. Supported models, address-list routing and what was verified: [docs/MIKROTIK.md](docs/MIKROTIK.md) (Russian).
+A menu opens with every setting visible: where to install, subnet, IPv6, port, what goes through the VPN, names of the objects on the router, the comment prefix. Enter installs with what is shown; a number changes a line. No external disk is required: the image (about 20 MiB) fits the internal storage and temporary files are kept in RAM. If the internal storage is small, the whole image lives in RAM and only the settings stay on flash. The script turns on a missing `container` package and container mode by itself (you press the button on the router) and goes on after the reboot. Run it again to update, change settings or remove. `install-container.rsc` does the same without questions, with `AWG31*` variables. On RouterOS 7.22+ the `/app` store is an alternative: `/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.3/routeros/store.yaml"` and then install "awg31" in WebFig or WinBox. Once the console is open, the **RouterOS** page shows a ready command that sets up the router for the mode you choose. Installation without the menu was verified on a CHR (x86_64, RouterOS 7.25); the menu, installation into RAM, arm and arm64 routers and the `/app` variant were only run in a simulator or not at all: report what you see. Supported models, address-list routing and what was verified: [docs/MIKROTIK.md](docs/MIKROTIK.md) (Russian).
 
 ## Subscription from the panel
 

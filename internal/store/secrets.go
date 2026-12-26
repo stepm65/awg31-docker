@@ -48,6 +48,9 @@ func secretFields(st *State) []secretRef {
 	if st.Notify != nil {
 		out = append(out, secretRef{"notify.token", &st.Notify.Token}, secretRef{"notify.url", &st.Notify.URL})
 	}
+	for i := range st.BGPFeeds {
+		out = append(out, secretRef{"bgp.pass", &st.BGPFeeds[i].Pass})
+	}
 	return out
 }
 

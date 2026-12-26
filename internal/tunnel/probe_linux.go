@@ -40,6 +40,11 @@ func (m *Manager) Probe(ctx context.Context, name, target string) (time.Duration
 // DialVia соединяется с addr через туннель name; имена разрешаются тоже через него, у публичных
 // DNS-серверов. check проверяет каждый адрес назначения перед соединением.
 func (m *Manager) DialVia(ctx context.Context, name, addr string, check func(addr string) error) (net.Conn, error) {
+	return m.DialViaControl(ctx, name, addr, check, nil)
+}
+
+// DialViaControl — то же, а control настраивает сокет до соединения (пароль BGP).
+func (m *Manager) DialViaControl(ctx context.Context, name, addr string, check func(addr string) error, control func(fd int) error) (net.Conn, error) {
 	table := m.Table(name)
 	if table == 0 {
 		return nil, ErrNotUp
@@ -62,7 +67,14 @@ func (m *Manager) DialVia(ctx context.Context, name, addr string, check func(add
 		if err := check(address); err != nil {
 			return err
 		}
-		return bind(c)
+		if err := bind(c); err != nil || control == nil {
+			return err
+		}
+		var serr error
+		if err := c.Control(func(fd uintptr) { serr = control(int(fd)) }); err != nil {
+			return err
+		}
+		return serr
 	}}
 	return d.DialContext(ctx, "tcp4", addr) // IPv6 внутри туннеля есть не у всех серверов
 }

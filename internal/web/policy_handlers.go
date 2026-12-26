@@ -363,6 +363,14 @@ func (s *Server) handleGeoCategories(w http.ResponseWriter, r *http.Request, _ s
 		return
 	}
 	// all=1 — весь список категорий загруженной базы: из него редактор строит каталог IPList.
+	if src := r.URL.Query().Get("source"); src == geo.FeedTag {
+		items := []string{}
+		if s.cfg.BGP != nil && kind == "geoip" {
+			items = append(items, s.cfg.BGP.Tags()...)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"kind": kind, "items": items})
+		return
+	}
 	if r.URL.Query().Get("all") == "1" {
 		all := s.cfg.Geo.SourceCategories(kind, r.URL.Query().Get("source"))
 		if len(all) > 5000 {

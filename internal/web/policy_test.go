@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"awg31/internal/bgpfeed"
 	"awg31/internal/geo"
 	"awg31/internal/policy"
 	"awg31/internal/store"
@@ -356,5 +357,56 @@ func TestPolicyDNSHosts(t *testing.T) {
 	}
 	if code, _, _ := e.do("POST", "/api/dns/check", map[string]any{"path": "direct", "servers": "1.1.1.1"}, nil); code != http.StatusConflict {
 		t.Fatalf("форвардера нет: %d", code)
+	}
+}
+
+// Внешние BGP-серверы: пароль не отдаётся и не уходит на другой адрес, нужный правилам сервер не удалить.
+func TestBGPFeedsAPI(t *testing.T) {
+	e := newEnvOpts(t, tunnel.Options{AutoRoute: true, LanIface: "eth0"}, func(c *Config) {
+		c.Policy = &policy.Engine{Store: c.Store, Tunnels: c.Tunnels}
+		c.BGP = &bgpfeed.Manager{Store: c.Store}
+	})
+	if code, _, _ := e.do("GET", "/api/bgp", nil, nil); code != http.StatusUnauthorized {
+		t.Fatalf("без входа: %d", code)
+	}
+	e.setup()
+	feed := map[string]any{"id": "antifilter-download", "name": "A", "addr": "45.154.73.71", "remote_as": 65432, "local_as": 64999, "via": "auto", "pass": "bgp-secret-1"}
+	put := func(f ...map[string]any) (int, map[string]any, string) {
+		code, m, raw := e.do("PUT", "/api/bgp", map[string]any{"feeds": f}, nil)
+		return code, m, string(raw)
+	}
+	code, m, raw := put(feed)
+	if code != 200 || strings.Contains(raw, "bgp-secret-1") || m["feeds"].([]any)[0].(map[string]any)["pass_set"] != true {
+		t.Fatalf("%d %s", code, raw)
+	}
+	id := e.st.Snapshot().BGPFeeds[0].RouterID
+	feed["pass"] = ""
+	if code, _, raw = put(feed); code != 200 || e.st.Snapshot().BGPFeeds[0].Pass != "bgp-secret-1" || e.st.Snapshot().BGPFeeds[0].RouterID != id {
+		t.Fatalf("пустой пароль — прежний: %d %s", code, raw)
+	}
+	disk, _ := os.ReadFile(filepath.Join(e.st.Dir(), "state.json"))
+	if strings.Contains(string(disk), "bgp-secret-1") {
+		t.Fatal("пароль на диске открытым текстом")
+	}
+	feed["addr"] = "192.0.2.9"
+	if code, _, _ = put(feed); code != http.StatusBadRequest {
+		t.Fatalf("прежний пароль не уходит на новый адрес: %d", code)
+	}
+	feed["drop_pass"] = true
+	if code, _, _ = put(feed); code != 200 || e.st.Snapshot().BGPFeeds[0].Pass != "" {
+		t.Fatal("пароль убирается")
+	}
+	p := store.DefaultPolicy()
+	p.Rules = "PROXY geoip:bgp:antifilter-download:65432-100\n"
+	if code, _, raw := e.do("PUT", "/api/policy", p, nil); code != 200 || e.st.Snapshot().Policy.Rules != p.Rules {
+		t.Fatalf("правило со списком: %d %s", code, raw)
+	}
+	if code, _, _ = put(); code != http.StatusConflict {
+		t.Fatalf("сервер нужен правилам: %d", code)
+	}
+	p.Rules = ""
+	e.do("PUT", "/api/policy", p, nil)
+	if code, _, _ = put(); code != 200 || len(e.st.Snapshot().BGPFeeds) != 0 {
+		t.Fatal("удаление")
 	}
 }

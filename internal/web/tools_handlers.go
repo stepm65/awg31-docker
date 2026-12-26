@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"awg31/internal/bgpfeed"
 	"awg31/internal/conf"
 	"awg31/internal/geo"
 	"awg31/internal/notify"
@@ -150,6 +151,9 @@ func checkBackup(b backupFile, allowHTTP bool) error {
 		if errs := ros.Validate(*r); len(errs) > 0 {
 			return fmt.Errorf("роутер: %s", errs[0])
 		}
+	}
+	if err := bgpfeed.Validate(b.State.BGPFeeds); err != nil {
+		return fmt.Errorf("BGP-серверы: %w", err)
 	}
 	if f := b.State.Failover; f != nil {
 		if err := f.Validate(); err != nil {

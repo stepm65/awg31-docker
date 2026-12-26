@@ -18,3 +18,8 @@ func (m *Manager) Probe(context.Context, string, string) (time.Duration, error) 
 func (m *Manager) DialVia(context.Context, string, string, func(string) error) (net.Conn, error) {
 	return nil, errors.New("проба через туннель работает только в Linux")
 }
+
+// DialViaControl — см. DialVia.
+func (m *Manager) DialViaControl(context.Context, string, string, func(string) error, func(int) error) (net.Conn, error) {
+	return nil, errors.New("проба через туннель работает только в Linux")
+}
