@@ -58,7 +58,8 @@ type learned struct {
 	target  string
 	by      string
 	expires time.Time
-	line    int // строка правила (для счётчиков)
+	line    int  // строка правила (для счётчиков)
+	self    bool // адрес нашёл сам контейнер (resolve.go), а не запрос клиента
 }
 
 // Stats — счётчики для UI.
@@ -75,6 +76,8 @@ type Stats struct {
 	Gateway   string    `json:"gateway,omitempty"`
 	LastApply time.Time `json:"last_apply,omitempty"`
 	LastError string    `json:"last_error,omitempty"`
+	// Resolve — как контейнер сам узнаёт адреса доменов из правил.
+	Resolve ResolveStats `json:"resolve"`
 }
 
 // Engine — правила, выученные адреса и применение их к таблице маршрутов.
@@ -108,6 +111,11 @@ type Engine struct {
 	once          sync.Once
 	subs          []func()
 	force         bool // переложить все маршруты заново (ядро могло их потерять)
+	selfCount     int  // адресов, найденных самим контейнером
+	resolve       ResolveStats
+	replan        chan struct{} // правила изменились: пройти домены сразу
+	ready         chan struct{} // первый проход по доменам закончен
+	readyOnce     sync.Once
 }
 
 func (e *Engine) init() {
@@ -115,6 +123,7 @@ func (e *Engine) init() {
 		e.learned, e.applied = map[netip.Addr]learned{}, map[string]string{}
 		e.learnedScoped, e.appliedScoped, e.appliedRules = map[string]map[netip.Addr]learned{}, map[int]map[string]string{}, map[string]bool{}
 		e.dirty = make(chan struct{}, 1)
+		e.replan, e.ready = make(chan struct{}, 1), make(chan struct{})
 		if e.Now == nil {
 			e.Now = time.Now
 		}
@@ -208,7 +217,12 @@ func (e *Engine) Reload() error {
 			delete(e.learnedScoped, k) // область исчезла вместе с правилами
 		}
 	}
+	e.dropStale()
 	e.mu.Unlock()
+	select {
+	case e.replan <- struct{}{}:
+	default:
+	}
 	e.MarkDirty()
 	return geoErr
 }
@@ -292,6 +306,12 @@ func (e *Engine) geoIPs(cat string) *geo.IP {
 
 // Learn запоминает адреса из ответа DNS для имени, совпавшего с правилом.
 func (e *Engine) Learn(action Action, target, by string, addrs []netip.Addr, ttl time.Duration) {
+	e.learn(action, target, by, addrs, ttl, false)
+}
+
+// learn: self — адрес нашёл сам контейнер. Такой адрес не отбирает у другого правила тот, что уже
+// выучен: на одном IP бывает много сайтов, и ответ клиенту важнее.
+func (e *Engine) learn(action Action, target, by string, addrs []netip.Addr, ttl time.Duration, self bool) {
 	e.init()
 	if by == "default" || len(addrs) == 0 {
 		return
@@ -313,13 +333,24 @@ func (e *Engine) Learn(action Action, target, by string, addrs []netip.Addr, ttl
 			continue // адреса LAN и служебные не уводим
 		}
 		old, ok := e.learned[a]
-		if !ok && len(e.learned) >= MaxLearned {
+		live := ok && old.expires.After(e.Now())
+		if (!ok && len(e.learned) >= MaxLearned) || (self && live && old.by != by) || (self && !ok && e.selfCount >= MaxSelf) {
 			continue
+		}
+		until := exp
+		if live && old.by == by && old.expires.After(until) {
+			until = old.expires // короткий TTL ответа не сокращает уже известный срок
+		}
+		mine := self && (!ok || old.self)
+		if ok && old.self && !mine {
+			e.selfCount--
+		} else if !ok && mine {
+			e.selfCount++
 		}
 		if !ok || old.action != action || old.target != target {
 			changed = true
 		}
-		e.learned[a] = learned{action, target, by, exp, line}
+		e.learned[a] = learned{action, target, by, until, line, mine}
 	}
 	e.mu.Unlock()
 	if changed {
@@ -356,6 +387,8 @@ func (e *Engine) Stats() Stats {
 	for _, m := range e.appliedScoped {
 		s.Routes += len(m)
 	}
+	s.Resolve = e.resolve
+	s.Resolve.Addrs = e.selfCount
 	return s
 }
 
@@ -486,7 +519,7 @@ func (e *Engine) Expire() int {
 	n := 0
 	for a, l := range e.learned {
 		if !l.expires.After(now) {
-			delete(e.learned, a)
+			e.forget(a, l)
 			n++
 		}
 	}
@@ -842,6 +875,19 @@ func (e *Engine) Export(limit, domainLimit int) Export {
 	for a, l := range e.learned {
 		if l.action == Proxy && l.expires.After(now) {
 			ex.Learned = append(ex.Learned, LearnedAddr{a, l.expires, l.by})
+		}
+	}
+	// правила с устройствами и портами: роутер отдаёт адрес в контейнер, а сужает уже контейнер
+	have := map[netip.Addr]bool{}
+	for _, l := range ex.Learned {
+		have[l.Addr] = true
+	}
+	for _, m := range e.learnedScoped {
+		for a, l := range m {
+			if l.action == Proxy && l.expires.After(now) && !have[a] {
+				have[a] = true
+				ex.Learned = append(ex.Learned, LearnedAddr{a, l.expires, l.by})
+			}
 		}
 	}
 	e.mu.RUnlock()

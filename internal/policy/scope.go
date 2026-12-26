@@ -256,7 +256,11 @@ func (e *Engine) LearnScoped(name string, addrs []netip.Addr, ttl time.Duration)
 			if !ok || old.action != hit.Action || old.target != hit.Target {
 				changed = true
 			}
-			m[a] = learned{hit.Action, hit.Target, string(hit.Kind) + ":" + hit.Value, exp, hit.Line}
+			by, until := string(hit.Kind)+":"+hit.Value, exp
+			if ok && old.by == by && old.expires.After(until) {
+				until = old.expires
+			}
+			m[a] = learned{action: hit.Action, target: hit.Target, by: by, expires: until, line: hit.Line}
 		}
 		e.mu.Unlock()
 	}

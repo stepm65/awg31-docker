@@ -67,6 +67,8 @@ func Validate(r store.Router) []string {
 	return errs
 }
 
+const readyWait = 75 * time.Second
+
 var reName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 
 // Status — состояние интеграции для UI.
@@ -95,6 +97,10 @@ type Manager struct {
 	Logf    func(format string, args ...any)
 	// NewClient — подменяется в тестах.
 	NewClient func(Conn) (*Client, error)
+
+	// Ready закрывается, когда список адресов заполнен после старта. До этого (но не дольше
+	// readyWait) роутер не трогаем: неполный список убрал бы из address-list рабочие адреса.
+	Ready <-chan struct{}
 
 	bgp      Speaker
 	mu       sync.Mutex
@@ -368,6 +374,14 @@ func (m *Manager) Run(ctx context.Context) {
 	defer m.bgp.Close()
 	tick := time.NewTicker(5 * time.Minute)
 	defer tick.Stop()
+	if m.Ready != nil {
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.Ready:
+		case <-time.After(readyWait):
+		}
+	}
 	first := time.After(15 * time.Second)
 	last := time.Time{}
 	for {

@@ -233,16 +233,30 @@ func (s *Server) handle(ctx context.Context, query []byte, self bool) []byte {
 			}
 		}
 	}
+	resp, err := s.ask(ctx, query, r.Ups, r.Mark)
+	if err != nil {
+		s.logf("DNS %s (%s): %v", name, r.Action, err)
+		return dnswire.ErrorReply(query, dnswire.RcodeServFail)
+	}
+	if cacheable {
+		s.cache.put(ck, qi, query, resp)
+	}
+	s.observe(name, r, resp)
+	return resp
+}
+
+// ask спрашивает серверы по очереди, пока один не ответит.
+func (s *Server) ask(ctx context.Context, query []byte, ups []Upstream, mark int) ([]byte, error) {
 	// Наружу уходит свой случайный ID, а не ID клиента: угадать его для подмены ответа труднее.
 	id := dnswire.ID(query)
 	_, _, qEnd, _ := dnswire.Question(query)
 	out := append([]byte(nil), query...)
 	dnswire.SetID(out, randomID())
-	var lastErr error
-	for _, up := range s.order(r.Ups) {
+	lastErr := errors.New("нужен хотя бы один DNS-сервер")
+	for _, up := range s.order(ups) {
 		qctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		start := time.Now()
-		resp, err := s.Exchange(qctx, out, up, r.Mark)
+		resp, err := s.Exchange(qctx, out, up, mark)
 		cancel()
 		if ctx.Err() == nil {
 			s.note(up, time.Since(start), err)
@@ -256,16 +270,9 @@ func (s *Server) handle(ctx context.Context, query []byte, self bool) []byte {
 			continue
 		}
 		dnswire.SetID(resp, id)
-		if cacheable {
-			s.cache.put(ck, qi, query, resp)
-		}
-		s.observe(name, r, resp)
-		return resp
+		return resp, nil
 	}
-	if lastErr != nil {
-		s.logf("DNS %s (%s): %v", name, r.Action, lastErr)
-	}
-	return dnswire.ErrorReply(query, dnswire.RcodeServFail)
+	return nil, lastErr
 }
 
 // observe передаёт политике адреса из ответа: они нужны доменным правилам и
