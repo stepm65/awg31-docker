@@ -8,12 +8,12 @@
 # не взяли его по ошибке.
 
 # Версии те же, что в Dockerfile (сверяет scripts/test-armv5-pins.sh).
-ARG GO_IMAGE=golang:1.27-alpine3.25
+ARG GO_IMAGE=golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
 ARG AWG_GO_REF=v3.1.20261116
 ARG AWG_GO_COMMIT=08fe3d33bbb116be09a6183d02609311b8b0c9e8
 ARG AWG_TOOLS_REF=v3.1.20260812
 ARG AWG_TOOLS_COMMIT=ee0f0a9aa34ff0a0da4b3433b9512781cfe02843
-ARG DEBIAN_IMAGE=debian:trixie-slim
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 # ---------- amneziawg-go ----------
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build-awg-go

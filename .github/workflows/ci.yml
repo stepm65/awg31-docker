@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
-          # Go той же ветки, что и в образе (Dockerfile, GO_IMAGE): последний выпуск 1.27 с исправлениями
+          # Go той же ветки, что и в образе (Dockerfile, GO_IMAGE)
           go-version: "1.27.x"
           check-latest: true
           cache: false # зависимостей нет (только stdlib), go.sum отсутствует
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
-          # Go той же ветки, что и в образе (Dockerfile, GO_IMAGE): последний выпуск 1.27 с исправлениями
+          # Go той же ветки, что и в образе (Dockerfile, GO_IMAGE)
           go-version: "1.27.x"
           check-latest: true
           cache: false # зависимостей нет (только stdlib), go.sum отсутствует
@@ -84,10 +84,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Версия Go, закреплённая в Dockerfile
+        id: go
+        run: echo "version=$(sed -n 's/^ARG GO_IMAGE=golang:\([0-9.]*\)-.*/\1/p' Dockerfile)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
-          go-version: "1.27.x"
-          check-latest: true
+          go-version: ${{ steps.go.outputs.version }} # та же, что собирает образ
           cache: false
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest
       - name: govulncheck awgd
@@ -130,6 +132,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Базовые образы (версия Go верна; предупреждение, если под тегом вышел новый)
+        run: |
+          image="$(sed -n 's/^ARG GO_IMAGE=//p' Dockerfile)"; tag="${image#golang:}"
+          have="$(docker run --rm "$image" go env GOVERSION)"
+          [ "$have" = "go${tag%%-*}" ] || { echo "в образе $have, а в теге ${tag%%-*}" >&2; exit 1; }
+          bash scripts/pin-base-images.sh --check || echo "::warning::базовый образ обновился: запустите scripts/pin-base-images.sh"
       - name: Версия (единственный источник — файл VERSION)
         id: ver
         run: |

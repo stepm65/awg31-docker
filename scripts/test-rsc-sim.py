@@ -9,7 +9,7 @@ from rsc_sim import RscError, Router, norm, text  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VER = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip()
-RUN = {n: open(os.path.join(ROOT, "routeros", n + ".rsc"), encoding="utf-8").read() for n in ("install", "install-container", "uninstall")}
+RUN = {n: open(os.path.join(ROOT, "routeros", n + ".rsc"), encoding="utf-8").read() for n in ("install", "install-container", "uninstall", "check", "router-setup")}
 FW = [f"/{f}/firewall/{t}" for f in ("ip", "ipv6") for t in ("mangle", "nat", "filter")] + ["/ip/route", "/ipv6/route"]
 
 
@@ -337,6 +337,55 @@ def test_offline_changes_nothing():
     before = {m: list(r.t[m]) for m in r.t if m != "/system/script/environment"}
     fails(r, RUN["install"], "Nothing was changed", ["", ""])
     eq({m: r.t[m] for m in before}, before)
+
+
+def test_check():
+    """check.rsc: ничего не меняет, на исправном роутере нет FAIL, поломки называет."""
+    def result(r):
+        before = {m: [dict(x) for x in r.t[m]] for m in r.t}
+        n = len(r.out)
+        r.run(RUN["check"])
+        eq({m: r.t[m] for m in r.t}, before, "проверка изменила роутер")
+        return "\n".join(r.out[n:])
+
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    out = result(r)
+    assert "interface list LAN is empty" in out and "port 8081 does not answer" in out and "www-ssl is off" in out, out
+    r.add("/interface/list/member", {"list": "LAN", "interface": "bridge"})
+    r.rows("/ip/service")[0]["disabled"] = False
+    r.vpn(True)
+    r.t["/ip/firewall/mangle"].insert(0, {".id": "*dummy", "dynamic": True, "action": "passthrough", "chain": "prerouting"})
+    out = result(r)
+    assert "Result: 0 fail, 0 warning, 0 not checked" in out, out
+    eq(r.g, {}, "переменные")
+    m, saved = "/ip/firewall/mangle", {k: [dict(x) for x in r.t[k]] for k in r.t}
+
+    def broken(word, change):
+        for k in saved:
+            r.t[k] = [dict(x) for x in saved[k]]
+        change()
+        out = result(r)
+        assert "[FAIL]" in out and word in out, f"{word}:\n{out}"
+
+    broken("mangle rules missing: mark_dev mark_all", lambda: r.t.update({m: [x for x in r.t[m] if not text(x.get("comment")).startswith(("awg31_mark_dev", "awg31_mark_all"))]}))
+    broken("wrong order", lambda: r.t[m].reverse())
+    broken("disabled: route", lambda: r.rows(m, comment="awg31_route")[0].update(disabled=True))
+    broken("list WAN is empty", lambda: r.t.update({"/interface/list/member": []}))
+    broken("must not be in the list WAN", lambda: r.add("/interface/list/member", {"list": "WAN", "interface": "veth-awg31"}))
+    broken("active: 0", lambda: r.rows("/ip/route", comment="awg31_default")[0].update(active=False))
+    broken("fasttrack takes", lambda: r.rows("/ip/firewall/filter", action="fasttrack-connection")[0].pop("connection-mark"))
+    broken("missing or disabled: nat", lambda: r.rows("/ip/firewall/nat", comment="awg31_nat")[0].update(disabled=True))
+    broken("list awg31-local is incomplete", lambda: r.t.update({"/ip/firewall/address-list": []}))
+    broken("is not running", lambda: r.t["/container"][0].update(state="stopped"))
+    broken("not found -> run install.rsc", lambda: r.t.update({"/container": []}))
+    fails(router(pkg=False), RUN["check"], "container package is not installed")
+
+    r = router()  # свои имена из меню
+    r.run(':global AWG31NAME "vpn"\n:global AWG31TABLE "tt"\n:global AWG31PREFIX "x_"\n:global AWG31LIST "my-vpn"\n' + RUN["install"], ["", ""])
+    r.add("/interface/list/member", {"list": "LAN", "interface": "bridge"})
+    out = result(r)
+    assert "Result: 0 fail" in out and "container vpn is running" in out and "my-vpn-dev 0" in out, out
 
 
 def test_refuse():

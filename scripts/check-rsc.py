@@ -145,6 +145,11 @@ def main(argv):
                 # без пакета container этих команд нет, и RouterOS не разобрал бы весь файл
                 if re.search(r"/container/|/interface/veth", re.sub(r'"(?:\\.|[^"\\])*"', '""', line)):
                     errs.append(f"{name}:{ln}: команда пакета container вне :parse")
+        if os.path.basename(path) == "check.rsc":
+            errs += version(text, name)
+            code = "\n".join(code_lines(text))
+            code = re.sub(r'"(?:\\.|[^"\\])*"', '""', code.replace('/system/script/environment/remove [find where name~"^AWG31"]', ""))
+            errs += [f"{name}: проверка не должна ничего менять: {m}" for m in re.findall(r"/(?:add|set|remove|move|enable|disable|start|stop|update)\b[^\n]{0,40}", code)]
         if os.path.basename(path) == "install-container.rsc":
             errs += version(text, name)
             errs += prechecks(text, name)
