@@ -21,6 +21,7 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -34,18 +35,20 @@ import (
 
 // Типы событий.
 const (
-	TunnelDown        = "tunnel_down"        // туннель перестал работать (достигнут порог неудач)
-	TunnelUp          = "tunnel_up"          // туннель снова работает
-	FailoverSwitch    = "failover_switch"    // основной туннель переключён
-	NoTunnels         = "no_tunnels"         // не осталось исправных туннелей
-	SubscriptionError = "subscription_error" // подписка перестала обновляться
-	GeoError          = "geo_error"          // базы geo не обновились
-	NewVersion        = "new_version"        // вышла новая версия awg31
-	Test              = "test"               // проверка из интерфейса (не отключается)
+	TunnelDown          = "tunnel_down"          // туннель перестал работать (достигнут порог неудач)
+	TunnelUp            = "tunnel_up"            // туннель снова работает
+	FailoverSwitch      = "failover_switch"      // основной туннель переключён
+	NoTunnels           = "no_tunnels"           // не осталось исправных туннелей
+	SubscriptionError   = "subscription_error"   // подписка перестала обновляться
+	SubscriptionTraffic = "subscription_traffic" // трафик подписки на исходе или кончился
+	SubscriptionExpiry  = "subscription_expiry"  // срок подписки подходит к концу или истёк
+	GeoError            = "geo_error"            // базы geo не обновились
+	NewVersion          = "new_version"          // вышла новая версия awg31
+	Test                = "test"                 // проверка из интерфейса (не отключается)
 )
 
 // Types — типы событий, о которых можно просить или не просить.
-var Types = []string{TunnelDown, TunnelUp, FailoverSwitch, NoTunnels, SubscriptionError, GeoError, NewVersion}
+var Types = []string{TunnelDown, TunnelUp, FailoverSwitch, NoTunnels, SubscriptionError, SubscriptionTraffic, SubscriptionExpiry, GeoError, NewVersion}
 
 // Виды получателей.
 const (
@@ -68,12 +71,14 @@ var (
 
 // Event — событие для отправки.
 type Event struct {
-	Type    string
-	Subject string // имя туннеля или профиля
-	Detail  string // причина или текст ошибки
-	From    string // failover_switch: прежний основной
-	To      string // failover_switch: новый основной
-	Time    time.Time
+	Type        string
+	Subject     string    // имя туннеля или профиля
+	Detail      string    // причина или текст ошибки
+	From        string    // failover_switch: прежний основной
+	To          string    // failover_switch: новый основной
+	Left, Total int64     // subscription_traffic: остаток и лимит, байты
+	Until       time.Time // subscription_expiry: конец срока
+	Time        time.Time
 	// Suppressed — сколько событий перед этим не отправлено из-за ограничения частоты.
 	Suppressed int
 }
@@ -173,26 +178,34 @@ func Validate(c store.Notify, allowLoopback bool) error {
 
 var texts = map[string]map[string]string{
 	"ru": {
-		TunnelDown:        "⚠ Туннель %s не работает%s",
-		TunnelUp:          "✅ Туннель %s снова работает",
-		FailoverSwitch:    "🔀 Основной туннель: %s → %s%s",
-		NoTunnels:         "🛑 Нет исправных туннелей%s",
-		SubscriptionError: "⚠ Подписка %s: %s",
-		GeoError:          "⚠ Базы geo не обновились: %s",
-		NewVersion:        "⬆ Вышла версия awg31 %s (сейчас %s)",
-		Test:              "Проверка уведомлений: всё работает",
-		"suppressed":      " (ещё %d событий не отправлено: слишком часто)",
+		TunnelDown:          "⚠ Туннель %s не работает%s",
+		TunnelUp:            "✅ Туннель %s снова работает",
+		FailoverSwitch:      "🔀 Основной туннель: %s → %s%s",
+		NoTunnels:           "🛑 Нет исправных туннелей%s",
+		SubscriptionError:   "⚠ Подписка %s: %s",
+		SubscriptionTraffic: "📉 Подписка %s: осталось %s из %s",
+		SubscriptionExpiry:  "📅 Подписка %s заканчивается %s",
+		"traffic_out":       "🛑 Подписка %s: трафик закончился (лимит %s)",
+		"expired":           "🛑 Подписка %s: срок истёк %s",
+		GeoError:            "⚠ Базы geo не обновились: %s",
+		NewVersion:          "⬆ Вышла версия awg31 %s (сейчас %s)",
+		Test:                "Проверка уведомлений: всё работает",
+		"suppressed":        " (ещё %d событий не отправлено: слишком часто)",
 	},
 	"en": {
-		TunnelDown:        "⚠ Tunnel %s is down%s",
-		TunnelUp:          "✅ Tunnel %s is working again",
-		FailoverSwitch:    "🔀 Primary tunnel: %s → %s%s",
-		NoTunnels:         "🛑 No healthy tunnels%s",
-		SubscriptionError: "⚠ Subscription %s: %s",
-		GeoError:          "⚠ Geo databases were not updated: %s",
-		NewVersion:        "⬆ awg31 %s is out (running %s)",
-		Test:              "Notification test: everything works",
-		"suppressed":      " (%d more events were not sent: too frequent)",
+		TunnelDown:          "⚠ Tunnel %s is down%s",
+		TunnelUp:            "✅ Tunnel %s is working again",
+		FailoverSwitch:      "🔀 Primary tunnel: %s → %s%s",
+		NoTunnels:           "🛑 No healthy tunnels%s",
+		SubscriptionError:   "⚠ Subscription %s: %s",
+		SubscriptionTraffic: "📉 Subscription %s: %s of %s left",
+		SubscriptionExpiry:  "📅 Subscription %s ends on %s",
+		"traffic_out":       "🛑 Subscription %s: no traffic left (limit %s)",
+		"expired":           "🛑 Subscription %s expired on %s",
+		GeoError:            "⚠ Geo databases were not updated: %s",
+		NewVersion:          "⬆ awg31 %s is out (running %s)",
+		Test:                "Notification test: everything works",
+		"suppressed":        " (%d more events were not sent: too frequent)",
 	},
 }
 
@@ -230,6 +243,23 @@ func detailText(c store.Notify, ev Event) string {
 	return clean(d, maxDetail)
 }
 
+// size — объём трафика в тех же единицах, что в консоли.
+func size(n int64, lang string) string {
+	units := []string{"МиБ", "ГиБ", "ТиБ"}
+	if lang == "en" {
+		units = []string{"MiB", "GiB", "TiB"}
+	}
+	v, i := float64(n)/(1<<20), 0
+	for v >= 1024 && i < len(units)-1 {
+		v, i = v/1024, i+1
+	}
+	s := strconv.FormatFloat(v, 'f', 1, 64)
+	if s = strings.TrimSuffix(s, ".0"); lang != "en" {
+		s = strings.Replace(s, ".", ",", 1)
+	}
+	return s + " " + units[i]
+}
+
 // Format строит текст сообщения.
 func Format(c store.Notify, ev Event) string {
 	lang := c.Lang
@@ -260,6 +290,21 @@ func Format(c store.Notify, ev Event) string {
 		text = fmt.Sprintf(tpl[ev.Type], suffix(": ", detail))
 	case SubscriptionError:
 		text = fmt.Sprintf(tpl[ev.Type], subj, detail)
+	case SubscriptionTraffic:
+		if ev.Left <= 0 {
+			text = fmt.Sprintf(tpl["traffic_out"], subj, size(ev.Total, lang))
+		} else {
+			text = fmt.Sprintf(tpl[ev.Type], subj, size(ev.Left, lang), size(ev.Total, lang))
+		}
+	case SubscriptionExpiry:
+		key, day := ev.Type, "02.01.2006"
+		if !ev.Until.After(ev.Time) {
+			key = "expired"
+		}
+		if lang == "en" {
+			day = "2006-01-02"
+		}
+		text = fmt.Sprintf(tpl[key], subj, ev.Until.Format(day))
 	case GeoError:
 		text = fmt.Sprintf(tpl[ev.Type], detail)
 	case NewVersion:

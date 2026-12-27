@@ -240,7 +240,10 @@ func run() error {
 	}
 	topts.Inbound = func(name string) bool { return st.Snapshot().Inbound[name] }
 	if topts.AutoRoute && topts.AllowInbound {
-		logf("AWG_TUNNEL_INBOUND=allow: new connections from all tunnels to the console and the LAN are allowed")
+		logf("AWG_TUNNEL_INBOUND: new connections from all tunnels to the console and the LAN are allowed")
+		if topts.InboundAll {
+			logf("WARNING: AWG_TUNNEL_INBOUND=all: the other side of the tunnel can also reach the internet through the home connection")
+		}
 	}
 	tm := tunnel.New(runner, topts)
 	if err := tm.EnsureRouting(context.Background()); err != nil {
@@ -250,6 +253,13 @@ func run() error {
 	subs := &subsync.Service{Store: st, Tunnels: tm, AllowHTTP: envBool("ALLOW_INSECURE_SUBSCRIPTIONS", false), Logf: logf,
 		OnFail: func(name string, err error) {
 			nt.Notify(notify.Event{Type: notify.SubscriptionError, Subject: name, Detail: err.Error()})
+		},
+		OnWarn: func(name string, w subsync.Warning) {
+			ev := notify.Event{Type: notify.SubscriptionTraffic, Subject: name, Left: w.Left, Total: w.Total}
+			if w.Expire != 0 {
+				ev.Type, ev.Until = notify.SubscriptionExpiry, time.Unix(w.Expire, 0)
+			}
+			nt.Notify(ev)
 		}}
 	if subs.AllowHTTP {
 		logf("WARNING: ALLOW_INSECURE_SUBSCRIPTIONS=on: subscriptions over plain HTTP are allowed")
@@ -614,10 +624,10 @@ func networkOptions(ctx context.Context, r tunnel.Runner, logf func(string, ...a
 	o.KillSwitch = envBool("AWG_KILLSWITCH", true)
 	switch v := strings.ToLower(env("AWG_TUNNEL_INBOUND", "")); v {
 	case "": // решает переключатель в консоли
-	case "block", "allow":
-		o.InboundLocked, o.AllowInbound = true, v == "allow"
+	case "block", "allow", "all":
+		o.InboundLocked, o.AllowInbound, o.InboundAll = true, v != "block", v == "all"
 	default:
-		return o, fmt.Errorf("AWG_TUNNEL_INBOUND: expected block or allow, got %q", v)
+		return o, fmt.Errorf("AWG_TUNNEL_INBOUND: expected block, allow or all, got %q", v)
 	}
 	if envBool("AWG_ENABLE_IPV6", true) {
 		if o.IPv6 = tunnel.IPv6Available(); !o.IPv6 {

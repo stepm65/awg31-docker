@@ -36,6 +36,8 @@ type Service struct {
 	Logf          func(format string, args ...any)
 	// OnFail вызывается, когда плановое обновление подписки не удалось, а предыдущее
 	// удалось (повторные сбои подряд не сообщаются). Для уведомлений.
+	// OnWarn — трафик или срок подписки на исходе; о каждой ступени один раз.
+	OnWarn func(name string, w Warning)
 	OnFail func(name string, err error)
 
 	mu  sync.Mutex // одна синхронизация за раз
@@ -126,6 +128,7 @@ func (s *Service) Sync(ctx context.Context, name string) (changed bool, err erro
 	var usage *store.SubUsage
 	answered := false
 	record := func(newETag, notice string, syncErr error) {
+		var warns []Warning
 		_ = s.Store.Update(func(st *store.State) error {
 			x, ok := st.Subs[name]
 			if !ok {
@@ -142,9 +145,15 @@ func (s *Service) Sync(ctx context.Context, name string) (changed bool, err erro
 				x.ETag = newETag
 				x.LastNotice = notice
 			}
+			warns = usageWarnings(&x, s.clock())
 			st.Subs[name] = x
 			return nil
 		})
+		if s.OnWarn != nil {
+			for _, w := range warns {
+				s.OnWarn(name, w)
+			}
+		}
 	}
 
 	cur, rerr := s.Store.ReadProfile(name)

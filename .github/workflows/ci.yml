@@ -35,6 +35,8 @@ jobs:
         run: bash scripts/test-size-budget.sh
       - name: Файлы релиза, SHA256SUMS и BUILD-INFO.json (на подставных архивах)
         run: bash scripts/test-release-assets.sh
+      - name: Версии в Dockerfile.armv5 те же, что в Dockerfile
+        run: bash scripts/test-armv5-pins.sh
       - name: Закрепление базовых образов (скрипт)
         run: bash scripts/test-pin-base-images.sh
       - name: RouterOS app.yaml и store.yaml по схеме
@@ -58,6 +60,7 @@ jobs:
         include:
           - { goarch: arm64, goarm: "", qemu: qemu-aarch64 }
           - { goarch: arm, goarm: "7", qemu: qemu-arm }
+          - { goarch: arm, goarm: "5", qemu: qemu-arm -cpu arm926 } # EN7562CT (hEX refresh)
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
@@ -99,8 +102,21 @@ jobs:
           CGO_ENABLED=0 GOOS=linux go build -trimpath -o awg-go .
           govulncheck -mode=binary awg-go
 
+  ui:
+    # Консоль в настоящем браузере: мастер настройки и все страницы на семи размерах экрана
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+          cache: false
+      - run: pip install --quiet playwright
+      - run: python3 scripts/ui_check.py
+
   image:
-    needs: [test, test-arm, govulncheck]
+    needs: [test, test-arm, govulncheck, ui]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -196,6 +212,8 @@ jobs:
               $t -w -t mangle -A PREROUTING -i tun9 -m conntrack --ctstate NEW -j CONNMARK --set-mark 0x3200006e
               $t -w -t mangle -A OUTPUT -m connmark --mark 0x3200006e -j MARK --set-mark 0x3200006e
               $t -w -t nat -A POSTROUTING -o eth0 -m connmark --mark 0x3200006e -j MASQUERADE
+              n=192.168.0.0/16; [ $t = iptables ] || n=fc00::/7
+              $t -w -N AWG31LAN; $t -w -A AWG31LAN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN; $t -w -A AWG31LAN -d $n -j RETURN; $t -w -A AWG31LAN -j DROP; $t -w -I FORWARD 1 -i tun9 -j AWG31LAN
               $t -w -I INPUT 1 -i tun9 -j AWG31IN; $t -w -I FORWARD 1 -i tun9 -j AWG31IN; $t -w -C AWG31IN -j DROP
             done
             iptables -A FORWARD -j REJECT
@@ -240,11 +258,57 @@ jobs:
           echo "остановка: ${took} с, код $code"
           [ "$took" -lt 15 ] || { echo "контейнер не остановился по SIGTERM" >&2; exit 1; }
 
+  armv5:
+    # Отдельный образ для EN7562CT (hEX refresh, hEX S 2025): тег «<версия>-armv5»
+    needs: [test, test-arm, govulncheck, ui]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Сборка
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile.armv5
+          platforms: linux/arm/v5
+          load: true
+          tags: awg31:armv5
+          cache-from: type=gha,scope=armv5
+          cache-to: type=gha,mode=max,scope=armv5
+      - name: Запуск под эмулятором ARMv5 (консоль, amneziawg-go, остановка)
+        run: |
+          set -eu
+          docker run -d --name v5 --platform linux/arm/v5 --cap-add NET_ADMIN --device /dev/net/tun --sysctl net.ipv4.ip_forward=1 --sysctl net.ipv4.conf.all.src_valid_mark=1 awg31:armv5
+          ok=""
+          for i in $(seq 1 60); do docker exec v5 awgd healthcheck >/dev/null 2>&1 && { ok=1; break; }; sleep 1; done
+          docker logs v5
+          [ -n "$ok" ] || { echo "веб-консоль не ответила" >&2; exit 1; }
+          docker exec v5 sh -c 'du -sh / 2>/dev/null; ip -4 addr show; amneziawg-go --version'
+          docker stop -t 20 v5 >/dev/null
+          code="$(docker inspect -f '{{.State.ExitCode}}' v5)"; echo "код $code"; [ "$code" = 0 ] || [ "$code" = 143 ]
+      - name: Вход в GHCR (только для тегов)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Публикация (только для тегов)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v="$(tr -d ' \n' < VERSION)"; [ "${GITHUB_REF_NAME#v}" = "$v" ]
+          docker buildx build --platform linux/arm/v5 -f Dockerfile.armv5 --build-arg VERSION="$v" --cache-from type=gha,scope=armv5 \
+            -t "ghcr.io/${GITHUB_REPOSITORY}:$v-armv5" --push .
+
   routeros-tars:
     # Офлайн-архивы для MikroTik (/container/add file=...): прикрепляются к релизу.
     # В pull request только собираются: видно, сколько места займёт образ на роутере.
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request'
-    needs: image
+    needs: [image, armv5]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -252,8 +316,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Сборка .tar (arm64, arm/v7, amd64 для CHR)
-        run: scripts/build-routeros.sh linux/arm64 linux/arm/v7 linux/amd64
+      - name: Сборка .tar (arm64, arm/v7, amd64 для CHR, arm/v5 для hEX refresh)
+        run: scripts/build-routeros.sh linux/arm64 linux/arm/v7 linux/amd64 linux/arm/v5
       - name: Крупнейшие файлы образа (чтобы видеть, что выросло)
         run: |
           for t in dist/*.tar; do

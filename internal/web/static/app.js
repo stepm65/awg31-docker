@@ -142,9 +142,9 @@ const I18N = {
     secTunnels: "Туннели", tabProfiles: "Профили", tabGroups: "Группы", tabRules: "Правила",
     tabLists: "Списки и DNS", tabTrace: "Проверка маршрута", tabTraffic: "Трафик и нагрузка", tabMap: "Карта соединений",
     tabState: "Состояние", tabBackup: "Резервные копии", tabAccess: "Доступ", leaveTitle: "Уйти без сохранения?",
-    leaveText: "На этой странице есть несохранённые изменения. Если уйти, они пропадут.", leaveStay: "Остаться", leaveGo: "Уйти", startTitle: "С чего начать",
-    start1: "Добавьте профиль", start1h: "Файл .conf или ссылка подписки из панели AWG Console.", start2: "Настройте роутер", start2h: "Одна команда для терминала RouterOS: маршруты, NAT и выход контейнера в интернет.",
-    start3: "Выберите, что идёт через VPN", start3h: "Правила по сервисам, доменам, странам и устройствам.", startOpen: "Открыть", autostartL: "Включать при старте",
+    leaveText: "На этой странице есть несохранённые изменения. Если уйти, они пропадут.", leaveStay: "Остаться", leaveGo: "Уйти", wzTitle: "Настройка по шагам", wzOpen: "Открыть мастер", wzManual: "Добавить профиль вручную", wzLead: "Мастер проведёт по шагам: туннель, что пускать через VPN, роутер и проверка.", wzClose: "Закрыть мастер", wzBack: "Назад", wzSkip: "Пропустить", wzNext: "Далее", wzDone: "Готово", wzWait: "Подождите…", wzConnect: "Подключить", wzS_tunnel: "Туннель", wzS_rules: "Что через VPN", wzS_router: "Роутер", wzS_check: "Проверка", wzTunT: "Подключите туннель", wzTunH: "Нужна ссылка подписки из панели AWG Console или файл .conf вашего сервера.", wzTunHave: "Туннель уже есть", wzTunHaveH: "Можно идти дальше или добавить ещё один.", wzTunMore: "Добавить ещё", wzURLH: "Конфиг скачается сам и будет обновляться каждые 15 минут.", wzFile: "Выбрать файл", wzTaken: "Профиль {name} уже есть: выберите другое имя", wzNeedURL: "Вставьте ссылку подписки", wzRulT: "Что пускать через VPN", wzRulH: "Это можно изменить в любой момент на странице «Правила».", wzG_pick: "Только выбранное", wzGH_pick: "Остальные сайты открываются напрямую.", wzG_ru: "Всё, кроме российского", wzGH_ru: "Российские сайты и адреса идут напрямую.", wzG_all: "Весь трафик", wzGH_all: "Правила выключены, через VPN идёт всё.", wzRulHave: "Сейчас правил: {n}. Они останутся, новые добавятся в конец.", wzTopicsH: "Отдельные сайты, устройства и другие списки добавляются на странице «Правила».", wzRuH: "Добавится правило «Россия» по спискам Loyalsoldier: домены и IP-адреса.", wzNeedTopic: "Отметьте хотя бы одну тему или выберите другой вариант", wzRosT: "Настройте роутер", wzRosH: "Роутер будет направлять в контейнер только нужные адреса, контейнер сам ведёт их список.", wzRosHAll: "Роутер будет направлять в контейнер весь интернет-трафик сети LAN.", wzRos1: "Скопируйте команды", wzRos1H: "Повторный запуск ничего не портит: существующие правила не дублируются.", wzRos2: "Вставьте их в терминал роутера", wzRos2H: "WinBox → New Terminal. Затем вернитесь сюда и нажмите «Проверить связь».", wzRos2HAll: "WinBox → New Terminal. Затем вернитесь сюда и нажмите «Далее».", wzRosCheck: "Проверить связь", wzHostH: "Адрес роутера со стороны контейнера. Обычно менять не нужно.", wzRosSafe: "Настройки IP → DNS не меняются. Пользователь awg31 входит только с адреса контейнера. Отпечаток сертификата роутера запоминается: подмену контейнер заметит.", wzRosSafeAll: "Настройки IP → DNS не меняются.", wzRosNoTLS: "Роутер не ответил по HTTPS ({err}). Проверьте, что команды выполнены без ошибок. Если служба www-ssl была включена раньше, добавьте в её Available From адрес контейнера.", wzRosHave: "Роутер уже подключён", wzRosHaveH: "Можно идти дальше или настроить связь заново.", wzRosAgain: "Настроить заново", wzChkT: "Проверка", wzCOk: "Всё работает. Откройте нужный сайт с телефона или компьютера в домашней сети.", wzCOkDocker: "Туннель работает.", wzCWait: "Почти готово: проверка обновляется сама.", wzCBad: "Есть, что исправить. Остальное продолжает работать.", wzCTun: "Туннель {name}", wzCTunNo: "Туннеля нет", wzCTunNoH: "Вернитесь к первому шагу или добавьте профиль.", wzCDown: "Туннель остановлен.", wzCHand: "Ждём ответа сервера. Если это длится больше минуты, проверьте конфиг и доступность сервера.", wzCPing: "Сервер отвечает, интернет через туннель есть: {n} мс.", wzCHs: "Сервер ответил {ago}.", wzCRules: "Правила", wzCRulesOk: "Действуют: правил {n}, маршрутов {r}.", wzCRos: "Роутер", wzCRosNo: "Не подключён: контейнер не может заполнять список адресов.", wzCSync: "Первая синхронизация.", wzCRosOk: "{who}, адресов в списке: {n}.", ntEv_subscription_traffic: "Трафик подписки на исходе", ntEv_subscription_expiry: "Срок подписки подходит к концу", netInFree: "все туннели, включая интернет через дом",
+    startTitle: "С чего начать",
+    startOpen: "Открыть", autostartL: "Включать при старте",
     cfgSummary: "Параметры", moreSecurity: "Безопасность ссылки", moreTuning: "Тонкая настройка", moreLimits: "Пределы и адреса",
     subBindShort: "Ссылка привяжется к этому контейнеру при первом запросе.", modeConfH: "Готовый файл от вашего сервера", modeSubH: "Ссылка из AWG Console, обновляется сама", accSession: "Сеанс",
     foInterval1: "Проверка", foTuneSum: "Проверка раз в {a} с, сбой после {b} неудач, пауза {c} с", grpNameHint: "В правилах пишется как PROXY@{name}.", grpHashNow: "Соединения распределяются {v}.",
@@ -404,7 +404,7 @@ const I18N = {
     grpMakePrimary: "Сделать основной", grpDeleteGroup: "Удалить группу",
     foNoteGroup: "Основной — группа «{name}»: переключение по списку приоритета не выполняется, участников группа проверяет и выводит из маршрута сама.",
     netTitle: "Сеть", netGateway: "Режим шлюза", netLan: "LAN-интерфейс", netKill: "Kill switch", netIPv6: "IPv6 в туннеле", netTable: "Таблица маршрутов",
-    toolBackupDone: "Копия сохранена", netInbound: "Доступ к домашней сети", netInHint: "Включите, если заходите через этот VPN на устройства и подсети дома. Они увидят адрес контейнера, а сервер VPN сможет открывать их и эту консоль. Выключено: из туннеля проходят только ответы на ваши соединения.", netInLocked: "Задано для всех туннелей переменной AWG_TUNNEL_INBOUND.", netInOn: "{name}: доступ к домашней сети открыт.", netInOff: "{name}: доступ к домашней сети закрыт.", netInTitle: "Доступ через туннель", netInNone: "закрыт для всех туннелей", netInAll: "открыт для всех туннелей", sumInbound: "Соединения из туннеля не закрыты", sumInFail: "Доступ через туннель может не работать",
+    toolBackupDone: "Копия сохранена", netInbound: "Доступ к домашней сети", netInHint: "Включите, если заходите через этот VPN на устройства и подсети дома. Они увидят адрес контейнера, а сервер VPN сможет открывать их и эту консоль, но не выйдет в интернет через ваш дом. Выключено: из туннеля проходят только ответы на ваши соединения.", netInLocked: "Задано для всех туннелей переменной AWG_TUNNEL_INBOUND.", netInOn: "{name}: доступ к домашней сети открыт.", netInOff: "{name}: доступ к домашней сети закрыт.", netInTitle: "Доступ через туннель", netInNone: "закрыт для всех туннелей", netInAll: "открыт для всех туннелей", sumInbound: "Соединения из туннеля не закрыты", sumInFail: "Доступ через туннель может не работать",
     netKillErr: "не включён", netOn: "включён", netOff: "выключен", netHint: "Задаётся переменными AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH и AWG_ENABLE_IPV6. При kill switch трафик LAN без туннеля отбрасывается.",
     aboutTitle: "О контейнере", aboutUser: "Администратор",
     aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
@@ -459,9 +459,9 @@ const I18N = {
     secTunnels: "Tunnels", tabProfiles: "Profiles", tabGroups: "Groups", tabRules: "Rules",
     tabLists: "Lists and DNS", tabTrace: "Route check", tabTraffic: "Traffic and load", tabMap: "Connection map",
     tabState: "Status", tabBackup: "Backups", tabAccess: "Access", leaveTitle: "Leave without saving?",
-    leaveText: "This page has unsaved changes. They will be lost if you leave.", leaveStay: "Stay", leaveGo: "Leave", startTitle: "Getting started",
-    start1: "Add a profile", start1h: "A .conf file or a subscription link from AWG Console.", start2: "Set up the router", start2h: "One RouterOS terminal command: routes, NAT and internet access for the container.",
-    start3: "Choose what goes through the VPN", start3h: "Rules by service, domain, country and device.", startOpen: "Open", autostartL: "Start with the container",
+    leaveText: "This page has unsaved changes. They will be lost if you leave.", leaveStay: "Stay", leaveGo: "Leave", wzTitle: "Step-by-step setup", wzOpen: "Open the wizard", wzManual: "Add a profile manually", wzLead: "The wizard takes you through the tunnel, what goes through the VPN, the router and a final check.", wzClose: "Close the wizard", wzBack: "Back", wzSkip: "Skip", wzNext: "Next", wzDone: "Done", wzWait: "Please wait…", wzConnect: "Connect", wzS_tunnel: "Tunnel", wzS_rules: "What uses the VPN", wzS_router: "Router", wzS_check: "Check", wzTunT: "Connect a tunnel", wzTunH: "You need a subscription link from AWG Console or a .conf file of your server.", wzTunHave: "You already have a tunnel", wzTunHaveH: "Go on, or add another one.", wzTunMore: "Add another", wzURLH: "The config is downloaded automatically and refreshed every 15 minutes.", wzFile: "Choose a file", wzTaken: "Profile {name} already exists: choose another name", wzNeedURL: "Paste the subscription link", wzRulT: "What should use the VPN", wzRulH: "You can change this at any time on the Rules page.", wzG_pick: "Only what I choose", wzGH_pick: "Other sites open directly.", wzG_ru: "Everything except Russian sites", wzGH_ru: "Russian sites and addresses go directly.", wzG_all: "All traffic", wzGH_all: "Rules are off, everything goes through the VPN.", wzRulHave: "Existing rules: {n}. They stay, new ones are added at the end.", wzTopicsH: "Single sites, devices and other lists are added on the Rules page.", wzRuH: "A “Russia” rule is added from the Loyalsoldier lists: domains and IP addresses.", wzNeedTopic: "Pick at least one topic or choose another option", wzRosT: "Set up the router", wzRosH: "The router sends only the needed addresses to the container, and the container keeps the list.", wzRosHAll: "The router sends all internet traffic of the LAN to the container.", wzRos1: "Copy the commands", wzRos1H: "Running them again is safe: existing rules are not duplicated.", wzRos2: "Paste them into the router terminal", wzRos2H: "WinBox → New Terminal. Then come back and press “Check the link”.", wzRos2HAll: "WinBox → New Terminal. Then come back and press “Next”.", wzRosCheck: "Check the link", wzHostH: "The router address as the container sees it. Usually no change is needed.", wzRosSafe: "IP → DNS settings are not changed. User awg31 can sign in only from the container address. The router certificate fingerprint is remembered, so a substitution is noticed.", wzRosSafeAll: "IP → DNS settings are not changed.", wzRosNoTLS: "The router did not answer over HTTPS ({err}). Check that the commands ran without errors. If the www-ssl service was already on, add the container address to its Available From.", wzRosHave: "The router is already connected", wzRosHaveH: "Go on, or set up the link again.", wzRosAgain: "Set up again", wzChkT: "Check", wzCOk: "Everything works. Open a site from a phone or computer in your home network.", wzCOkDocker: "The tunnel works.", wzCWait: "Almost there: this page updates itself.", wzCBad: "Something needs fixing. The rest keeps working.", wzCTun: "Tunnel {name}", wzCTunNo: "No tunnel", wzCTunNoH: "Go back to the first step or add a profile.", wzCDown: "The tunnel is stopped.", wzCHand: "Waiting for the server. If it takes over a minute, check the config and whether the server is reachable.", wzCPing: "The server answers and the internet works through the tunnel: {n} ms.", wzCHs: "The server answered {ago}.", wzCRules: "Rules", wzCRulesOk: "Active: {n} rules, {r} routes.", wzCRos: "Router", wzCRosNo: "Not connected: the container cannot fill the address list.", wzCSync: "First synchronisation.", wzCRosOk: "{who}, addresses in the list: {n}.", ntEv_subscription_traffic: "Subscription traffic is running out", ntEv_subscription_expiry: "Subscription is about to expire", netInFree: "all tunnels, including internet through home",
+    startTitle: "Getting started",
+    startOpen: "Open", autostartL: "Start with the container",
     cfgSummary: "Parameters", moreSecurity: "Link security", moreTuning: "Fine tuning", moreLimits: "Limits and addresses",
     subBindShort: "The link binds to this container on the first request.", modeConfH: "A ready file from your server", modeSubH: "A link from AWG Console, updates itself", accSession: "Session",
     foInterval1: "Check", foTuneSum: "Check every {a} s, failure after {b} misses, pause {c} s", grpNameHint: "Used in rules as PROXY@{name}.", grpHashNow: "Connections are distributed {v}.",
@@ -713,7 +713,7 @@ const I18N = {
     grpMakePrimary: "Make primary", grpDeleteGroup: "Delete group",
     foNoteGroup: "The primary is the group \"{name}\": the priority list is not used for switching, the group checks its members and drops failed ones from the route itself.",
     netTitle: "Network", netGateway: "Gateway mode", netLan: "LAN interface", netKill: "Kill switch", netIPv6: "IPv6 in the tunnel", netTable: "Routing table",
-    toolBackupDone: "Backup saved", netInbound: "Access to the home network", netInHint: "Turn on if you reach devices and subnets at home through this VPN. They will see the container address, and the VPN server can open them and this console too. Off: only replies to your own connections pass.", netInLocked: "Set for all tunnels by the AWG_TUNNEL_INBOUND variable.", netInOn: "{name}: access to the home network is open.", netInOff: "{name}: access to the home network is closed.", netInTitle: "Access through the tunnel", netInNone: "closed for all tunnels", netInAll: "open for all tunnels", sumInbound: "Connections from the tunnel are not blocked", sumInFail: "Access through the tunnel may not work",
+    toolBackupDone: "Backup saved", netInbound: "Access to the home network", netInHint: "Turn on if you reach devices and subnets at home through this VPN. They will see the container address, and the VPN server can open them and this console too, but cannot reach the internet through your home. Off: only replies to your own connections pass.", netInLocked: "Set for all tunnels by the AWG_TUNNEL_INBOUND variable.", netInOn: "{name}: access to the home network is open.", netInOff: "{name}: access to the home network is closed.", netInTitle: "Access through the tunnel", netInNone: "closed for all tunnels", netInAll: "open for all tunnels", sumInbound: "Connections from the tunnel are not blocked", sumInFail: "Access through the tunnel may not work",
     netKillErr: "not active", netOn: "on", netOff: "off", netHint: "Set by AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH and AWG_ENABLE_IPV6. With the kill switch on, LAN traffic is dropped while no tunnel is up.",
     aboutTitle: "About the container", aboutUser: "Administrator",
     aboutTls: "Connection", tlsOk: "protected by TLS", tlsNo: "no TLS: do not expose this port to a network", 
@@ -862,7 +862,7 @@ function announce(text) { if (live.textContent !== text) live.textContent = text
 
 function say(kind, text) { S.flash = { kind, text }; }
 
-const PAGES = ["profiles", "new", "failover", "groups", "policy", "devices", "lists", "trace", "monitor", "map", "router", "maintenance", "backup", "notify", "log", "access"];
+const PAGES = ["start", "profiles", "new", "failover", "groups", "policy", "devices", "lists", "trace", "monitor", "map", "router", "maintenance", "backup", "notify", "log", "access"];
 const SUBS = { lists: ["geo", "extra", "bgp", "dns"], router: ["state", "connect", "sync", "setup"] };
 function parseRoute(hash) {
   const parts = (hash || location.hash || "#/").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
@@ -883,6 +883,7 @@ function enterPage(page) {
   if (page === "groups") { S.grpEdit = null; loadGroups(true); }
   if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; S.bgpEdit = null; S.bgpSel = null; loadBGP(true); loadPolicy(true); }
   if (page === "router") { S.rosEdit = null; loadRouter(true); }
+  if (page === "start") { S.wz = null; S.polEdit = null; loadPolicy(true); S.rosEdit = null; loadRouter(true); }
   if (page === "notify") { S.ntEdit = null; loadNotify(true); }
   if (page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
   if (page === "trace") { S.toolTest = null; loadDevices(true); }
@@ -942,7 +943,7 @@ async function refresh(quiet) {
 async function boot() {
   try { S.auth = await api("GET", "/api/auth/status"); } catch (e) { S.auth = { configured: true, authenticated: false }; S.authError = e.message; }
   S.route = parseRoute();
-  if (S.auth.authenticated) await refresh(); else render();
+  if (S.auth.authenticated) { await refresh(); wizardAuto(); } else render();
   if (S.auth.authenticated) render();
 }
 
@@ -1018,7 +1019,7 @@ function renderMain() {
   if (!mainEl) return;
   const r = S.route;
   const pages = { overview: pageOverview, profiles: pageProfiles, profile: pageProfile, new: pageNew, failover: pageFailover, groups: pageGroups, policy: pagePolicy, devices: pageDevices, lists: pageLists, trace: pageTrace,
-    monitor: pageMonitor, map: pageMap, router: pageRouter, maintenance: pageMaintenance, backup: pageBackup, notify: pageNotify, log: pageLog, access: pageAccess };
+    start: pageStart, monitor: pageMonitor, map: pageMap, router: pageRouter, maintenance: pageMaintenance, backup: pageBackup, notify: pageNotify, log: pageLog, access: pageAccess };
   mainEl.replaceChildren(h("div", { id: "flash-slot" }, flashBox()), pages[r.page](r));
   // Вкладки на узком экране прокручиваются: активная должна быть видна.
   for (const a of mainEl.querySelectorAll('.tabs [aria-current="page"], .rail [aria-current="page"]')) {
@@ -1313,14 +1314,9 @@ function pageOverview() {
     factStrip([rt ? [t("ovModel"), rt.model || "—"] : [t("ovArch"), sysm.goarch || "—"], ["RouterOS", rt ? String(rt.version || "—").split(" ")[0] : t("ovRosOff")], [t("ovAppVer"), sysm.version || "—"], [t("factUptime"), fmtDur(upt)]]),
     list.length ? overviewCards(list) : null);
 }
-// Пустой контейнер: три шага вместо пустых карточек. Кнопка «Добавить профиль» на странице одна.
+// Пустой контейнер: вместо пустых карточек — мастер настройки.
 function startPanel() {
-  const net = (S.data && S.data.network) || {};
-  const step = (n, title, hint, action) => h("li", {}, h("span", { class: "step-n" }, n), h("div", {}, h("b", {}, title), h("p", { class: "hint" }, hint)), action);
-  return panel({ title: t("startTitle") }, h("ol", { class: "steps" },
-    step("1", t("start1"), t("start1h"), h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus", 16), t("addProfile"))),
-    net.gateway && step("2", t("start2"), t("start2h"), h("a", { class: "btn btn-secondary", href: "#/router/setup" }, t("startOpen"))),
-    step(net.gateway ? "3" : "2", t("start3"), t("start3h"), h("a", { class: "btn btn-secondary", href: "#/policy" }, t("startOpen")))));
+  return panel({ title: t("startTitle"), hint: t("wzLead"), actions: [h("a", { class: "btn btn-secondary", href: "#/new" }, t("wzManual")), h("a", { class: "btn btn-primary", href: "#/start" }, icon("arrow", 16), t("wzOpen"))] });
 }
 
 // «Обзор»: трафик, туннели и группы, правила и устройства по соединениям.
@@ -1661,8 +1657,8 @@ function pageMaintenance() {
       defs([t("version"), "v" + ((S.data && S.data.version) || "—")], u && [t("upLatest"), u.latest ? "v" + u.latest : "—", u.checked_at ? fmtDate(u.checked_at) : null],
         rt && rt.ct_size ? [t("ovCtSize"), fmtBytes(rt.ct_size)] : null, hs.disk_total ? [t("ovDisk"), t("ovDiskFree", { free: fmtBytes(hs.disk_free), total: fmtBytes(hs.disk_total) })] : null),
       u && rows(null, row("up-on", t("upToggle"), u.locked ? t("upLocked") : t("upToggleHint"), sw("up-on", u.enabled, (on) => act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")), { "data-nodirty": "", disabled: u.locked || S.busy })))),
-    panel({ title: t("netTitle"), hint: t("netHint") }, defs([t("netGateway"), onOff(n.gateway)], [t("netLan"), n.lan_iface || "—"], [t("netKill"), n.error ? t("netKillErr") + ": " + n.error : onOff(n.kill_switch)],
-      n.gateway && [t("netInbound"), ((x) => n.inbound_locked ? t(x.length ? "netInAll" : "netInNone") : x.join(", ") || t("netInNone"))(profiles().filter((p) => p.inbound && !p.server).map((p) => p.name))],
+    panel({ title: t("netTitle"), hint: t("netHint"), actions: h("a", { class: "btn btn-secondary", href: "#/start" }, icon("wrench", 16), t("wzOpen")) }, defs([t("netGateway"), onOff(n.gateway)], [t("netLan"), n.lan_iface || "—"], [t("netKill"), n.error ? t("netKillErr") + ": " + n.error : onOff(n.kill_switch)],
+      n.gateway && [t("netInbound"), ((x) => n.inbound_locked ? t(!x.length ? "netInNone" : n.inbound_all ? "netInFree" : "netInAll") : x.join(", ") || t("netInNone"))(profiles().filter((p) => p.inbound && !p.server).map((p) => p.name))],
       [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"])));
 }
 function pageAccess() {
@@ -2750,7 +2746,7 @@ async function loadPolicy(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (onPage("policy", "lists") && !S.dirty && !S.busy && !interacting()) renderMain();
+  if (onPage("policy", "lists", "start") && !S.dirty && !S.busy && !interacting()) renderMain();
   if (S.pol && S.pol.geo_busy && onPage("policy", "lists")) { clearTimeout(S.geoTimer); S.geoTimer = setTimeout(() => { if (!S.busy && !S.dirty) loadPolicy(true); }, 1500); }
 }
 
@@ -3388,7 +3384,7 @@ async function loadRouter(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (onPage("router") && !S.dirty && !S.busy && !interacting()) renderMain();
+  if (onPage("router", "start") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 
 const rosHost = (ed) => { const m = /^https?:\/\/(\d+(?:\.\d+){3})/.exec(ed.url || ""); return m ? m[1] : ""; };
@@ -3513,8 +3509,217 @@ function rosSetupPanel(v, sv, st) {
     bad, pre, h("p", { class: "hint" }, t("rosSetupNote")));
 }
 
+/* ---------- мастер первой настройки ---------- */
+const WZ_OFF = "awg31_wizard_off";
+function wizardOff() { try { localStorage.setItem(WZ_OFF, "1"); } catch (_) { /* хранилище закрыто */ } }
+// После первого входа мастер открывается сам; закрытый человеком больше не навязывается.
+function wizardAuto() {
+  let off = false;
+  try { off = localStorage.getItem(WZ_OFF) === "1"; } catch (_) { /* хранилище закрыто */ }
+  if (!off && S.data && !profiles().length && onPage("overview")) { history.replaceState(null, "", "#/start"); S.route = parseRoute(); enterPage("start"); }
+}
+// Пароль для пользователя awg31 на роутере: человеку его придумывать и помнить незачем.
+function wizardPass() {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", out = [];
+  while (out.length < 24) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 228 && out.length < 24) out.push(abc[b % 57]);
+  return out.join("");
+}
+// Шаги: в обычном Docker (не шлюз) правил и роутера нет.
+function wizardSteps() {
+  const n = (S.data && S.data.network) || {};
+  return n.gateway ? ["tunnel", "rules", "router", "check"] : ["tunnel", "check"];
+}
+const wzClients = () => profiles().filter((p) => !p.server);
+function wizardState() {
+  if (S.wz) return S.wz;
+  const list = wzClients();
+  S.wz = { step: list.length ? "rules" : "tunnel", mode: "sub", name: "", conf: "", url: "", file: "", goal: "", topics: [], pass: "", host: "", linked: false, error: "" };
+  if (!wizardSteps().includes(S.wz.step)) S.wz.step = "check";
+  return S.wz;
+}
+function wizardGo(step) { const w = wizardState(); w.step = step; w.error = ""; S.dirty = false; renderMain(); const el = document.getElementById("wz-title"); if (el) el.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+const wzNext = (d) => { const a = wizardSteps(); return a[a.indexOf(wizardState().step) + d]; };
+// Действие шага: ошибка остаётся на шаге, введённое не теряется.
+async function wizardRun(fn, next) {
+  const w = wizardState();
+  if (S.busy) return;
+  S.busy = true; w.error = ""; w.wait = true; renderMain();
+  try { await fn(); } catch (e) {
+    S.busy = false; w.wait = false;
+    if (e.status === 401) { S.auth = { configured: true, authenticated: false }; render(); return; }
+    w.error = e.message; renderMain(); return;
+  }
+  S.busy = false; w.wait = false; S.dirty = false;
+  await refresh(true);
+  if (next) wizardGo(next); else renderMain();
+}
+
+function pageStart() {
+  const w = wizardState(), steps = wizardSteps(), at = steps.indexOf(w.step), last = at === steps.length - 1;
+  const leave = () => { wizardOff(); S.wz = null; go("/"); };
+  const body = { tunnel: wizardTunnel, rules: wizardRules, router: wizardRouter, check: wizardCheck }[w.step](w);
+  const done = (k) => (k === "tunnel" ? wzClients().length > 0 : steps.indexOf(k) < at);
+  return h("div", { class: "stack wz" }, heading(t("console"), t("wzTitle"), null, h("button", { class: "btn btn-secondary", type: "button", onclick: leave }, icon("x", 16), t("wzClose"))),
+    h("ol", { class: "wz-steps", "aria-label": t("wzTitle") }, steps.map((k, i) => h("li", { class: i === at ? "is-cur" : done(k) ? "is-done" : "", "aria-current": i === at ? "step" : null },
+      h("span", { class: "step-n" }, done(k) && i !== at ? icon("check", 16) : String(i + 1)), h("span", {}, t("wzS_" + k))))),
+    h("section", { class: "card pnl" }, h("div", { class: "pnl-head" }, h("div", { class: "pnl-t" }, h("h2", { id: "wz-title", tabindex: "-1" }, body.title), h("p", { class: "hint" }, body.hint))),
+      w.error && note("error", w.error), body.content,
+      h("div", { class: "actions form-actions" }, at > 0 && h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: () => wizardGo(wzNext(-1)) }, t("wzBack")),
+        body.skip && h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: () => wizardGo(wzNext(1)) }, t("wzSkip")),
+        h("button", { class: "btn btn-primary", type: "button", id: "wz-next", disabled: S.busy || body.blocked, onclick: last ? leave : body.next }, icon(last ? "check" : "arrow", 16), w.wait ? t("wzWait") : last ? t("wzDone") : body.label || t("wzNext")))));
+}
+
+function wizardTunnel(w) {
+  const have = wzClients(), taken = profiles().map((p) => p.name);
+  if (have.length && !w.more) {
+    return { title: t("wzTunHave"), hint: t("wzTunHaveH"), next: () => wizardGo(wzNext(1)),
+      content: h("ul", { class: "wz-checks" }, have.map((p) => wzLine(...wzTunnelState(p))), h("li", { class: "wz-add" }, h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => { w.more = true; renderMain(); } }, icon("plus", 16), t("wzTunMore")))) };
+  }
+  if (!w.name) { let i = 0; while (taken.includes("awg" + i)) i++; w.name = "awg" + i; }
+  const pick = (id, ico) => h("button", { type: "button", class: "pick", "aria-pressed": String(w.mode === id), onclick: () => { w.mode = id; renderMain(); } }, icon(ico, 20), h("span", {}, h("b", {}, t(id === "sub" ? "modeSub" : "modeConf")), h("small", {}, t(id === "sub" ? "modeSubH" : "modeConfH"))));
+  const inp = (id, key, o) => h("input", { id, "data-nodirty": "", value: w[key], autocomplete: "off", spellcheck: "false", oninput: (e) => { w[key] = e.target.value; }, ...o });
+  const area = h("textarea", { id: "wz-conf", "data-nodirty": "", spellcheck: "false", autocomplete: "off", placeholder: t("cfgPlaceholder"), oninput: (e) => { w.conf = e.target.value; } }, w.conf);
+  const file = h("input", { type: "file", id: "wz-file", hidden: true, accept: ".conf,text/plain", "data-nodirty": "", onchange: async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 64 * 1024) { w.error = t("toolTooBig"); renderMain(); return; }
+    w.conf = await f.text(); w.error = ""; const n = f.name.replace(/\.conf$/i, "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 15); if (n && !taken.includes(n)) w.name = n;
+    renderMain();
+  } });
+  const create = () => wizardRun(async () => {
+    const name = w.name.trim(), enc = encodeURIComponent(name);
+    if (!name) throw new Error(t("needName"));
+    if (taken.includes(name) && name !== w.made) throw new Error(t("wzTaken", { name }));
+    w.made = name; // повтор после ошибки правит тот же профиль, а не заводит второй
+    if (w.mode === "sub") {
+      if (!w.url.trim()) throw new Error(t("wzNeedURL"));
+      await api("PUT", "/api/subscriptions/" + enc, { url: w.url.trim(), interval_min: 15 });
+      await api("POST", "/api/subscriptions/" + enc + "/sync");
+    } else {
+      if (!w.conf.trim()) throw new Error(t("cfgEmpty"));
+      await api("PUT", "/api/profiles/" + enc, { content: w.conf });
+    }
+    try { await api("POST", "/api/profiles/" + enc + "/up"); } catch (e) { if (e.status !== 409) throw e; } // 409 — уже поднят
+    w.conf = w.url = w.name = w.made = ""; w.more = false;
+  }, wzNext(1));
+  return { title: t("wzTunT"), hint: t("wzTunH"), next: create, label: t("wzConnect"),
+    content: [h("div", { class: "picks", role: "group", "aria-label": t("newSub") }, pick("sub", "link"), pick("conf", "file")),
+      rows(null, w.mode === "sub" && row("wz-url", t("subUrl"), t("wzURLH"), inp("wz-url", "url", { type: "url", placeholder: t("subUrlNew") })), row("wz-name", t("profileName"), t("nameHint"), inp("wz-name", "name", { class: "mono", maxlength: "15" }))),
+      w.mode === "conf" && h("div", { class: "field" }, h("div", { class: "wz-lab" }, h("label", { for: "wz-conf" }, ".conf"), file, h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => file.click() }, icon("upload", 16), t("wzFile"))), area)] };
+}
+
+const WZ_RU = "#@ Россия | ru\nDIRECT geosite:loyalsoldier:category-ru\nDIRECT geoip:loyalsoldier:ru\n";
+const wzTopicRule = (k) => "#@ " + topicName(k) + "\nPROXY geosite:iplist:" + k + "\nPROXY geoip:iplist:" + k + "\n";
+function wizardRules(w) {
+  if (!S.pol) return { title: t("wzRulT"), hint: t("wzRulH"), blocked: true, content: h("div", { class: "loading" }, t("loading")) };
+  const cur = S.pol.settings, text = cur.rules || "", count = RULES.blocks(RULES.parse(text)).length;
+  if (!w.goal) w.goal = !cur.enabled ? (count ? "pick" : "") : cur.default_action === "proxy" ? "ru" : "pick";
+  const has = (k) => text.includes("geosite:iplist:" + k + "\n") || text.endsWith("geosite:iplist:" + k);
+  const goal = (id, ico) => h("button", { type: "button", class: "pick", "aria-pressed": String(w.goal === id), onclick: () => { w.goal = id; w.error = ""; renderMain(); } }, icon(ico, 20), h("span", {}, h("b", {}, t("wzG_" + id)), h("small", {}, t("wzGH_" + id))));
+  const add = w.goal === "pick" ? w.topics.filter((k) => !has(k)) : [];
+  const save = () => {
+    if (w.goal === "pick" && !add.length && !count) { w.error = t("wzNeedTopic"); renderMain(); return; }
+    wizardRun(async () => {
+      let rules = text;
+      const glue = (x) => { rules = (rules.trim() ? rules.replace(/\n*$/, "\n\n") : "") + x; };
+      add.forEach((k) => glue(wzTopicRule(k)));
+      if (w.goal === "ru" && !/^\s*DIRECT(@\S+)?\s+geoip:(\w+:)?ru\s*$/m.test(rules)) glue(WZ_RU);
+      const r = await api("PUT", "/api/policy", { ...cur, rules, enabled: w.goal !== "all", default_action: w.goal === "ru" ? "proxy" : w.goal === "pick" ? "direct" : cur.default_action });
+      S.pol = r; S.polEdit = null; w.topics = [];
+    }, wzNext(1));
+  };
+  return { title: t("wzRulT"), hint: t("wzRulH"), next: save, blocked: !w.goal, skip: count > 0, content: [
+    h("div", { class: "picks wz-goals", role: "group", "aria-label": t("wzRulT") }, goal("pick", "filter"), goal("ru", "route"), goal("all", "shield")),
+    count > 0 && note("info", t("wzRulHave", { n: count })),
+    w.goal === "pick" && h("div", { class: "wz-topics", role: "group", "aria-label": t("pkTopics") }, Object.keys(SVC.topics).filter((k) => k !== "porn" && k !== "casino").map((k) => {
+      const old = has(k), on = old || w.topics.includes(k);
+      return h("button", { type: "button", class: "pk-item", "aria-pressed": String(on), disabled: old, "data-key": k, onclick: () => { w.topics = on ? w.topics.filter((x) => x !== k) : [...w.topics, k]; renderMain(); const el = document.querySelector('.wz-topics [data-key="' + k + '"]'); if (el) el.focus(); } },
+        rtTile(tagTile(k, topicName(k), SVC.icons[k] ? { icon: k, id: "" } : null, "iplist")), h("span", { class: "pk-name" }, h("span", {}, topicName(k)), old && h("small", {}, t("pkInRules"))), h("span", { class: "pk-mark" }, on && icon("check", 14)));
+    })),
+    w.goal === "pick" && h("p", { class: "hint" }, t("wzTopicsH")), w.goal === "ru" && h("p", { class: "hint" }, t("wzRuH"))] };
+}
+
+// Роутер посылает в контейнер либо только адреса из списка, либо весь трафик сети.
+const wzAll = () => { const c = (S.pol && S.pol.settings) || {}; return !c.enabled || c.default_action === "proxy"; };
+function wizardRosCmd(w) {
+  const v = S.ros, sv = v.settings || {}, st = v.status || {}, q = JSON.stringify;
+  const setup = rosFetchCmd(v.setup, sv, st, { all: wzAll(), iif: "" });
+  if (wzAll()) return setup;
+  const cip = st.container_ip || (v.setup && !/^(127\.|\[|localhost)/.test(v.setup.addr) ? v.setup.addr.replace(/:\d+$/, "") : "") || "192.168.253.2", crt = "awg31-www";
+  return [":if ([:len [/user/group/find name=awg31]] = 0) do={ /user/group/add name=awg31 policy=read,write,api,rest-api }",
+    ":if ([:len [/user/find name=awg31]] = 0) do={ /user/add name=awg31 group=awg31 address=" + cip + "/32 password=" + q(w.pass) + " } else={ /user/set [/user/find name=awg31] group=awg31 address=" + cip + "/32 password=" + q(w.pass) + " }",
+    ":if ([:len [/certificate/find name=" + crt + "]] = 0) do={ /certificate/add name=" + crt + " common-name=router days-valid=3650; /certificate/sign " + crt + " }",
+    // уже включённую службу не трогаем: у неё могут быть свой сертификат и список адресов
+    ":if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=" + crt + " address=" + cip + "/32 disabled=no }",
+    setup].join("\n");
+}
+function wizardRouter(w) {
+  const all = wzAll();
+  if (!S.ros || !S.pol) return { title: t("wzRosT"), hint: t("wzRosH"), blocked: true, content: h("div", { class: "loading" }, t("loading")) };
+  if (!w.pass) w.pass = wizardPass();
+  const sv = S.ros.settings || {}, linked = sv.mode !== "off" && sv.pass_set;
+  if (!w.host) w.host = "https://" + (S.ros.router_ip || rosHost(sv) || "192.168.253.1");
+  if (linked && !all && !w.again) {
+    return { title: t("wzRosHave"), hint: t("wzRosHaveH"), next: () => wizardGo(wzNext(1)),
+      content: h("ul", { class: "wz-checks" }, wzLine(...wzRouterState()), h("li", { class: "wz-add" }, h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => { w.again = true; renderMain(); } }, icon("restart", 16), t("wzRosAgain")))) };
+  }
+  const cmd = wizardRosCmd(w), pre = h("pre", { class: "code", id: "wz-cmd" }, cmd);
+  const copy = async () => { const ok = await copyText(cmd, pre); say(ok ? "ok" : "error", t(ok ? "rosSetupCopied" : "rosSetupCopyFail")); renderFlash(); };
+  const link = () => wizardRun(async () => {
+    const url = w.host.trim().replace(/\/+$/, ""), base = { ...sv, url, user: "awg31", pass: w.pass, insecure: false };
+    delete base.pass_set;
+    let pin;
+    try { pin = (await api("POST", "/api/router/pin", { url })).pin; } catch (e) { if (e.status === 401) throw e; throw new Error(t("wzRosNoTLS", { err: e.message })); }
+    base.pin_sha256 = pin;
+    await api("POST", "/api/router/test", base);
+    S.ros = await api("PUT", "/api/router", { ...base, mode: "address_list" });
+    S.rosEdit = null; w.again = false;
+  }, wzNext(1));
+  return { title: t("wzRosT"), hint: t(all ? "wzRosHAll" : "wzRosH"), next: all ? () => wizardGo(wzNext(1)) : link, label: all ? "" : t("wzRosCheck"), skip: !all, content: [
+    h("ol", { class: "steps wz-how" }, [["1", t("wzRos1"), t("wzRos1H")], ["2", t("wzRos2"), t(all ? "wzRos2HAll" : "wzRos2H")]].map(([n, a, b]) => h("li", {}, h("span", { class: "step-n" }, n), h("div", {}, h("b", {}, a), h("p", { class: "hint" }, b)), n === "1" && h("button", { class: "btn btn-secondary", type: "button", id: "wz-copy", onclick: copy }, icon("copy", 16), t("rosSetupCopy"))))),
+    pre, !all && rows(null, row("wz-host", t("rosURL"), t("wzHostH"), h("input", { id: "wz-host", class: "mono", "data-nodirty": "", value: w.host, autocomplete: "off", spellcheck: "false", oninput: (e) => { w.host = e.target.value; } }))),
+    h("p", { class: "info-line" }, icon("lock", 16), h("span", {}, t(all ? "wzRosSafeAll" : "wzRosSafe")))] };
+}
+
+// Строка проверки: [состояние ok|wait|bad, название, пояснение, ссылка]
+function wzLine(state, title, text, href) {
+  return h("li", { class: "is-" + state }, h("span", { class: "wz-ico" }, state === "wait" ? h("i", { class: "wz-spin" }) : icon(state === "ok" ? "check" : "alert", 16)),
+    h("div", {}, h("b", {}, title), h("p", { class: "hint" }, text)), href && state !== "ok" && h("a", { class: "btn btn-secondary btn-small", href }, t("startOpen")));
+}
+function wzTunnelState(p) {
+  const a = agg(p), url = "#/p/" + encodeURIComponent(p.name), title = t("wzCTun", { name: p.name });
+  if (!p.up) return ["bad", title, t("wzCDown"), url];
+  if (!a.hs) return ["wait", title, t("wzCHand"), url];
+  return p.ping_ms ? ["ok", title, t("wzCPing", { n: p.ping_ms })] : ["ok", title, t("wzCHs", { ago: fmtAgo(a.hs) })];
+}
+function wzRouterState() {
+  const v = S.ros || {}, st = v.status || {}, sv = v.settings || {}, title = t("wzCRos");
+  if (sv.mode === "off" || !sv.pass_set) return ["bad", title, t("wzCRosNo"), "#/router/connect"];
+  if (st.last_error) return ["bad", title, st.last_error, "#/router/state"];
+  if (st.fill) return ["wait", title, t("rosFill", { a: fmtNum(st.fill.done), b: fmtNum(st.fill.total) })];
+  if (!st.router) return ["wait", title, t("wzCSync")];
+  return ["ok", title, t("wzCRosOk", { who: st.router, n: fmtNum((st.static || 0) + (st.dynamic || 0)) })];
+}
+function wizardCheck(w) {
+  const net = (S.data && S.data.network) || {}, lines = [], list = wzClients();
+  if (!list.length) lines.push(["bad", t("wzCTunNo"), t("wzCTunNoH"), "#/new"]);
+  list.forEach((p) => lines.push(wzTunnelState(p)));
+  if (net.gateway && S.pol) {
+    const c = S.pol.settings, st = S.pol.stats || {}, err = (S.pol.geo_sources || []).find((x) => x.error && x.used);
+    if (!c.enabled) lines.push(["ok", t("wzCRules"), t("wzGH_all")]);
+    else if (st.last_error) lines.push(["bad", t("wzCRules"), st.last_error, "#/policy"]);
+    else if (S.pol.geo_busy) lines.push(["wait", t("wzCRules"), t("geoBusyNote")]);
+    else if (err) lines.push(["bad", t("wzCRules"), geoName(err.tag) + ": " + err.error, "#/lists/geo"]);
+    else lines.push(["ok", t("wzCRules"), t("wzCRulesOk", { n: st.rules || 0, r: fmtNum(st.routes || 0) })]);
+  }
+  if (net.gateway && S.ros && !wzAll()) lines.push(wzRouterState());
+  const bad = lines.some((x) => x[0] === "bad"), wait = lines.some((x) => x[0] === "wait");
+  const text = t(bad ? "wzCBad" : wait ? "wzCWait" : net.gateway ? "wzCOk" : "wzCOkDocker");
+  announce(text);
+  return { title: t("wzChkT"), hint: text, content: h("ul", { class: "wz-checks" }, lines.map((x) => wzLine(...x))) };
+}
+
 /* ---------- уведомления о событиях ---------- */
-const NT_EVENTS = ["tunnel_down", "tunnel_up", "failover_switch", "no_tunnels", "subscription_error", "geo_error", "new_version"];
+const NT_EVENTS = ["tunnel_down", "tunnel_up", "failover_switch", "no_tunnels", "subscription_error", "subscription_traffic", "subscription_expiry", "geo_error", "new_version"];
 const ntEditOf = (s) => ({ enabled: !!s.enabled, kind: s.kind || "telegram", chat_id: s.chat_id || "", name: s.name || "", lang: s.lang || lang,
   mute: [...(s.mute || [])], token: "", url: "" });
 
@@ -3605,7 +3810,8 @@ setInterval(() => {
     if (S.route && S.route.page === "failover") loadFailover(true);
     if (S.route && S.route.page === "groups") loadGroups(true);
     if (onPage("policy", "lists", "devices") && !S.dirty) loadPolicy(true);
-    if (S.route && S.route.page === "router") loadRouter(true);
+    if (onPage("router", "start")) loadRouter(true);
+    if (onPage("start")) loadPolicy(true);
     if (S.route && S.route.page === "notify") loadNotify(true);
     if (S.route && S.route.page === "log") loadLog(true);
     loadMonitor(true);

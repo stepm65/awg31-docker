@@ -1,0 +1,92 @@
+# syntax=docker/dockerfile:1
+#
+# Образ для роутеров на процессоре EN7562CT (hEX refresh, hEX S 2025): они принимают только arm32v5.
+# Alpine такой архитектуры не выпускает, поэтому основа — Debian armel, а в образ берутся лишь нужные
+# программы (scripts/rootfs-armv5.sh). Debian 13 — последний выпуск с armel, исправления до августа 2028.
+# Сборка: docker build --platform linux/arm/v5 -f Dockerfile.armv5 -t awg31:armv5 .
+# Публикуется отдельным тегом «<версия>-armv5»: в общий образ не входит, чтобы другие роутеры arm
+# не взяли его по ошибке.
+
+# Версии те же, что в Dockerfile (сверяет scripts/test-armv5-pins.sh).
+ARG GO_IMAGE=golang:1.27-alpine3.25
+ARG AWG_GO_REF=v3.1.20261116
+ARG AWG_GO_COMMIT=08fe3d33bbb116be09a6183d02609311b8b0c9e8
+ARG AWG_TOOLS_REF=v3.1.20260812
+ARG AWG_TOOLS_COMMIT=ee0f0a9aa34ff0a0da4b3433b9512781cfe02843
+ARG DEBIAN_IMAGE=debian:trixie-slim
+
+# ---------- amneziawg-go ----------
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build-awg-go
+ARG AWG_GO_REF
+ARG AWG_GO_COMMIT
+RUN apk add --no-cache git
+WORKDIR /src
+RUN git clone --depth=1 --branch "${AWG_GO_REF}" https://github.com/amnezia-vpn/amneziawg-go.git . \
+ && test "$(git rev-parse HEAD)" = "${AWG_GO_COMMIT}"
+RUN set -eux; \
+    CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
+    go build -trimpath -ldflags="-s -w" -o /out/amneziawg-go .
+
+# ---------- awgd (этот репозиторий) ----------
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build-awgd
+ARG VERSION=
+WORKDIR /src
+COPY go.mod VERSION ./
+COPY cmd ./cmd
+COPY internal ./internal
+COPY routeros ./routeros
+RUN set -eux; \
+    V="${VERSION:-$(tr -d ' \n' < VERSION)}"; \
+    CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
+    go build -trimpath -ldflags="-s -w -X awg31/internal/version.Version=${V}" -o /out/awgd ./cmd/awgd
+
+# ---------- awg + awg-quick (C, armel) ----------
+FROM --platform=linux/arm/v5 ${DEBIAN_IMAGE} AS build-tools
+ARG AWG_TOOLS_REF
+ARG AWG_TOOLS_COMMIT
+RUN apt-get update -q && apt-get install -y -q --no-install-recommends git ca-certificates make gcc libc6-dev
+WORKDIR /src
+RUN git clone --depth=1 --branch "${AWG_TOOLS_REF}" https://github.com/amnezia-vpn/amneziawg-tools.git . \
+ && test "$(git rev-parse HEAD)" = "${AWG_TOOLS_COMMIT}"
+RUN make -C src && strip src/wg
+
+# ---------- файловая система образа ----------
+FROM --platform=linux/arm/v5 ${DEBIAN_IMAGE} AS rootfs
+RUN apt-get update -q && apt-get install -y -q --no-install-recommends \
+        bash iproute2 iptables conntrack busybox-static openresolv tini ca-certificates binutils procps
+COPY --from=build-tools /src/src/wg /usr/bin/awg
+COPY scripts/rootfs-armv5.sh /rootfs-armv5.sh
+RUN sh /rootfs-armv5.sh /rootfs
+COPY --from=build-awg-go /out/amneziawg-go /rootfs/usr/bin/amneziawg-go
+COPY --from=build-awgd /out/awgd /rootfs/usr/bin/awgd
+COPY --from=build-tools /src/src/wg /rootfs/usr/bin/awg
+COPY --from=build-tools /src/src/wg-quick/linux.bash /rootfs/usr/bin/awg-quick
+COPY entrypoint.sh /rootfs/entrypoint.sh
+RUN set -eux; \
+    chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh; \
+    chroot /rootfs /bin/sh -c 'ip -V && iptables -V && ip6tables -V && iptables-restore --version && conntrack --version && bash --version | head -n 1 && awg --version && awg genkey | awg pubkey && tini --version && for c in sysctl awk mknod find grep sed sort stat readlink mktemp date resolvconf; do command -v $c >/dev/null || { echo "no $c"; exit 1; }; done'
+
+FROM scratch
+# Метка версии заполняется только при --build-arg VERSION (так делает CI);
+# версия самого приложения всегда берётся из файла VERSION.
+ARG VERSION=
+LABEL org.opencontainers.image.title="awg31" \
+      org.opencontainers.image.description="AmneziaWG 3.1 в Docker с WebUI" \
+      org.opencontainers.image.version="${VERSION}"
+COPY --from=rootfs /rootfs/ /
+
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    DATA_DIR=/data \
+    RUN_DIR=/run/awg31 \
+    UI_LISTEN=:8443 \
+    UI_TLS=auto \
+    AWG_AUTO_ROUTE=on \
+    WG_QUICK_USERSPACE_IMPLEMENTATION=amneziawg-go
+
+VOLUME ["/data"]
+EXPOSE 8443/tcp
+
+HEALTHCHECK --interval=60s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["/usr/bin/awgd", "healthcheck"]
+
+ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]

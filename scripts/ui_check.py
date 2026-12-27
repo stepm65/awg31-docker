@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Проверка веб-консоли в настоящем браузере: собирает awgd, поднимает его с подставными awg, ip и
+роутером, проходит мастер первой настройки и обходит все страницы на разной ширине, на двух языках и в
+двух темах. Ищет то, что глазами легко пропустить: прилипшие и перекрытые элементы, текст за краем,
+слабый контраст, прокрутку вбок, ошибки JS и CSP.
+
+  python3 scripts/ui_check.py [--shots каталог] [--only 390,1300]
+
+Нужны Go, openssl, Google Chrome и «pip install playwright». Роутер и интернет не нужны.
+"""
+import argparse, base64, json, os, re, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+USER, PASSWORD = "admin", "ui-check-password-1"  # только для этого стенда
+
+# (ширина, язык, тема)
+VIEWS = [(390, "ru", "dark"), (390, "en", "light"), (820, "ru", "light"), (1300, "ru", "dark"), (1440, "en", "light"), (1920, "en", "dark"), (2560, "ru", "dark")]
+PAGES = ["/", "/start", "/profiles", "/new", "/p/%s", "/p/%s/config", "/p/%s/sub", "/groups", "/failover", "/policy", "/devices", "/lists/geo", "/lists/extra", "/lists/bgp",
+         "/lists/dns", "/trace", "/monitor", "/map", "/router/state", "/router/connect", "/router/sync", "/router/setup", "/maintenance", "/backup", "/notify", "/log", "/access"]
+LONG = "vps-frankfurt-1"
+
+CONF = """[Interface]
+PrivateKey = %s
+Address = 10.8.0.2/32
+
+[Peer]
+PublicKey = %s
+Endpoint = 203.0.113.10:51820
+AllowedIPs = 0.0.0.0/0
+"""
+
+AUDIT = r"""()=>{const P=c=>{const m=c.match(/[\d.]+/g).map(Number);if(c.startsWith('color('))return[m[0]*255,m[1]*255,m[2]*255,m[3]??1];return[m[0],m[1],m[2],m[3]??1]};
+const L=c=>{const f=c.slice(0,3).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*f[0]+.7152*f[1]+.0722*f[2]};
+const bgOf=e=>{const st=[];for(let x=e;x;x=x.parentElement){const c=P(getComputedStyle(x).backgroundColor);if(c[3]>0){st.push(c);if(c[3]>=1)break}}let b=[255,255,255];for(const c of st.reverse())b=b.map((v,i)=>v*(1-c[3])+c[i]*c[3]);return b};
+const scrolls=e=>{for(let x=e;x&&x!==document.body;x=x.parentElement)if(/auto|scroll/.test(getComputedStyle(x).overflowX))return true;return false};
+const out={};const add=(k,e,x)=>{const n=k+' '+e.tagName.toLowerCase()+'.'+(e.className.baseVal??e.className)+' "'+(e.textContent||'').trim().slice(0,24)+'" '+x;out[k+(e.className.baseVal??e.className)+e.tagName]=n};
+for(const e of document.querySelectorAll('body *')){if(!e.getClientRects().length||e.closest('svg,.sr-only,.tm-node.is-dim,[hidden]'))continue;const s=getComputedStyle(e);const own=[...e.childNodes].some(n=>n.nodeType==3&&n.data.trim());
+ if(own&&!e.closest(':disabled')){let op=1;for(let x=e;x;x=x.parentElement)op*=+getComputedStyle(x).opacity;const b=bgOf(e),f=P(s.color);const a=f[3]*op;const fc=f.slice(0,3).map((v,i)=>v*a+b[i]*(1-a));const l1=L(fc),l2=L(b);const r=(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);const big=parseFloat(s.fontSize)>=24||(parseFloat(s.fontSize)>=18.6&&+s.fontWeight>=700);if(r<(big?3:4.5))add('CONTRAST',e,r.toFixed(2)+' '+s.color+' on '+b.map(Math.round))}
+ const r=e.getBoundingClientRect();if(own&&r.right>innerWidth+1&&!scrolls(e))add('OUT',e,Math.round(r.right));
+ if(own&&s.overflow=='visible'&&e.scrollWidth>e.clientWidth+2&&e.clientWidth>0&&s.display!='inline')add('SPILL',e,e.scrollWidth+'>'+e.clientWidth)}
+for(const g of document.querySelectorAll('.sankey-svg .node')){const nb=g.querySelector('.nb');if(!nb)continue;const b=P(getComputedStyle(nb).fill).slice(0,3);for(const x of g.querySelectorAll('text')){const f=P(getComputedStyle(x).fill).slice(0,3);const r=(Math.max(L(f),L(b))+.05)/(Math.min(L(f),L(b))+.05);if(r<4.5)add('SVG',x,r.toFixed(2))}}
+return Object.values(out)}"""
+
+GAPS = r"""()=>{
+ const vis=e=>e.checkVisibility({visibilityProperty:true,opacityProperty:true})&&e.getClientRects().length&&!e.closest('.sr-only,.row-menu-list,.rt-devpop-list');
+ const root=document.querySelector('dialog[open]')||document.querySelector('.main');
+ const boxy=e=>{if(e.closest('svg'))return false;const s=getComputedStyle(e),t=e.tagName;if(/^(BUTTON|INPUT|SELECT|TEXTAREA|IMG)$/.test(t)||e.matches('.btn,.pill,.flash'))return true;
+   const b=[s.borderTopWidth,s.borderBottomWidth,s.borderLeftWidth].every(x=>parseFloat(x)>0)&&s.borderTopStyle!='none'; return b;};
+ const text=e=>[...e.childNodes].some(n=>n.nodeType==3&&n.data.trim())&&!e.closest('button,a.btn,select,.pill');
+ const SKIP='.sr-only,thead,tr,.period,.tc-ch,.filter-chips,.tabs,.rail,.tc-seg,.pk-sec,.svc-tile,.ov-conn,.ov-list,.tm-board,.win-seg,.seg,.tchart-seg,.dev-kind-sel,.svc-tile,.log-list,.sidebar,.search,.sub-bar,.kpi-spark,.hero-dots';
+ const all=[...root.querySelectorAll('*')].filter(e=>vis(e)&&!e.closest('option')&&(boxy(e)||text(e)));
+ const R=new Map(all.map(e=>{let r=e.getBoundingClientRect();if(!boxy(e)){const g=document.createRange();g.selectNodeContents(e);r=g.getBoundingClientRect()}const c=e.closest('.pk-form,.pk-list,.pk-nav,.table-scroll,.tm-pan,.tm-side');if(c&&c!==e){const q=c.getBoundingClientRect();const T=Math.max(r.top,q.top),B=Math.min(r.bottom,q.bottom),L=Math.max(r.left,q.left),G=Math.min(r.right,q.right);r={top:T,bottom:B,left:L,right:G,width:G-L,height:B-T}}return[e,r]}));
+ const res={};const nm=e=>e.tagName.toLowerCase()+(e.className&&e.className.baseVal===undefined&&e.className?'.'+[...e.classList].join('.'):'')+' "'+(e.textContent||e.placeholder||'').trim().slice(0,22)+'"';
+ for(const a of all){if(!boxy(a)||a.closest(SKIP))continue;const ra=R.get(a);if(ra.width<8||ra.height<8)continue;
+  for(const b of all){if(a===b||a.contains(b)||b.contains(a)||b.closest(SKIP)||(boxy(b)&&a.compareDocumentPosition(b)&2))continue;const rb=R.get(b);if(rb.width<2||rb.height<2)continue;
+   const ox=Math.min(ra.right,rb.right)-Math.max(ra.left,rb.left),oy=Math.min(ra.bottom,rb.bottom)-Math.max(ra.top,rb.top);
+   const gv=Math.max(ra.top,rb.top)-Math.min(ra.bottom,rb.bottom),gh=Math.max(ra.left,rb.left)-Math.min(ra.right,rb.right);
+   let bad=ox>4&&oy>4?'OVERLAP':ox>4&&gv<(boxy(b)?7.5:5)?'VGAP '+gv.toFixed(1):oy>4&&gh<5.5?'HGAP '+gh.toFixed(1):0;
+   if(bad&&a.closest('.save-bar')!==b.closest('.save-bar'))bad=0;
+   if(bad)res[a.className+'|'+b.className+'|'+b.tagName]=bad+'  '+nm(a)+'  ~  '+nm(b);}}
+
+ const lines=[...root.querySelectorAll('*')].filter(e=>vis(e)&&!e.closest('svg,.log-list,.tabs')&&parseFloat(getComputedStyle(e).borderTopWidth)>0&&getComputedStyle(e).borderTopStyle!='none'&&!boxy(e)).map(e=>[e,e.getBoundingClientRect()]);
+ for(const [e,r] of lines)for(const b of all){if(e.contains(b)||b.contains(e)||b.closest('.pk-list,.pk-nav,.pk-form')||e.matches('footer'))continue;const q=R.get(b);if(q.width<2||q.height<2)continue;const ox=Math.min(r.right,q.right)-Math.max(r.left,q.left);const g=r.top-q.bottom;if(ox>4&&g<6&&g>-q.height+1)res['L'+e.className+b.className+b.tagName]='LINE '+g.toFixed(1)+'  '+nm(b)+'  above  '+nm(e)}
+ return Object.values(res)}"""
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Router(BaseHTTPRequestHandler):
+    """Подставной RouterOS REST: пользователь awg31, списки адресов в памяти."""
+    protocol_version, tables, n, password = "HTTP/1.1", {}, 0, None
+
+    def log_message(self, *a):
+        pass
+
+    def reply(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def handle_rest(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
+        want = "Basic " + base64.b64encode(("awg31:%s" % Router.password).encode()).decode()
+        if self.headers.get("Authorization") != want:
+            return self.reply(401, {"error": 401, "message": "Unauthorized"})
+        path = self.path[len("/rest"):]
+        if path == "/system/identity":
+            return self.reply(200, {"name": "hAP"})
+        if path == "/system/resource":
+            return self.reply(200, {"version": "7.21", "architecture-name": "arm64", "board-name": "hAP ax^3"})
+        if path.endswith("/print"):
+            q = [x.split("=", 1) for x in body.get(".query", [])]
+            return self.reply(200, [r for r in list(Router.tables.get(path[:-6], {}).values()) if all(r.get(k) == v for k, v in q)])
+        if self.command == "PUT":
+            Router.n += 1
+            body[".id"] = "*%X" % Router.n
+            Router.tables.setdefault(path, {})[body[".id"]] = body
+            return self.reply(200, body)
+        table, _, rid = path.rpartition("/")
+        if self.command == "DELETE":
+            Router.tables.get(table, {}).pop(rid, None)
+        return self.reply(200, {})
+
+    do_GET = do_PUT = do_POST = do_DELETE = do_PATCH = handle_rest
+
+
+def start_router(tmp):
+    crt, key = tmp / "r.crt", tmp / "r.key"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=router", "-keyout", key, "-out", crt], check=True, capture_output=True)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Router)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(crt, key)
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv.server_address[1]
+
+
+FAKES = {
+    "awg": """#!/bin/bash
+if [ "$2" = interfaces ]; then ls @T@/up 2>/dev/null | tr '\\n' ' '; echo; exit; fi
+printf 'PRIV\\tPUB\\t51820\\toff\\nAbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg=\\t(none)\\t203.0.113.10:51820\\t0.0.0.0/0\\t%s\\t1840000000\\t212000000\\t25\\n' $(($(date +%s)-34))
+""",
+    "awg-quick": """#!/bin/bash
+mkdir -p @T@/up; n=$(basename "$2" .conf)
+[ "$1" = up ] && touch @T@/up/$n || rm -f @T@/up/$n
+""",
+    "ip": """#!/bin/bash
+case "$*" in
+  *"route show default"*) echo "default via 192.168.253.1 dev eth0";;
+  *"addr show"*) echo "2: eth0    inet 192.168.253.2/24 scope global eth0";;
+esac
+""",
+    "iptables": "#!/bin/bash\nexit 0\n",
+    "ip6tables": "#!/bin/bash\nexit 0\n",
+}
+
+
+class Stand:
+    def __init__(self, tmp):
+        self.tmp, self.port = tmp, free_port()
+        fake = tmp / "bin"
+        fake.mkdir()
+        for name, text in FAKES.items():
+            (fake / name).write_text(text.replace("@T@", str(tmp)))
+            (fake / name).chmod(0o755)
+        subprocess.run(["go", "build", "-o", tmp / "awgd", "./cmd/awgd"], cwd=ROOT, check=True)
+        env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", DATA_DIR=str(tmp / "data"), RUN_DIR=str(tmp / "run"), UI_LISTEN=f"127.0.0.1:{self.port}", UI_TLS="off",
+                   AWG_BIN=str(fake / "awg"), AWG_QUICK_BIN=str(fake / "awg-quick"), AWG_LAN_IFACE="eth0", DNS_LISTEN=f"127.0.0.1:{free_port()}", HEALTH_LISTEN=f"127.0.0.1:{free_port()}")
+        env.pop("ADMIN_PASSWORD", None)
+        self.log = tmp / "awgd.log"
+        self.proc = subprocess.Popen([tmp / "awgd"], env=env, stdout=self.log.open("w"), stderr=subprocess.STDOUT)
+        for _ in range(100):
+            m = re.search(r"SETUP TOKEN\): (\S+)", self.log.read_text())
+            if m:
+                self.token = m.group(1)
+                try:
+                    socket.create_connection(("127.0.0.1", self.port), 0.2).close()
+                    return
+                except OSError:
+                    pass
+            time.sleep(0.1)
+        raise SystemExit("awgd не запустился:\n" + self.log.read_text())
+
+    def stop(self):
+        self.proc.send_signal(signal.SIGTERM)
+        self.proc.wait(20)
+
+
+class Checker:
+    def __init__(self, shots):
+        self.shots, self.found, self.seen, self.errors = shots, [], set(), []
+
+    def watch(self, page):
+        page.on("pageerror", lambda e: self.errors.append("JS " + str(e)))
+        # отказы сервера (4xx) браузер тоже пишет в консоль: их проверяют тесты на Go
+        page.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and self.errors.append(m.text))
+
+    def look(self, page, where, width):
+        page.set_viewport_size({"width": width, "height": 900})
+        tall = page.evaluate("document.documentElement.scrollHeight")
+        page.set_viewport_size({"width": width, "height": min(max(tall, 900), 4000)})
+        page.wait_for_timeout(120)
+        bad = page.evaluate(AUDIT) + page.evaluate(GAPS)
+        if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+            bad.append("WIDE страница прокручивается вбок")
+        if page.locator(".main .loading:visible").count():
+            bad.append("LOADING страница не дождалась данных")
+        bad += self.errors
+        self.errors.clear()
+        for x in bad:
+            if x not in self.seen:
+                self.seen.add(x)
+                self.found.append((where, x))
+                print(f"  {where}: {x}", flush=True)
+        if self.shots:
+            page.screenshot(path=str(self.shots / (re.sub(r"\W+", "_", where).strip("_") + ".png")))
+
+
+def expect(ok, text):
+    if not ok:
+        raise SystemExit("ОШИБКА: " + text)
+
+
+def until(page, js, seconds=15):
+    """wait_for_function здесь не годится: CSP консоли запрещает eval на странице."""
+    for _ in range(seconds * 5):
+        if page.evaluate(js):
+            return
+        page.wait_for_timeout(200)
+    raise SystemExit("ОШИБКА: не дождались: " + js)
+
+
+def wizard(page, check, stand, router_port):
+    """Первый вход и мастер: путь человека с пустым контейнером."""
+    page.goto(f"http://127.0.0.1:{stand.port}/")
+    page.fill("#au-token", stand.token)
+    page.fill("#au-user", USER)
+    page.fill("#au-pw", PASSWORD)
+    page.fill("#au-rep", PASSWORD)
+    page.click("button[type=submit]")
+    page.wait_for_selector(".wz")
+    expect(page.evaluate("location.hash") == "#/start", "мастер не открылся сам после первого входа")
+    check.look(page, "мастер 1 подписка", 1300)
+    page.click("#wz-next")
+    page.wait_for_selector(".wz .flash.error")
+    page.click(".picks .pick:nth-child(2)")
+    key = base64.b64encode(os.urandom(32)).decode()
+    page.set_input_files("#wz-file", {"name": LONG + ".conf", "mimeType": "text/plain", "buffer": (CONF % (key, key)).encode()})
+    until(page, "document.querySelector('#wz-conf').value.includes('PrivateKey')")
+    expect(page.input_value("#wz-name") == LONG, "имя профиля не взято из имени файла")
+    page.wait_for_timeout(6000)  # фоновое обновление не должно стереть введённое
+    expect("PrivateKey" in page.input_value("#wz-conf"), "введённый конфиг пропал при обновлении страницы")
+    check.look(page, "мастер 1 файл", 1300)
+    page.click("#wz-next")
+    page.wait_for_selector(".wz-goals")
+    page.click(".wz-goals .pick:nth-child(1)")
+    for topic in ("youtube", "messengers"):
+        page.click(f'.wz-topics [data-key="{topic}"]')
+    page.wait_for_timeout(5500)
+    expect(page.locator('.wz-topics [aria-pressed="true"]').count() == 2, "отмеченные темы сбросились")
+    check.look(page, "мастер 2", 1300)
+    page.click("#wz-next")
+    page.wait_for_selector("#wz-cmd")
+    cmd = page.inner_text("#wz-cmd")
+    Router.password = re.search(r'password="([^"]+)"', cmd).group(1)
+    expect("router-setup.rsc" in cmd and "/ip/dns" not in cmd, "команды для роутера неполные или меняют IP -> DNS")
+    page.fill("#wz-host", "https://127.0.0.1:1")
+    page.click("#wz-next")
+    page.wait_for_selector(".wz .flash.error")
+    check.look(page, "мастер 3 ошибка", 1300)
+    page.fill("#wz-host", f"https://127.0.0.1:{router_port}")
+    page.click("#wz-next")
+    page.wait_for_selector(".wz-steps li:nth-child(4).is-cur", timeout=20000)
+    until(page, "[...document.querySelectorAll('.wz-checks li.is-ok')].length >= 2", 30)
+    check.look(page, "мастер 4", 1300)
+    v = page.evaluate("api('GET','/api/router')")
+    expect(v["settings"]["pin_sha256"].startswith("sha256//") and not v["settings"].get("insecure"), "отпечаток сертификата роутера не сохранён")
+    pol = page.evaluate("api('GET','/api/policy')")["settings"]
+    expect(pol["enabled"] and pol["default_action"] == "direct" and "PROXY geoip:iplist:youtube" in pol["rules"], "правила не сохранены: " + pol["rules"])
+    page.click("#wz-next")
+    until(page, "location.hash === '#/'")
+
+
+def wizard_again(page, check, where, width):
+    """Мастер у настроенного контейнера: те же шаги, ничего не сохраняя."""
+    skip = ".wz .form-actions button:nth-last-child(2)"
+    page.click(skip)
+    page.wait_for_selector(".wz-steps li:nth-child(3).is-cur")
+    check.look(page, where + " роутер", width)
+    page.click(".wz-add button")
+    page.wait_for_selector("#wz-cmd")
+    check.look(page, where + " команды", width)
+    page.click(skip)
+    page.wait_for_selector(".wz-steps li:nth-child(4).is-cur")
+    check.look(page, where + " проверка", width)
+
+
+def wizard_all(page, check):
+    """«Всё, кроме российского»: роутер посылает в контейнер весь трафик, вход в роутер не нужен."""
+    page.evaluate("location.hash = '/start'")
+    page.wait_for_selector(".wz-goals")
+    page.click(".wz-goals .pick:nth-child(2)")
+    page.click("#wz-next")
+    page.wait_for_selector("#wz-cmd")
+    cmd, pol = page.inner_text("#wz-cmd"), page.evaluate("api('GET','/api/policy')")["settings"]
+    expect("all=1" in cmd and "password" not in cmd, "команда для всего трафика: " + cmd)
+    expect(pol["default_action"] == "proxy" and "DIRECT geoip:loyalsoldier:ru" in pol["rules"] and "PROXY geoip:iplist:youtube" in pol["rules"], "правила: " + pol["rules"])
+    check.look(page, "мастер 3 весь трафик", 1300)
+
+
+def stable_lists(route):
+    """Списки сервисов качаются из интернета: их состояние зависит от сети и в проверку не входит."""
+    if route.request.method != "GET":
+        return route.continue_()
+    v = route.fetch().json()
+    v["geo_busy"] = False
+    v.get("stats", {})["last_error"] = ""
+    for s in v.get("geo_sources") or []:
+        s["busy"], s["error"], s["retry_at"] = False, "", None
+    route.fulfill(json=v)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--shots", type=Path, help="каталог для снимков страниц")
+    ap.add_argument("--only", default="", help="ширины через запятую")
+    a = ap.parse_args()
+    if a.shots:
+        a.shots.mkdir(parents=True, exist_ok=True)
+    only = [int(x) for x in a.only.split(",") if x]
+    tmp = Path(tempfile.mkdtemp(prefix="awg31-ui-"))
+    stand = Stand(tmp)
+    check, count = Checker(a.shots), 0
+    try:
+        router_port = start_router(tmp)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
+            first = browser.new_context(viewport={"width": 1300, "height": 900}, locale="ru-RU")
+            page = first.new_page()
+            check.watch(page)
+            wizard(page, check, stand, router_port)
+            state = first.storage_state()
+            for width, lang, theme in VIEWS:
+                if only and width not in only:
+                    continue
+                cx = browser.new_context(viewport={"width": width, "height": 900}, storage_state=state)
+                cx.add_init_script(f"localStorage.setItem('awg31_lang','{lang}');localStorage.setItem('awg31_theme','{theme}')")
+                page = cx.new_page()
+                check.watch(page)
+                page.route("**/api/policy", stable_lists)
+                page.goto(f"http://127.0.0.1:{stand.port}/")
+                page.wait_for_selector(".sidebar")
+                for path in PAGES:
+                    path = path % LONG if "%s" in path else path
+                    page.evaluate("p => { location.hash = p }", path)
+                    page.wait_for_timeout(700)
+                    where = f"{width} {lang} {theme} {path}"
+                    check.look(page, where, width)
+                    if path == "/start":
+                        wizard_again(page, check, where, width)
+                    if page.evaluate("[...document.querySelectorAll('.main details:not(.row-menu)')].map(d => { d.open = true }).length"):
+                        page.wait_for_timeout(150)
+                        check.look(page, where + " раскрыто", width)
+                    count += 1
+                cx.close()
+            page = first.new_page()
+            check.watch(page)
+            page.goto(f"http://127.0.0.1:{stand.port}/")
+            page.wait_for_selector(".sidebar")
+            wizard_all(page, check)
+            browser.close()
+    finally:
+        stand.stop()
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"страниц проверено: {count}, замечаний: {len(check.found)}")
+    return 1 if check.found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -12,13 +12,14 @@ read -r -a PLATFORMS <<< "${PLATFORMS[*]}"
 mkdir -p dist
 for p in "${PLATFORMS[@]}"; do
     case "$p" in
-        linux/arm64|linux/arm/v7|linux/amd64) ;;
-        *) echo "платформа $p не поддерживается (arm64, arm/v7, amd64)" >&2; exit 1 ;;
+        linux/arm64|linux/arm/v7|linux/amd64|linux/arm/v5) ;;
+        *) echo "платформа $p не поддерживается (arm64, arm/v7, amd64, arm/v5)" >&2; exit 1 ;;
     esac
     out="dist/awg31-${VERSION}-${p//\//-}.tar"
     echo ">> $p -> $out"
     # type=docker даёт архив в формате «docker save»: его понимает /container/add file=
-    docker buildx build --platform "$p" --build-arg VERSION="$VERSION" \
+    file=Dockerfile; [ "$p" = linux/arm/v5 ] && file=Dockerfile.armv5
+    docker buildx build --platform "$p" -f "$file" --build-arg VERSION="$VERSION" \
         -t "awg31:${VERSION}" --output "type=docker,dest=${out}" .
 done
 (cd dist && sha256sum awg31-"${VERSION}"-*.tar > SHA256SUMS && cat SHA256SUMS)

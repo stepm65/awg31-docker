@@ -56,6 +56,20 @@ def test_enter_enter():
     eq(r.g, {}, "переменные")
 
 
+def test_armv5_image():
+    """EN7562CT получает свой образ, остальные роутеры arm — общий."""
+    for sw, own, want in ((None, "", ""), ("Atheros8327", "", ""), ("EN7562CT", "", "-armv5"), ("EN7562CT", ":global AWG31ARMV5 false\n", ""), (None, ":global AWG31ARMV5 true\n", "-armv5")):
+        r = router(arch="arm")
+        if sw:
+            r.add("/interface/ethernet/switch", {"name": "switch1", "type": sw})
+        r.run(own + RUN["install"], ["", ""])
+        eq(text(r.t["/container"][0]["remote-image"]), "ghcr.io/stepm65/awg31-docker:" + VER + want, str((sw, own)))
+    r = router(arch="arm")
+    r.add("/interface/ethernet/switch", {"name": "switch1", "type": "EN7562CT"})
+    r.run(':global AWG31IMAGE "my.reg/awg:1"\n:global AWG31NOSETUP true\n' + RUN["install-container"])
+    eq(text(r.t["/container"][0]["remote-image"]), "my.reg/awg:1", "свой образ важнее")
+
+
 def test_ipv6_disabled():
     """IPv6 выключен на роутере: в /ipv6 не появляется ничего."""
     r = router(v6=False)

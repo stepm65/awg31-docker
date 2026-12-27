@@ -50,6 +50,9 @@ type Sub struct {
 	// Usage — трафик, лимит и срок из заголовка Subscription-Userinfo последнего ответа
 	// сервера подписки (панель 1.3+); nil — сервер их не присылает.
 	Usage *SubUsage `json:"usage,omitempty"`
+	// WarnTraffic и WarnExpire — о чём уже предупредили: 1 — скоро кончится, 2 — кончилось.
+	WarnTraffic int `json:"warn_traffic,omitempty"`
+	WarnExpire  int `json:"warn_expire,omitempty"`
 }
 
 // SubUsage — сведения подписки для карточки на «Обзоре»: трафик за период, лимит

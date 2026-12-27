@@ -2,7 +2,7 @@
 #  install.rsc — установка awg31 с меню: все настройки видны сразу, любую можно поменять.
 #  arm64, arm (ARMv7) и x86_64 (CHR), RouterOS 7.20+.
 #
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.5/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.11.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 #
 #  Enter — установить с тем, что показано; номер — поменять строку. Повторный запуск предлагает
 #  обновить, изменить настройки или удалить.
@@ -17,7 +17,7 @@
 #  RouterOS не разбирает весь блок. Поэтому здесь они встречаются только внутри :parse.
 # ============================================================================
 {
-:local ver "0.10.5"
+:local ver "0.11.0"
 :local src ("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/")
 :global AWG31SRC
 :if ([:typeof $AWG31SRC] = "str") do={ :if ([:len $AWG31SRC] > 0) do={ :set src $AWG31SRC } }
@@ -605,7 +605,7 @@
   :do { /system/script/remove [find name="awg31-settings"] } on-error={}
   /system/script/add name="awg31-settings" source=$txt comment="awg31: answers of the installation menu"
   # прежние значения этого сеанса не должны перебить сохранённые
-  :do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC"] } on-error={}
+  :do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC" and name!="AWG31ARMV5"] } on-error={}
 
   :if ($pkg && $mode) do={
     :global AWG31UPGRADE $inst

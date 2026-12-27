@@ -327,6 +327,7 @@ PROPS = {
     "/ipv6/route": "dst-address gateway routing-table comment distance blackhole",
     "/ip/firewall/address-list": "list address comment dynamic",
     "/ipv6/firewall/address-list": "list address comment dynamic",
+    "/interface/ethernet/switch": "name type",
     "/tool/netwatch": "type host port interval disabled comment up-script down-script",
     "/container/envs": "list key value",
     "/container/mounts": "list src dst",

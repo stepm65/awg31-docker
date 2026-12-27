@@ -66,6 +66,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"error":       s.cfg.Tunnels.RoutingError(),
 		// новые соединения из туннелей: у каждого профиля свой переключатель, если не задана переменная окружения
 		"inbound_locked": o.InboundLocked,
+		"inbound_all":    o.InboundAll,
 	}}
 	if s.cfg.Update != nil {
 		resp["update"] = s.cfg.Update.View()

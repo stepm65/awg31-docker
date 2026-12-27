@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 v="$(tr -d ' \n' < VERSION)"
 if bash scripts/release-assets.sh "$t" >/dev/null 2>&1; then echo "FAIL пустой каталог принят"; exit 1; fi
-for a in arm64 arm-v7 amd64; do echo "$a" > "$t/awg31-$v-linux-$a.tar"; done
+for a in arm64 arm-v7 amd64 arm-v5; do echo "$a" > "$t/awg31-$v-linux-$a.tar"; done
 IMAGE_DIGEST=sha256:test bash scripts/release-assets.sh "$t" >/dev/null
 (cd "$t" && sha256sum --quiet -c SHA256SUMS)
 python3 - "$t" "$v" <<'PY'
