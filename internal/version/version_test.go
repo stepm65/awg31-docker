@@ -51,13 +51,15 @@ func TestPinnedReleaseLinksPointAtCurrentVersion(t *testing.T) {
 	link := regexp.MustCompile(`stepm65/awg31-docker/(v\d+\.\d+\.\d+)/`)
 	for _, name := range []string{
 		"README.md", "README.ru.md", "docs/MIKROTIK.md",
-		"routeros/app.yaml", "routeros/store.yaml", "routeros/install-container.rsc", "routeros/install.rsc",
+		"routeros/app.yaml", "routeros/store.yaml", "routeros/install-container.rsc", "routeros/install.rsc", "routeros/check.rsc",
 	} {
 		doc, err := os.ReadFile("../../" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		found := link.FindAllStringSubmatch(string(doc), -1)
+		// раздел о возврате намеренно ведёт на прежнюю версию
+		text := regexp.MustCompile(`(?s)\n## Возврат на прежнюю версию\n.*?\n## `).ReplaceAllString(string(doc), "\n## ")
+		found := link.FindAllStringSubmatch(text, -1)
 		if len(found) == 0 {
 			t.Errorf("%s: нет ссылки на файл релиза v%s", name, v)
 		}

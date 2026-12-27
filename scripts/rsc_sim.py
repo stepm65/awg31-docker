@@ -339,10 +339,11 @@ PROPS = {
     "/system/scheduler": "name start-time on-event comment",
     "/system/package": "name available",
     "/log": "message",
+    "/ip/service": "name disabled",
 }
 FW = "chain action src-address dst-address src-address-list in-interface in-interface-list out-interface-list connection-mark connection-state " \
      "dst-address-type dst-address-list new-connection-mark new-routing-mark passthrough comment protocol dst-port to-addresses " \
-     "to-ports connection-nat-state disabled"
+     "to-ports connection-nat-state disabled packets dynamic"
 for _f in ("ip", "ipv6"):
     for _t in ("mangle", "nat", "filter"):
         PROPS[f"/{_f}/firewall/{_t}"] = FW
@@ -359,6 +360,7 @@ class Router:
         self.confirm = True
         self.online = True
         self.reboots = 0
+        self.vpn_up = False
         self.single = {
             "/system/resource": {"version": ros, "architecture-name": arch, "board-name": "TestBoard", "free-memory": ram << 20, "free-hdd-space": hdd << 20},
             "/system/clock": {"time-zone-name": "Asia/Novosibirsk", "gmt-offset": 25200},
@@ -373,6 +375,7 @@ class Router:
             self.add("/interface/list", {"name": n})
         self.add("/ip/firewall/filter", {"chain": "forward", "action": "fasttrack-connection", "comment": "defconf: fasttrack"})
         self.add("/ip/firewall/mangle", {"chain": "prerouting", "action": "mark-packet", "comment": "mine"})
+        self.add("/ip/service", {"name": "www-ssl", "disabled": True})
         if pkg:
             self.add("/system/package", {"name": "container"})
         if flash:
@@ -446,6 +449,7 @@ class Router:
             self.reboot()
 
     def vpn(self, up):
+        self.vpn_up = up
         for w in self.t["/tool/netwatch"]:
             if norm(w.get("disabled", False)) != "yes":
                 self.script(w["up-script" if up else "down-script"], True)
@@ -472,6 +476,13 @@ class Router:
 
     def special(self, path, pos, kw):
         """Возвращает (обработано, значение)."""
+        if path == "/ping":
+            up = [c for c in self.t["/container"] if c["state"] == "running"]
+            return True, kw["count"] if up else 0
+        if path == "/tool/fetch" and text(kw["url"]).endswith(":8081/healthz"):
+            if not self.vpn_up:
+                raise RscError("connection failed")
+            return True, None
         if path == "/tool/fetch":
             return True, self.fetch(kw)
         if path == "/import":
@@ -715,13 +726,15 @@ class Interp:
             for q in p:
                 w[q] = True
             if path == "/container":
-                w.update(state="stopped", tag="image", lost=False)
+                w.update(state="stopped", tag=w.get("remote-image", "image"), lost=False)
                 if w["interface"] not in [r["name"] for r in self.r.t["/interface/veth"]]:
                     raise RscError("no such interface")
             if path == "/interface/veth":
                 self.r.add("/interface", {"name": w["name"]})
             if "new-routing-mark" in w and not self.r.rows("/routing/table", name=w["new-routing-mark"]):
                 raise RscError("no such routing table")
+            if path == "/ip/route":
+                w.setdefault("active", True)
             return self.r.add(path, w, before)
         ids = w.pop("numbers", None) if "numbers" in w else (p[0] if p else None)
         if ids is None:
