@@ -86,12 +86,26 @@ type Status struct {
 	Dynamic    int       `json:"dynamic"`
 	Domains    int       `json:"domains"`
 	Dropped    int       `json:"dropped,omitempty"`
+	Limit      int       `json:"limit,omitempty"` // предел сетей, при котором посчитан Dropped
+	Fill       *Fill     `json:"fill,omitempty"`  // идёт загрузка большого списка
 	Added      int       `json:"added"`
 	Removed    int       `json:"removed"`
 	ForwardTo  string    `json:"forward_to,omitempty"`
 	BGP        BGPStatus `json:"bgp"`
 	ContainerV string    `json:"container_ip,omitempty"`
 }
+
+// Fill — ход загрузки списка на роутер.
+type Fill struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
+const (
+	sliceTime = 40 * time.Second // порция загрузки; ответ консоли ограничен 90 секундами
+	fillMin   = 200              // меньше стольких новых записей ход загрузки не показываем
+	fillStep  = 50               // как часто обновлять ход загрузки, записей
+)
 
 // Manager — синхронизация с роутером.
 type Manager struct {
@@ -108,6 +122,7 @@ type Manager struct {
 	Ready <-chan struct{}
 
 	bgp      Speaker
+	slice    time.Duration // срок порции (в тестах короче)
 	mu       sync.Mutex
 	syncMu   sync.Mutex
 	status   Status
@@ -126,6 +141,9 @@ func (m *Manager) init() {
 	m.once.Do(func() {
 		m.wake = make(chan struct{}, 1)
 		m.bgp.Logf = m.Logf
+		if m.slice == 0 {
+			m.slice = sliceTime
+		}
 		if m.NewClient == nil {
 			m.NewClient = NewClient
 		}
@@ -225,18 +243,36 @@ func (m *Manager) gatewayIP(ctx context.Context) netip.Addr {
 	return netip.Addr{}
 }
 
-// Sync выполняет одну синхронизацию с роутером.
-func (m *Manager) Sync(ctx context.Context) error {
+// SyncNow — синхронизация по кнопке. Если список уже загружается, второй проход не нужен.
+func (m *Manager) SyncNow(ctx context.Context) error {
+	if m.Status().Fill != nil {
+		return nil
+	}
+	more, err := m.Sync(ctx)
+	if more {
+		m.Wake()
+	}
+	return err
+}
+
+// Sync выполняет один проход синхронизации с роутером. more — список загружен не весь,
+// остальное добавит следующий проход.
+func (m *Manager) Sync(ctx context.Context) (more bool, err error) {
 	m.init()
 	m.syncMu.Lock()
 	defer m.syncMu.Unlock()
 	r := m.Store.Snapshot().RouterSettings()
 	st := Status{Mode: r.Mode}
-	err := m.sync(ctx, r, &st)
+	more, err = m.sync(ctx, r, &st)
 	st.LastSync = time.Now()
 	if err != nil {
 		st.LastError = tunnel.Redact(err.Error())
 		m.logf("RouterOS: %v", err)
+	}
+	if !more {
+		st.Fill = nil
+	} else if st.Fill != nil {
+		m.logf("RouterOS: loading the address list: %d of %d", st.Fill.Done, st.Fill.Total)
 	}
 	m.mu.Lock()
 	if st.Router == "" {
@@ -244,18 +280,21 @@ func (m *Manager) Sync(ctx context.Context) error {
 	}
 	m.status = st
 	m.mu.Unlock()
-	return err
+	return more, err
 }
 
-func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
+func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bool, err error) {
 	prevMode, prevList, prevConn := m.prevMode, m.prevList, m.prevConn
 	// смена режима или списка: убрать записи прежнего режима
 	if prevMode == store.RouterAddressList && (r.Mode != store.RouterAddressList || r.AddressList != prevList) {
 		if c, err := m.NewClient(prevConn); err == nil {
-			n, err := Cleanup(ctx, c, prevList)
+			n, left, err := Cleanup(ctx, c, prevList, Batch{Slice: m.slice})
 			m.logf("RouterOS: previous mode switched off, entries removed: %d", n)
 			if err != nil {
-				return fmt.Errorf("очистка прежних записей: %w", err)
+				return false, fmt.Errorf("очистка прежних записей: %w", err)
+			}
+			if left {
+				return true, nil // прежний режим помним: следующий проход доубирает
 			}
 		}
 	}
@@ -270,14 +309,14 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
 			}
 		}
 		m.prevMode, m.prevList = r.Mode, r.AddressList
-		return nil
+		return false, nil
 	}
 	o := m.Tunnels.Options()
 	if !o.AutoRoute || o.LanIface == "" {
-		return errors.New("интеграция работает только в режиме шлюза")
+		return false, errors.New("интеграция работает только в режиме шлюза")
 	}
 	ex := m.Policy.Export(r.StaticLimit, r.DomainLimit)
-	st.Static, st.Dropped = len(ex.Prefixes), ex.Dropped
+	st.Static, st.Dropped, st.Limit = len(ex.Prefixes), ex.Dropped, r.StaticLimit
 	cip, cerr := m.containerIP(ctx, r)
 	if cerr == nil {
 		st.ContainerV = cip.String()
@@ -285,21 +324,21 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
 
 	if r.Mode == store.RouterBGP { // сначала анонсы: ошибка входа в роутер им не мешает
 		if err := m.announce(ctx, r, ex, cip, cerr, st); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if bgpOnly(r) {
 		m.prevMode, m.prevList, m.prevConn = r.Mode, r.AddressList, connOf(r)
-		return nil
+		return false, nil
 	}
 	c, err := m.NewClient(connOf(r))
 	if err != nil {
-		return err
+		return false, err
 	}
 	if name, ver, err := c.Identity(ctx); err == nil {
 		st.Router = strings.TrimSpace(name + " · RouterOS " + ver)
 	} else {
-		return err
+		return false, err
 	}
 
 	switch r.Mode {
@@ -323,22 +362,38 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
 			desired[l.Addr.Is6()][key] = Entry{Comment: Marker + " dns " + l.By, Timeout: ttl}
 			st.Dynamic++
 		}
+		before, total := 0, len(desired[false])+len(desired[true])
 		for _, v6 := range []bool{false, true} {
-			res, err := SyncAddressList(ctx, c, v6, r.AddressList, desired[v6])
+			from := -1
+			progress := func(done, _ int) {
+				done += before
+				if from < 0 {
+					from = done - 1
+				}
+				if total-from >= fillMin && (done == from+1 || done%fillStep == 0 || done == total) {
+					m.showFill(st, done, total)
+				}
+			}
+			res, err := SyncAddressList(ctx, c, v6, r.AddressList, desired[v6], Batch{m.slice, progress})
 			st.Added += res.Added
 			st.Removed += res.Removed
 			if err != nil {
 				if v6 && strings.Contains(err.Error(), "404") {
 					continue // пакет ipv6 выключен на роутере
 				}
-				return err
+				return false, err
 			}
+			if res.More {
+				more = true
+				break // имена для DNS роутера обновляются и в неполном проходе
+			}
+			before += len(desired[v6])
 		}
 	}
 
 	if r.SyncDNS {
 		if cerr != nil {
-			return cerr
+			return false, cerr
 		}
 		st.ForwardTo = cip.String()
 		res, err := SyncDNSForward(ctx, c, cip.String(), ex.Domains)
@@ -346,15 +401,25 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) error {
 		st.Added += res.Added
 		st.Removed += res.Removed
 		if err != nil {
-			return err
+			return false, err
 		}
 	} else if prevMode != "" {
 		if _, err := SyncDNSForward(ctx, c, "", nil); err != nil {
-			return err
+			return false, err
 		}
 	}
 	m.prevMode, m.prevList, m.prevConn = r.Mode, r.AddressList, connOf(r)
-	return nil
+	return more, nil
+}
+
+// showFill показывает ход загрузки, не дожидаясь конца прохода.
+func (m *Manager) showFill(st *Status, done, total int) {
+	st.Fill = &Fill{done, total}
+	cur := *st
+	m.mu.Lock()
+	cur.LastSync = m.status.LastSync
+	m.status = cur
+	m.mu.Unlock()
 }
 
 // announce отдаёт роутеру сети по BGP.
@@ -421,10 +486,13 @@ func (m *Manager) Run(ctx context.Context) {
 		if m.Store.Snapshot().RouterSettings().Mode == store.RouterOff && m.prevMode == "" {
 			continue
 		}
-		last = time.Now()
-		sctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
-		_ = m.Sync(sctx)
-		cancel()
+		// большой список идёт порциями подряд, без пауз и без общего срока
+		for more := true; more && ctx.Err() == nil; {
+			last = time.Now()
+			sctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+			more, _ = m.Sync(sctx)
+			cancel()
+		}
 	}
 }
 

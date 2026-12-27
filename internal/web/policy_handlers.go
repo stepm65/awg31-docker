@@ -33,7 +33,14 @@ type policyView struct {
 	// Cover — охват категорий geosite; HardNames — домены, адреса которых заранее не узнать.
 	Cover     map[string]policy.Cover `json:"cover,omitempty"`
 	HardNames []string                `json:"hard_names,omitempty"`
-	Errors    []string                `json:"errors,omitempty"`
+	// Router — сколько сетей не вошло в предел списка роутера (nil — всё вошло или интеграция выключена).
+	Router *routerOver `json:"router,omitempty"`
+	Errors []string    `json:"errors,omitempty"`
+}
+
+type routerOver struct {
+	Dropped int `json:"dropped"`
+	Limit   int `json:"limit"`
 }
 
 func (s *Server) policyView() policyView {
@@ -41,6 +48,11 @@ func (s *Server) policyView() policyView {
 	v := policyView{Settings: s.cfg.Store.Snapshot().PolicySettings(), Gateway: o.AutoRoute && o.LanIface != "", DNS: s.cfg.DNSEnabled}
 	if s.cfg.Policy != nil {
 		v.Stats, v.Cover, v.HardNames = s.cfg.Policy.Stats(), s.cfg.Policy.Cover(), policy.HardNames()
+	}
+	if s.cfg.Router != nil && s.cfg.Store.Snapshot().RouterSettings().Mode != store.RouterOff {
+		if st := s.cfg.Router.Status(); st.Dropped > 0 {
+			v.Router = &routerOver{st.Dropped, st.Limit}
+		}
 	}
 	if s.cfg.DNSCache != nil {
 		if cs, ok := s.cfg.DNSCache(); ok {

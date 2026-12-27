@@ -175,7 +175,7 @@ func TestSyncAddressListKeepsForeignEntries(t *testing.T) {
 		"192.0.2.0/24": {Comment: "awg31 static"},
 		"192.0.2.9":    {Comment: "awg31 dns", Timeout: 30 * time.Minute},
 	}
-	res, err := SyncAddressList(context.Background(), c, false, "awg31", desired)
+	res, err := SyncAddressList(context.Background(), c, false, "awg31", desired, Batch{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestSyncAddressListKeepsForeignEntries(t *testing.T) {
 		}
 	}
 	// повторная синхронизация ничего не меняет
-	res, err = SyncAddressList(context.Background(), c, false, "awg31", desired)
+	res, err = SyncAddressList(context.Background(), c, false, "awg31", desired, Batch{})
 	if err != nil || res.Added+res.Removed+res.Refreshed != 0 {
 		t.Fatalf("повтор: %+v %v", res, err)
 	}
@@ -433,7 +433,7 @@ func TestManagerAddressListModeAndCleanup(t *testing.T) {
 	_ = eng.Reload()
 	eng.Learn(policy.Proxy, "", "domain:youtube.com", []netip.Addr{netip.MustParseAddr("142.250.1.1")}, time.Hour)
 	m := &Manager{Store: st, Policy: eng, Tunnels: tun, Runner: rosRunner{}}
-	if err := m.Sync(context.Background()); err != nil {
+	if _, err := m.Sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(f.list(ListPath(false), "address"), ","); got != "142.250.1.1,203.0.113.0/24" {
@@ -449,7 +449,7 @@ func TestManagerAddressListModeAndCleanup(t *testing.T) {
 	// выключение — записи контейнера убираются
 	r.Mode, r.SyncDNS = store.RouterOff, false
 	_ = st.Update(func(s *store.State) error { s.Router = &r; return nil })
-	if err := m.Sync(context.Background()); err != nil {
+	if _, err := m.Sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(f.list(ListPath(false), "address")) + len(f.list("/ip/dns/static", "name")); n != 0 {
@@ -584,7 +584,7 @@ func TestBGPWithoutPassword(t *testing.T) {
 		t.Error("REST не нужен")
 		return nil, errors.New("нет")
 	}}
-	if err := m.Sync(context.Background()); err != nil {
+	if _, err := m.Sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	m.bgp.mu.Lock()
@@ -594,4 +594,70 @@ func TestBGPWithoutPassword(t *testing.T) {
 		t.Fatalf("анонсов %d, %+v", n, cfg)
 	}
 	m.bgp.Close()
+}
+
+// Большой список: проход не обрывается ошибкой, а делится на порции; ход виден в состоянии.
+func TestBigListLoadsInSlices(t *testing.T) {
+	f := newFakeROS()
+	srv, pin := tlsServer(t, f)
+	st, _ := store.Open(t.TempDir())
+	p := store.DefaultPolicy()
+	var b strings.Builder
+	for i := range 620 {
+		fmt.Fprintf(&b, "PROXY 100.%d.%d.0/24\n", 64+i/250, i%250)
+	}
+	p.Enabled, p.Rules = true, b.String()
+	r := store.DefaultRouter()
+	r.Mode, r.URL, r.Pass, r.PinSHA256, r.StaticLimit = store.RouterAddressList, srv.URL, "secret", pin, 600
+	_ = st.Update(func(s *store.State) error { s.Policy, s.Router = &p, &r; return nil })
+	tun := rosTunnels{tunnel.Options{AutoRoute: true, LanIface: "eth0"}}
+	eng := &policy.Engine{Store: st, Tunnels: fakePolTunnels{tun.o}}
+	_ = eng.Reload()
+	eng.Learn(policy.Proxy, "", "domain:youtube.com", []netip.Addr{netip.MustParseAddr("142.250.1.1")}, time.Hour)
+	// порция в 1 нс: каждый проход успевает ровно одно изменение
+	m := &Manager{Store: st, Policy: eng, Tunnels: tun, Runner: rosRunner{}, slice: 1}
+	more, err := m.Sync(context.Background())
+	if err != nil || !more {
+		t.Fatalf("первая порция: more=%v err=%v", more, err)
+	}
+	if got := strings.Join(f.list(ListPath(false), "address"), ","); got != "142.250.1.1" {
+		t.Fatalf("адреса из DNS должны идти первыми: %s", got)
+	}
+	s := m.Status()
+	if s.Fill == nil || *s.Fill != (Fill{1, 601}) || s.Dropped != 20 || s.Limit != 600 || s.LastError != "" {
+		t.Fatalf("ход загрузки: %+v %+v", s, s.Fill)
+	}
+	before := len(f.calls)
+	if err := m.SyncNow(context.Background()); err != nil || len(f.calls) != before {
+		t.Fatalf("кнопка во время загрузки не должна начинать второй проход: %v", err)
+	}
+	m.slice = 20 * time.Millisecond
+	for n := 0; more; n++ {
+		if n > 5000 {
+			t.Fatal("загрузка не заканчивается")
+		}
+		if more, err = m.Sync(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(f.list(ListPath(false), "address")); n != 601 {
+		t.Fatalf("загружено %d", n)
+	}
+	if s := m.Status(); s.Fill != nil {
+		t.Fatalf("после загрузки ход не показывается: %+v", s.Fill)
+	}
+	// выключение тоже идёт порциями и доводится до конца
+	r.Mode = store.RouterOff
+	_ = st.Update(func(s *store.State) error { s.Router = &r; return nil })
+	m.slice = 1
+	if more, err = m.Sync(context.Background()); err != nil || !more {
+		t.Fatalf("очистка порциями: more=%v err=%v", more, err)
+	}
+	m.slice = time.Minute
+	if more, err = m.Sync(context.Background()); err != nil || more {
+		t.Fatalf("конец очистки: more=%v err=%v", more, err)
+	}
+	if n := len(f.list(ListPath(false), "address")); n != 0 {
+		t.Fatalf("после выключения осталось %d", n)
+	}
 }

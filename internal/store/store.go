@@ -262,7 +262,7 @@ type Router struct {
 // DefaultRouter — значения по умолчанию.
 func DefaultRouter() Router {
 	return Router{Mode: RouterOff, URL: "https://192.168.253.1", User: "awg31", AddressList: "awg31",
-		StaticLimit: 5000, DynamicMin: 60, DomainLimit: 1000, BGPLocalAS: 65031, BGPRemoteAS: 65030}
+		StaticLimit: 20000, DynamicMin: 60, DomainLimit: 1000, BGPLocalAS: 65031, BGPRemoteAS: 65030}
 }
 
 // RouterSettings возвращает действующие настройки интеграции.
