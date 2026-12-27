@@ -40,6 +40,7 @@ const out={};const add=(k,e,x)=>{const n=k+' '+e.tagName.toLowerCase()+'.'+(e.cl
 for(const e of document.querySelectorAll('body *')){if(!e.getClientRects().length||e.closest('svg,.sr-only,.tm-node.is-dim,[hidden]'))continue;const s=getComputedStyle(e);const own=[...e.childNodes].some(n=>n.nodeType==3&&n.data.trim());
  if(own&&!e.closest(':disabled')){let op=1;for(let x=e;x;x=x.parentElement)op*=+getComputedStyle(x).opacity;const b=bgOf(e),f=P(s.color);const a=f[3]*op;const fc=f.slice(0,3).map((v,i)=>v*a+b[i]*(1-a));const l1=L(fc),l2=L(b);const r=(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);const big=parseFloat(s.fontSize)>=24||(parseFloat(s.fontSize)>=18.6&&+s.fontWeight>=700);if(r<(big?3:4.5))add('CONTRAST',e,r.toFixed(2)+' '+s.color+' on '+b.map(Math.round))}
  const r=e.getBoundingClientRect();if(own&&r.right>innerWidth+1&&!scrolls(e))add('OUT',e,Math.round(r.right));
+ if(own&&e.closest('.wz')&&s.textOverflow=='ellipsis'&&e.scrollWidth>e.clientWidth)add('CUT',e,e.scrollWidth+'>'+e.clientWidth);
  if(own&&s.overflow=='visible'&&e.scrollWidth>e.clientWidth+2&&e.clientWidth>0&&s.display!='inline')add('SPILL',e,e.scrollWidth+'>'+e.clientWidth)}
 for(const g of document.querySelectorAll('.sankey-svg .node')){const nb=g.querySelector('.nb');if(!nb)continue;const b=P(getComputedStyle(nb).fill).slice(0,3);for(const x of g.querySelectorAll('text')){const f=P(getComputedStyle(x).fill).slice(0,3);const r=(Math.max(L(f),L(b))+.05)/(Math.min(L(f),L(b))+.05);if(r<4.5)add('SVG',x,r.toFixed(2))}}
 return Object.values(out)}"""

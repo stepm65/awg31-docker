@@ -919,4 +919,4 @@ table:has(td:last-child :is(.row-actions,.btn,.icon-btn)) th:last-child{text-ali
 .wz-spin{width:16px;height:16px;border:2px solid var(--outline);border-top-color:var(--primary);border-radius:50%}
 @media(prefers-reduced-motion:no-preference){.wz-spin{animation:wz-spin 1s linear infinite}@keyframes wz-spin{to{transform:rotate(360deg)}}}
 @media(max-width:1100px){.wz-goals{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:670px){.wz-steps{gap:6px}.wz-steps li{flex-direction:column;gap:6px;padding:10px 4px;font-size:11.5px;text-align:center}.wz-topics{grid-template-columns:repeat(2,minmax(0,1fr))}.wz-checks li{grid-template-columns:34px minmax(0,1fr)}.wz-checks li .btn{grid-column:2;justify-self:end}}
+@media(max-width:670px){.wz-steps{gap:6px}.wz-steps li{flex-direction:column;gap:6px;padding:10px 4px;font-size:11.5px;text-align:center}.wz-topics{grid-template-columns:minmax(0,1fr)}.wz-checks li{grid-template-columns:34px minmax(0,1fr)}.wz-checks li .btn{grid-column:2;justify-self:end}}
