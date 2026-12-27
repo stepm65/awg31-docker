@@ -20,6 +20,7 @@ type usageRule struct {
 type usageView struct {
 	Rules        []usageRule `json:"rules"`
 	Groups       []string    `json:"groups"`
+	Devices      []string    `json:"devices"` // устройства, весь трафик которых идёт через этот туннель
 	Primary      bool        `json:"primary"`
 	Up           bool        `json:"up"`
 	Subscription bool        `json:"subscription"`
@@ -49,7 +50,7 @@ func (s *Server) handleUsage(w http.ResponseWriter, r *http.Request, _ string) {
 
 func (s *Server) usage(kind, name string) usageView {
 	st := s.cfg.Store.Snapshot()
-	v := usageView{Rules: []usageRule{}, Groups: []string{}, KillSwitch: s.cfg.Tunnels.Options().KillSwitch}
+	v := usageView{Rules: []usageRule{}, Groups: []string{}, Devices: []string{}, KillSwitch: s.cfg.Tunnels.Options().KillSwitch}
 	text := st.PolicySettings().Rules
 	rules, _ := policy.Parse(text)
 	labels := policy.Labels(text)
@@ -69,6 +70,7 @@ func (s *Server) usage(kind, name string) usageView {
 	if kind == "device" {
 		return v
 	}
+	v.Devices = append(v.Devices, policy.DeviceTunnels(st.Devices)[name]...)
 	v.Primary = s.cfg.Tunnels.Primary() == name || st.Primary == name
 	if kind == "profile" {
 		for _, g := range st.Groups {

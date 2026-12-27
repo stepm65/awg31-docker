@@ -28,7 +28,7 @@ func TestTransferToAnotherRouter(t *testing.T) {
 		p.GeoExtra = []store.GeoExtra{{Tag: "mine", URL: "https://lists.example/geosite.dat", Kind: "geosite"}}
 		p.Rules = "#@ YouTube | youtube\nPROXY@LV geosite:iplist:youtube\n#~ PROXY@LV old.example # LV\n\n#@ TV\nPROXY tv.example src=@d1\n\n#@ Both\nDIRECT both.example src=@d1,@d2 port=443\n\nDIRECT geosite:mine:x\nPROXY@LV,comma.example\n"
 		s.Policy = &p
-		s.Devices = []store.Device{{ID: "d1", Name: "Телевизор", Addr: "192.168.88.10", Kind: "tv"}, {ID: "d2", Name: "Ноутбук", Addr: "192.168.88.11", Kind: "laptop"}}
+		s.Devices = []store.Device{{ID: "d1", Name: "Телевизор", Addr: "192.168.88.10", Kind: "tv", Mode: "vpn@LV"}, {ID: "d2", Name: "Ноутбук", Addr: "192.168.88.11", Kind: "laptop"}}
 		s.Router = &store.Router{Pass: "router-secret"}
 		s.BGPFeeds = []store.BGPFeed{{ID: "own", Name: "Own", Addr: "198.51.100.1", RemoteAS: 65000, LocalAS: 65001, Via: "vpn", Limit: 100, Pass: "bgp-secret", RouterID: "10.1.2.3"}}
 		s.Subs["LV"] = store.Sub{URL: "https://vpn.example/sub/awg0/sub-secret", Token: "tok-secret"}
@@ -102,18 +102,20 @@ func TestTransferToAnotherRouter(t *testing.T) {
 	}
 
 	// вместе со справочником: телевизор получает свободный номер, правило идёт за ним
-	code, m, raw = b.do("POST", "/api/transfer/apply", map[string]any{"file": export(true, false, true)}, nil)
+	code, m, raw = b.do("POST", "/api/transfer/apply", map[string]any{"file": export(true, false, true), "tunnels": map[string]string{"LV": "DE"}}, nil)
 	if code != 200 || len(m["missing_devices"].([]any)) != 0 {
 		t.Fatalf("со справочником: %d %s", code, raw)
 	}
 	st = b.st.Snapshot()
-	if d, _ := st.DeviceByID("d3"); len(st.Devices) != 3 || d.Name != "Телевизор" || !strings.Contains(st.PolicySettings().Rules, "PROXY tv.example src=@d3") || !strings.Contains(st.PolicySettings().Rules, "src=@d3,@d2 port=443") {
+	if d, _ := st.DeviceByID("d3"); len(st.Devices) != 3 || d.Name != "Телевизор" || d.Mode != "vpn@DE" || !strings.Contains(st.PolicySettings().Rules, "PROXY tv.example src=@d3") || !strings.Contains(st.PolicySettings().Rules, "src=@d3,@d2 port=443") {
 		t.Fatalf("%+v\n%s", st.Devices, st.PolicySettings().Rules)
 	}
 	if d, _ := st.DeviceByID("d1"); d.Name != "Принтер" {
 		t.Fatalf("здешнее устройство пропало: %+v", d)
 	}
-	if !strings.Contains(st.PolicySettings().Rules, "PROXY geosite:iplist:youtube") {
+	_, _, _ = b.do("POST", "/api/transfer/apply", map[string]any{"file": export(true, false, true)}, nil)
+	st = b.st.Snapshot()
+	if d, _ := st.DeviceByID("d3"); d.Mode != "vpn" || !strings.Contains(st.PolicySettings().Rules, "PROXY geosite:iplist:youtube") {
 		t.Fatalf("без сопоставления — просто через VPN: %s", st.PolicySettings().Rules)
 	}
 	if code, m, _ := b.do("POST", "/api/transfer/check", map[string]any{"file": map[string]any{"format": "awg31-backup"}}, nil); code != 400 {

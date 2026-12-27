@@ -24,6 +24,9 @@ func (e *Engine) Classify(src, dst netip.Addr, proto string, dport uint16) Verdi
 	src, dst = src.Unmap(), dst.Unmap()
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	if v, ok := e.overrideLocked(src); ok {
+		return v
+	}
 	if !e.enabled {
 		return Verdict{Action: Proxy, By: "default"}
 	}
@@ -170,6 +173,9 @@ func (e *Engine) TestFor(q string, src netip.Addr, proto string, port uint16) Te
 		return TestResult{Query: q, Action: v.Action, Target: v.Target, By: v.By, Line: v.Line}
 	}
 	h := NormalizeHost(q)
+	if v, ok := e.override(src); ok {
+		return TestResult{Query: h, Action: v.Action, Target: v.Target, By: v.By}
+	}
 	e.mu.RLock()
 	scopes, enabled := e.scopes, e.enabled
 	e.mu.RUnlock()

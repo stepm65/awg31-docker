@@ -163,7 +163,10 @@ func ValidProbeTarget(t string) error {
 
 // Policy — маршрутизация по правилам и DNS (этап 3). Проверяется пакетом policy.
 type Policy struct {
-	Enabled       bool   `json:"enabled"`
+	Enabled bool `json:"enabled"`
+	// Scenario — выбор «Что идёт через VPN»: pick, ru, all, white; пусто — не выбирали. Правила и
+	// действие по умолчанию записаны отдельно, а здесь — нужно ли роутеру отдавать весь трафик.
+	Scenario      string `json:"scenario,omitempty"`
 	DefaultAction string `json:"default_action"` // proxy | direct
 	Rules         string `json:"rules"`
 	ProxyDNS      string `json:"proxy_dns"`  // через VPN: IP[:порт] или https://…/dns-query, через запятую
@@ -183,6 +186,12 @@ type Policy struct {
 	// GeoExtra — дополнительные наборы geodata: в правилах geosite:тег:категория.
 	GeoExtra []GeoExtra `json:"geo_extra,omitempty"`
 }
+
+// Scenarios — допустимые значения Policy.Scenario.
+var Scenarios = []string{"", "pick", "ru", "all", "white"}
+
+// WholeLAN — выбран сценарий, при котором роутер отдаёт контейнеру весь трафик сети.
+func (p Policy) WholeLAN() bool { return p.Scenario != "" && p.Scenario != "pick" }
 
 // DNSHost — статическая запись DNS (проверяется пакетом dns).
 type DNSHost struct {
@@ -353,8 +362,15 @@ type State struct {
 	InboundNet map[string]bool `json:"inbound_net,omitempty"`
 	// BGPFeeds — внешние BGP-серверы со списками сетей.
 	BGPFeeds []BGPFeed `json:"bgp_feeds,omitempty"`
+	// Pause — VPN на паузе; nil — нет.
+	Pause *Pause `json:"pause,omitempty"`
 	// LoginSeen — адреса, с которых уже входили в консоль (последний — первым).
 	LoginSeen []string `json:"login_seen,omitempty"`
+}
+
+// Pause — трафик клиентов временно идёт мимо VPN. Until — до какого времени; нулевое — пока не включат.
+type Pause struct {
+	Until time.Time `json:"until"`
 }
 
 // FailoverSettings возвращает действующие настройки резервирования.
@@ -391,6 +407,10 @@ func (s State) clone() State {
 		n := *s.Notify
 		n.Mute = append([]string(nil), n.Mute...)
 		c.Notify = &n
+	}
+	if s.Pause != nil {
+		p := *s.Pause
+		c.Pause = &p
 	}
 	if s.Update != nil {
 		u := *s.Update

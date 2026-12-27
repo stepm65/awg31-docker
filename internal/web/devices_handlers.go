@@ -1,7 +1,9 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"awg31/internal/policy"
@@ -33,6 +35,15 @@ func (s *Server) handlePutDevices(w http.ResponseWriter, r *http.Request, _ stri
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	snap := s.cfg.Store.Snapshot()
+	names, _ := s.cfg.Store.ListProfiles()
+	for _, d := range devs {
+		old, _ := snap.DeviceByID(d.ID) // туннель, удалённый раньше, сохранению других устройств не мешает
+		if t := d.ModeTunnel(); t != "" && old.Mode != d.Mode && ((!slices.Contains(names, t) && !snap.HasGroup(t)) || s.isServerProfile(t)) {
+			writeErr(w, http.StatusBadRequest, fmt.Sprintf("устройство «%s»: туннеля «%s» нет", d.Name, t))
+			return
+		}
 	}
 	keep := map[string]bool{}
 	for _, d := range devs {

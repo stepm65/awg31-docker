@@ -149,6 +149,13 @@ func (s *Server) Decide(name string) Route {
 	s.init()
 	p := s.Store.Snapshot().PolicySettings()
 	r := Route{Action: policy.Proxy, By: "default"}
+	if s.Policy != nil {
+		if on, _ := s.Policy.Paused(); on { // VPN может и не работать: спрашиваем мимо него
+			r.Action = policy.Direct
+			r.Ups, _ = ParseUpstreams(p.DirectDNS)
+			return r
+		}
+	}
 	if s.Policy != nil && s.Policy.Enabled() {
 		r.Action, r.Target, r.By = s.Policy.MatchDomain(name)
 	}

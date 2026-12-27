@@ -140,3 +140,28 @@ func TestOpenAndRemoveSource(t *testing.T) {
 		t.Error("посторонние имена отклоняются")
 	}
 }
+
+// Источник только с доменами: файла geoip у него нет, а пустая ссылка в настройках его не означает.
+func TestSourceWithDomainsOnly(t *testing.T) {
+	if got := builtinByURL("geoip", ""); got != "" {
+		t.Fatalf("пустая ссылка принята за источник %q", got)
+	}
+	s := &Store{Dir: t.TempDir()}
+	s.SetNeed([]string{"roscomvpn:whitelist"}, nil)
+	n := 0
+	for _, j := range s.jobs() {
+		if j.tag == "roscomvpn" {
+			n++
+			if j.kind != "geosite" || j.url == "" {
+				t.Fatalf("лишний файл: %+v", j)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("файлов источника: %d", n)
+	}
+	rules := "DIRECT geosite:roscomvpn:whitelist\n"
+	if got := NameTags(rules, builtins[1].site, builtins[1].ip); got != rules {
+		t.Fatalf("имя источника потеряно: %s", got)
+	}
+}

@@ -70,6 +70,15 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"inbound_locked": o.InboundLocked,
 		"inbound_all":    o.InboundAll,
 	}}
+	if s.cfg.Policy != nil {
+		if on, until := s.cfg.Policy.Paused(); on {
+			resp["pause"] = map[string]any{"until": until, "forever": until.IsZero()}
+		}
+	}
+	if s.cfg.Router != nil {
+		set := s.cfg.Store.Snapshot().RouterSettings()
+		resp["router"] = map[string]any{"linked": set.Mode != store.RouterOff && set.Pass != "", "marks": s.cfg.Router.Status().Marks}
+	}
 	if s.cfg.Update != nil {
 		resp["update"] = s.cfg.Update.View()
 	}

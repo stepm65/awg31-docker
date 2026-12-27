@@ -139,6 +139,8 @@
   :put ("address list " . $alist . ": removed entries with an awg31 comment (your own entries are kept; AWG31PURGE true removes all)")
 }
 
+:foreach k in={"-dev"; "-all"} do={ :do { /ip/firewall/address-list/remove [find where list=($alist . $k) comment~"^awg31"] } on-error={} }
+
 # --- 6. Параметры контейнера и veth ---
 :do { /container/envs/remove [find list=$cname] } on-error={}
 :do { /container/mounts/remove [find list=($cname . "-data")] } on-error={}

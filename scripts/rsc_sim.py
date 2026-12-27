@@ -340,7 +340,7 @@ PROPS = {
     "/system/package": "name available",
     "/log": "message",
 }
-FW = "chain action src-address dst-address in-interface in-interface-list out-interface-list connection-mark connection-state " \
+FW = "chain action src-address dst-address src-address-list in-interface in-interface-list out-interface-list connection-mark connection-state " \
      "dst-address-type dst-address-list new-connection-mark new-routing-mark passthrough comment protocol dst-port to-addresses " \
      "to-ports connection-nat-state disabled"
 for _f in ("ip", "ipv6"):

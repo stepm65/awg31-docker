@@ -21,6 +21,7 @@ var builtins = []builtin{
 	{"iplist", "https://iplist.opencck.org/?format=geosite&data=domains", "https://iplist.opencck.org/?format=geoip&data=cidr4"},
 	{"loyalsoldier", "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat", "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"},
 	{"runetfreedom", "https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release/geosite.dat", "https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release/geoip.dat"},
+	{"roscomvpn", "https://raw.githubusercontent.com/hydraponique/roscomvpn-geosite/release/geosite.dat", ""}, // только домены: белый список
 }
 
 func (b builtin) url(kind string) string {
@@ -43,7 +44,7 @@ func IsBuiltin(tag string) bool {
 // builtinByURL — имя встроенного источника, которому принадлежит ссылка ("" — ссылка своя).
 func builtinByURL(kind, u string) string {
 	for _, b := range builtins {
-		if b.url(kind) == strings.TrimSpace(u) {
+		if u := strings.TrimSpace(u); u != "" && b.url(kind) == u {
 			return b.tag
 		}
 	}
@@ -164,7 +165,10 @@ func (s *Store) active() []Extra {
 			}
 		}
 		if on {
-			out = append(out, Extra{Tag: b.tag, URL: b.site, Kind: "geosite"}, Extra{Tag: b.tag, URL: b.ip, Kind: "geoip"})
+			out = append(out, Extra{Tag: b.tag, URL: b.site, Kind: "geosite"})
+			if b.ip != "" {
+				out = append(out, Extra{Tag: b.tag, URL: b.ip, Kind: "geoip"})
+			}
 		}
 	}
 	return out

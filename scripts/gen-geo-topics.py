@@ -66,6 +66,7 @@ RUSSIA = [
     ("refilter", "Список Re:filter", "Re:filter list", "", ""),
     ("re-filter", "Адреса Re:filter", "Re:filter addresses", "", ""),
     ("ru-blocked-community", "Заблокированные адреса, от сообщества", "Blocked addresses, community", "", ""),
+    ("whitelist", "Сайты из белого списка", "Allowlisted sites", "", ""),
     ("ru-whitelist", "Адреса из белого списка", "Allowlisted addresses", "", ""),
 ]
 ADS = [

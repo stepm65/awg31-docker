@@ -26,6 +26,28 @@ type Device struct {
 	Name string `json:"name"`
 	Addr string `json:"addr"`
 	Kind string `json:"kind,omitempty"`
+	// Mode — куда идёт весь трафик устройства: "" — как у всех, "vpn", "vpn@туннель", "direct".
+	Mode string `json:"mode,omitempty"`
+}
+
+// Режимы устройства.
+const (
+	DeviceVPN    = "vpn"
+	DeviceDirect = "direct"
+)
+
+// ModeTunnel — туннель или группа из режима "vpn@имя".
+func (d Device) ModeTunnel() string {
+	t, _ := strings.CutPrefix(d.Mode, DeviceVPN+"@")
+	if t == d.Mode {
+		return ""
+	}
+	return t
+}
+
+func validMode(m string) bool {
+	t, named := strings.CutPrefix(m, DeviceVPN+"@")
+	return m == "" || m == DeviceVPN || m == DeviceDirect || (named && ValidName(t))
 }
 
 // Prefix возвращает адрес устройства как сеть (одиночный IP — /32 или /128).
@@ -55,6 +77,7 @@ func NormalizeDevices(in []Device) ([]Device, error) {
 		d.ID = strings.ToLower(strings.TrimSpace(d.ID))
 		d.Name = strings.Join(strings.Fields(d.Name), " ")
 		d.Addr = strings.TrimSpace(d.Addr)
+		d.Mode = strings.TrimSpace(d.Mode)
 		if d.Kind == "" {
 			d.Kind = "other"
 		}
@@ -95,6 +118,8 @@ func NormalizeDevices(in []Device) ([]Device, error) {
 			return nil, fmt.Errorf("имя устройства «%s» длиннее %d символов", d.Name, MaxDeviceNameLen)
 		case strings.ContainsAny(d.Name, "|#\r\n"):
 			return nil, fmt.Errorf("имя устройства «%s»: символы | и # не допускаются", d.Name)
+		case !validMode(d.Mode):
+			return nil, fmt.Errorf("устройство «%s»: неизвестный режим", d.Name)
 		case !kinds[d.Kind]:
 			return nil, fmt.Errorf("устройство «%s»: неизвестный тип «%s»", d.Name, d.Kind)
 		}

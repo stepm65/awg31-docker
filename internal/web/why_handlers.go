@@ -60,7 +60,7 @@ func (s *Server) handleWhy(w http.ResponseWriter, r *http.Request, _ string) {
 	s.whyRule(rep, addrs, add)
 	if rep.Action != policy.Drop {
 		if proxy {
-			s.whyList(ctx, addrs, add)
+			s.whyList(ctx, rep, addrs, add)
 		}
 		via, up := "", true
 		if proxy {
@@ -110,10 +110,20 @@ func (s *Server) whyRule(rep whyReply, addrs []netip.Addr, add addCheck) {
 		add("rule", "bad", "ruleDrop", args)
 		return
 	case policy.Direct:
-		add("rule", "ok", "ruleDirect", args)
+		key := "ruleDirect"
+		if rep.By == policy.ByPause {
+			key = "rulePause"
+		} else if rep.By == policy.ByDevice {
+			key = "ruleDevDirect"
+		}
+		add("rule", "ok", key, args)
 		return
 	}
 	// Ядро решает по адресу, а не по имени: адрес должен быть уже известен правилам.
+	if rep.By == policy.ByDevice {
+		add("rule", "ok", "ruleDevice", nil)
+		return
+	}
 	if !s.cfg.Policy.Enabled() {
 		add("rule", "ok", "ruleOff", nil)
 		return
@@ -132,11 +142,21 @@ func (s *Server) whyRule(rep whyReply, addrs []netip.Addr, add addCheck) {
 	add("rule", "ok", "ruleProxy", args)
 }
 
-func (s *Server) whyList(ctx context.Context, addrs []netip.Addr, add addCheck) {
+func (s *Server) whyList(ctx context.Context, rep whyReply, addrs []netip.Addr, add addCheck) {
 	if s.cfg.Router == nil {
 		return
 	}
 	set, st := s.cfg.Store.Snapshot().RouterSettings(), s.cfg.Router.Status()
+	// весь трафик устройства или сети роутер отдаёт по другим правилам: список адресов ни при чём
+	if m, whole := st.Marks, s.cfg.Store.Snapshot().PolicySettings().WholeLAN(); m != nil && (rep.By == policy.ByDevice || whole) {
+		switch {
+		case m.Whole, rep.By == policy.ByDevice && m.Dev, whole && m.All && m.Empty == "":
+			add("list", "ok", "listWhole", nil)
+		default:
+			add("list", "bad", "listOld", nil)
+		}
+		return
+	}
 	switch {
 	case set.Mode == store.RouterBGP:
 		if st.BGP.State == "established" {

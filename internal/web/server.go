@@ -88,6 +88,8 @@ type Server struct {
 	pwMu    sync.Mutex
 	pwQueue map[string]int // проверки по адресам: идущая и ожидающие
 
+	speed speedState
+
 	bruteMu  sync.Mutex
 	bruteAt  time.Time            // когда последний раз сообщали о подборе пароля
 	bruteKey map[string]time.Time // и об этом адресе
@@ -143,6 +145,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("POST /api/auth/password", s.requireAuth(s.handlePassword))
 
+	mux.HandleFunc("PUT /api/pause", s.requireAuth(s.handlePause))
+	mux.HandleFunc("DELETE /api/pause", s.requireAuth(s.handlePause))
+	mux.HandleFunc("GET /api/speed", s.requireAuth(s.handleGetSpeed))
+	mux.HandleFunc("POST /api/speed", s.requireAuth(s.handleSpeed))
 	mux.HandleFunc("GET /api/sessions", s.requireAuth(s.handleSessions))
 	mux.HandleFunc("DELETE /api/sessions", s.requireAuth(s.handleRevokeSession))
 	mux.HandleFunc("DELETE /api/sessions/{id}", s.requireAuth(s.handleRevokeSession))
