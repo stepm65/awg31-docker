@@ -53,6 +53,15 @@ func HashPassword(pw string) (string, error) {
 		base64.RawStdEncoding.EncodeToString(dk)), nil
 }
 
+// DeriveKey — ключ AES-256 из пароля (резервная копия). Число итераций приходит из файла, поэтому
+// ограничено: меньше — слабо, больше — надолго занимает процессор роутера.
+func DeriveKey(pw string, salt []byte, iter int) ([]byte, error) {
+	if iter < minIter || iter > 4*Iterations || len(salt) < 16 {
+		return nil, errors.New("недопустимые параметры шифрования")
+	}
+	return pbkdf2.Key(sha256.New, pw, salt, iter, 32)
+}
+
 // VerifyPassword сравнивает пароль с хешем за постоянное время.
 func VerifyPassword(encoded, pw string) bool {
 	parts := strings.Split(encoded, "$")

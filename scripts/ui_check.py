@@ -273,19 +273,93 @@ def wizard(page, check, stand, router_port):
 
 
 def inbound(page, check):
-    """Доступ через туннель: второй переключатель есть только у открытого туннеля."""
-    state = "api('GET','/api/status').then(x => x.profiles.map(p => [p.inbound, p.inbound_net]))"
+    """Доступ через туннель: три переключателя, интернет через дом — только вместе с домашней сетью."""
+    state = "api('GET','/api/status').then(x => x.profiles.map(p => [p.inbound, p.inbound_console, p.inbound_net]))"
+
+    def flip(name, on):
+        page.click(name)
+        until(page, f"document.querySelector('{name}').checked === {on} && !document.querySelector('#pf-in').disabled")
+
     page.evaluate("location.hash = '/p/" + LONG + "'")
     page.wait_for_selector("#pf-in")
-    expect(page.locator("#pf-inet").count() == 0, "интернет через дом предложен закрытому туннелю")
-    page.click("#pf-in")
-    page.click("#pf-inet")
-    until(page, "document.querySelector('#pf-inet').checked && !document.querySelector('#pf-inet').disabled")
-    expect(page.evaluate(state) == [[True, True]], "интернет через дом не включился")
+    expect(page.is_disabled("#pf-inet"), "интернет через дом предложен закрытому туннелю")
+    flip("#pf-in", "true")
+    expect(page.evaluate(state) == [[True, False, False]], "вместе с домом открылась консоль")
+    flip("#pf-inet", "true")
+    flip("#pf-con", "true")
+    expect(page.evaluate(state) == [[True, True, True]], "доступ не открылся")
     check.look(page, "туннель доступ открыт", 1300)
-    page.click("#pf-inet")
-    until(page, "!document.querySelector('#pf-inet').checked && !document.querySelector('#pf-inet').disabled")
-    expect(page.evaluate(state) == [[True, False]], "интернет через дом не выключился")
+    flip("#pf-in", "false")
+    expect(page.evaluate(state) == [[False, True, False]], "интернет через дом остался без домашней сети")
+    flip("#pf-con", "false")
+    flip("#pf-in", "true")
+
+
+WHY = [("dns", "ok", "dnsOk", {"ip": "203.0.113.80", "n": 2}), ("rule", "ok", "ruleProxy", {"rule": "YouTube", "by": "geosite:iplist:youtube"}),
+       ("list", "bad", "listLimit", {"ip": "203.0.113.80", "list": "awg31", "dropped": 1204, "limit": 5000}), ("tunnel", "ok", "tunOk", {"name": LONG, "hs": 34, "ms": 86}),
+       ("site", "ok", "siteOk", {"via": LONG, "ms": 86, "ip": "203.0.113.80", "port": 443}), ("device", "skip", "devNo", {})]
+
+
+def why(page, check, where, width):
+    """Разбор пути: настоящий запрос по адресу и готовый ответ, где обрыв на роутере."""
+    checks = [{"id": i, "state": s, "key": k, "args": a} for i, s, k, a in WHY]
+    answer = {"query": "www.youtube.com", "action": "PROXY", "matched_by": "geosite:iplist:youtube", "rule": "YouTube", "steps": [], "exit": {"kind": "tunnel", "name": LONG}, "checks": checks}
+    page.route("**/api/policy/why", lambda r: r.fulfill(json=answer))
+    page.fill("#tt-q", "www.youtube.com")
+    page.click(".trace-form button")
+    page.wait_for_selector(".why")
+    expect(page.locator(".why .is-bad .btn").count() == 1, "у обрыва нет кнопки исправления")
+    check.look(page, where + " обрыв", width)
+    page.unroute("**/api/policy/why")
+    if width == 1300:
+        page.fill("#tt-q", "198.51.100.7")
+        page.click(".trace-form button")
+        until(page, "!!document.querySelector('.why') && !document.querySelector('.why').innerText.includes('1 204') && !document.querySelector('.trace-form button').disabled", 40)
+        expect("undefined" not in page.inner_text(".why") and "{" not in page.inner_text(".why"), "в разборе пустые места: " + page.inner_text(".why"))
+        expect(page.evaluate("document.querySelector('.trace-form').getBoundingClientRect().height") < 120, "форма проверки растянута")
+
+
+def report(page, check, where, width):
+    """Отчёт: секретов нет, адреса и сайты скрыты."""
+    page.click("#rep-show")
+    page.wait_for_selector("#rep-text")
+    text = page.inner_text("#rep-text")
+    expect("203.0.113.10" not in text and "192.168.253" not in text and LONG in text and "geosite:iplist:youtube" in text, "отчёт: " + text[:1500])
+    expect(Router.password not in text and "undefined" not in text and "NaN" not in text, "лишнее в отчёте: " + text[:1500])
+    check.look(page, where + " отчёт", width)
+    page.click("#rep-hide")
+    until(page, "document.querySelector('#rep-text').textContent.includes('203.0.113.10')")
+    expect(Router.password not in page.inner_text("#rep-text"), "пароль в отчёте")
+    page.click("#rep-hide")
+    page.click("#rep-show")
+
+
+def backup(page, check, tmp):
+    """Копия скачивается зашифрованной, а без верного пароля не восстанавливается."""
+    page.evaluate("location.hash = '/backup'")
+    page.wait_for_selector("#bk-p1")
+    page.fill("#bk-p1", "copy password 1")
+    page.fill("#bk-p2", "copy password 2")
+    page.fill("#bk-me", PASSWORD)
+    page.click("form:has(#bk-p1) button[type=submit]")
+    page.wait_for_selector(".flash.error")
+    page.fill("#bk-p2", "copy password 1")
+    with page.expect_download() as d:
+        page.click("form:has(#bk-p1) button[type=submit]")
+    d.value.save_as(tmp / "copy.json")
+    raw = (tmp / "copy.json").read_text()
+    expect('"encrypted"' in raw and "PrivateKey" not in raw and Router.password not in raw, "копия не зашифрована")
+    page.set_input_files("#bk-file", str(tmp / "copy.json"))
+    page.wait_for_selector("#bk-rp")
+    page.fill("#bk-rp", "wrong password")
+    page.fill("#bk-rme", PASSWORD)
+    check.look(page, "копия восстановление", 1300)
+    page.click("form:has(#bk-rp) button[type=submit]")
+    page.wait_for_selector(".flash.error")
+    page.fill("#bk-rp", "copy password 1")
+    page.click("form:has(#bk-rp) button[type=submit]")
+    until(page, "!document.querySelector('#bk-rp') && !S.busy", 40)
+    expect(page.evaluate("api('GET','/api/status').then(x => x.profiles.length)") == 1, "профиль не восстановлен")
 
 
 def wizard_again(page, check, where, width):
@@ -347,6 +421,7 @@ def main():
             check.watch(page)
             wizard(page, check, stand, router_port)
             inbound(page, check)
+            backup(page, check, tmp)
             state = first.storage_state()
             for width, lang, theme in VIEWS:
                 if only and width not in only:
@@ -366,6 +441,10 @@ def main():
                     check.look(page, where, width)
                     if path == "/start":
                         wizard_again(page, check, where, width)
+                    if path == "/trace":
+                        why(page, check, where, width)
+                    if path == "/maintenance":
+                        report(page, check, where, width)
                     if page.evaluate("[...document.querySelectorAll('.main details:not(.row-menu)')].map(d => { d.open = true }).length"):
                         page.wait_for_timeout(150)
                         check.look(page, where + " раскрыто", width)

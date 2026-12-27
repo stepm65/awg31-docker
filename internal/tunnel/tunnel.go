@@ -135,6 +135,7 @@ type Options struct {
 	// Inbound — разрешены ли новые соединения из клиентского туннеля с этим именем (nil — нет).
 	// InboundLocked — вместо этого для всех туннелей действует AllowInbound (AWG_TUNNEL_INBOUND).
 	Inbound       func(name string) bool
+	InboundCon    func(name string) bool // консоль и DNS контейнера (nil — как Inbound)
 	InboundNet    func(name string) bool // открытому туннелю — ещё и интернет через дом
 	AllowInbound  bool
 	InboundLocked bool
@@ -281,15 +282,9 @@ func (m *Manager) up(ctx context.Context, name, content string) error {
 		release()
 		return err
 	}
-	allow := m.InboundAllowed(name)
-	filter := m.opts.AutoRoute && !server && !allow
+	filter := m.opts.AutoRoute && !server
 	if filter {
-		_ = m.blockInboundNoted(ctx, name)
-	} else if m.opts.AutoRoute && !server {
-		if open, _ := m.openInboundNoted(ctx, name, table); !open {
-			filter = true
-			_ = m.blockInbound(ctx, name)
-		}
+		_ = m.applyInbound(ctx, name, table)
 	}
 	if _, err := m.r.Run(ctx, m.opts.AwgQuick, "up", path); err != nil {
 		_ = os.Remove(path)
@@ -297,7 +292,7 @@ func (m *Manager) up(ctx context.Context, name, content string) error {
 		m.closeInbound(context.WithoutCancel(ctx), name, table)
 		m.unlimitInbound(context.WithoutCancel(ctx), name)
 		if filter {
-			m.unblockInbound(context.WithoutCancel(ctx), name)
+			m.unblockInbound(context.WithoutCancel(ctx), name, "INPUT", "FORWARD")
 		}
 		return err
 	}
@@ -336,7 +331,7 @@ func (m *Manager) down(ctx context.Context, name string) error {
 		err = rmErr
 	}
 	if err == nil && m.opts.AutoRoute {
-		m.unblockInbound(ctx, name)
+		m.unblockInbound(ctx, name, "INPUT", "FORWARD")
 		m.unlimitInbound(ctx, name)
 		m.mu.Lock()
 		table := m.tables[name]

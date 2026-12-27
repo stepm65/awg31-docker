@@ -290,3 +290,32 @@ func TestInboundIsLimitedToHome(t *testing.T) {
 		t.Error("ошибка должна быть видна")
 	}
 }
+
+// Консоль контейнера (INPUT) и домашняя сеть (FORWARD) открываются порознь.
+func TestInboundConsoleIsSeparate(t *testing.T) {
+	ctx, f := context.Background(), &filterRunner{}
+	home, console := true, false
+	m := inboundMgr(t, f, Options{LanIface: "eth0", Inbound: func(string) bool { return home }, InboundCon: func(string) bool { return console }})
+	if err := m.Up(ctx, "wg0", goodConf); err != nil {
+		t.Fatal(err)
+	}
+	marked := func() bool { return len(f.rules["iptables|mangle:OUTPUT"]) > 0 }
+	for _, c := range []struct {
+		home, console bool
+		in, fwd       string
+	}{
+		{true, false, "-i wg0 -j AWG31IN", "-i wg0 -j AWG31LAN"},
+		{true, true, "", "-i wg0 -j AWG31LAN"},
+		{false, true, "", "-i wg0 -j AWG31IN"},
+		{false, false, "-i wg0 -j AWG31IN", "-i wg0 -j AWG31IN"},
+	} {
+		home, console = c.home, c.console
+		if err := m.ApplyInbound(ctx, "wg0"); err != nil {
+			t.Fatal(err)
+		}
+		in, fwd := strings.Join(f.rules["iptables|INPUT"], ";"), strings.Join(f.rules["iptables|FORWARD"], ";")
+		if in != c.in || fwd != c.fwd || marked() != (c.home || c.console) {
+			t.Errorf("дом=%v консоль=%v: INPUT %q FORWARD %q метка %v", c.home, c.console, in, fwd, marked())
+		}
+	}
+}

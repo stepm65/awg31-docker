@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"awg31/internal/auth"
 	"awg31/internal/bgpfeed"
 	"awg31/internal/conf"
 	"awg31/internal/geo"
@@ -49,9 +50,17 @@ func (s *Server) handleExportRules(w http.ResponseWriter, _ *http.Request, _ str
 // нужен пароль, как и для восстановления.
 func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ string) {
 	var body struct {
-		Password string `json:"password"`
+		Password       string `json:"password"`
+		BackupPassword string `json:"backup_password"` // им шифруется файл
 	}
-	if !decode(w, r, &body, 4096) || !s.confirmPassword(w, r, body.Password) {
+	if !decode(w, r, &body, 4096) {
+		return
+	}
+	if err := auth.ValidatePassword(body.BackupPassword); err != nil {
+		writeErr(w, http.StatusBadRequest, "пароль копии: "+err.Error())
+		return
+	}
+	if !s.confirmPassword(w, r, body.Password) {
 		return
 	}
 	st := s.cfg.Store.Snapshot()
@@ -63,7 +72,12 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ string) 
 			b.Profiles[n] = raw
 		}
 	}
-	data, err := json.MarshalIndent(b, "", " ")
+	sealed, err := sealBackup(b, body.BackupPassword)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	data, err := json.MarshalIndent(sealed, "", " ")
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -78,8 +92,9 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ string) 
 // туннели, отмеченные в копии. Нужен текущий пароль.
 func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string) {
 	var body struct {
-		Password string          `json:"password"`
-		Backup   json.RawMessage `json:"backup"`
+		Password       string          `json:"password"`
+		BackupPassword string          `json:"backup_password"` // для зашифрованной копии
+		Backup         json.RawMessage `json:"backup"`
 	}
 	if !decode(w, r, &body, 8<<20) {
 		return
@@ -87,9 +102,9 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string)
 	if !s.confirmPassword(w, r, body.Password) {
 		return
 	}
-	var b backupFile
-	if err := json.Unmarshal(body.Backup, &b); err != nil || b.Format != backupFormat {
-		writeErr(w, http.StatusBadRequest, "это не резервная копия awg31")
+	b, err := openBackup(body.Backup, body.BackupPassword)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := checkBackup(b, s.cfg.AllowHTTPSubs); err != nil {

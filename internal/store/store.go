@@ -346,6 +346,9 @@ type State struct {
 	Update *UpdateState `json:"update,omitempty"`
 	// Inbound — профили, из туннелей которых разрешены новые соединения к домашней сети и консоли.
 	Inbound map[string]bool `json:"inbound,omitempty"`
+	// InboundCon — открыта ли из туннеля консоль контейнера. Нет записи — как у доступа к дому: до 0.12
+	// это была одна настройка, и у тех, кто ею пользуется, вход не должен пропасть.
+	InboundCon map[string]bool `json:"inbound_console,omitempty"`
 	// InboundNet — профили, которым вместе с доступом к дому открыт и выход в интернет через него.
 	InboundNet map[string]bool `json:"inbound_net,omitempty"`
 	// BGPFeeds — внешние BGP-серверы со списками сетей.
@@ -398,6 +401,9 @@ func (s State) clone() State {
 	}
 	if len(s.Inbound) > 0 {
 		c.Inbound = maps.Clone(s.Inbound)
+	}
+	if len(s.InboundCon) > 0 {
+		c.InboundCon = maps.Clone(s.InboundCon)
 	}
 	if len(s.InboundNet) > 0 {
 		c.InboundNet = maps.Clone(s.InboundNet)
@@ -545,6 +551,7 @@ func (s *Store) DeleteProfile(name string) error {
 		delete(st.Up, name)
 		delete(st.Inbound, name)
 		delete(st.InboundNet, name)
+		delete(st.InboundCon, name)
 		kept := st.Priority[:0]
 		for _, n := range st.Priority {
 			if n != name {
@@ -600,4 +607,12 @@ func writeFileAtomic(path string, data []byte) error {
 		return err
 	}
 	return nil
+}
+
+// InboundConsole — из туннеля name открыта консоль контейнера.
+func (s State) InboundConsole(name string) bool {
+	if v, ok := s.InboundCon[name]; ok {
+		return v
+	}
+	return s.Inbound[name]
 }

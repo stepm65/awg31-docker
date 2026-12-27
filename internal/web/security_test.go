@@ -133,6 +133,7 @@ func TestProfileInboundAPI(t *testing.T) {
 	var e *env
 	e = newEnvOpts(t, tunnel.Options{RunDir: t.TempDir(), AutoRoute: true, LanIface: "eth0",
 		Inbound:    func(n string) bool { return e.st.Snapshot().Inbound[n] },
+		InboundCon: func(n string) bool { return e.st.Snapshot().InboundConsole(n) },
 		InboundNet: func(n string) bool { return e.st.Snapshot().InboundNet[n] }})
 	put := func(name string, body map[string]any) int {
 		code, _, _ := e.do("PUT", "/api/profiles/"+name+"/inbound", body, nil)
@@ -183,7 +184,25 @@ func TestProfileInboundAPI(t *testing.T) {
 	if code := put("home", map[string]any{"allowed": false, "internet": true}); code != 200 || inet() || state() != "" {
 		t.Fatalf("закрытый туннель без интернета: %d %v", code, inet())
 	}
-	put("home", on)
+	// консоль — своя настройка: у прежних открытых туннелей она открыта, запросы без поля её не трогают
+	con := func() bool { return e.st.Snapshot().InboundConsole("home") }
+	_ = e.st.Update(func(s *store.State) error { s.Inbound = map[string]bool{"home": true}; s.InboundCon = nil; return nil })
+	if !con() {
+		t.Fatal("после обновления вход через туннель пропал")
+	}
+	put("home", map[string]any{"allowed": true, "console": false})
+	if con() || state() != "home" {
+		t.Fatal("консоль закрывается отдельно от дома")
+	}
+	put("home", map[string]any{"allowed": false, "console": true})
+	if !con() || state() != "" {
+		t.Fatal("консоль открывается и без дома")
+	}
+	put("home", off)
+	if !con() {
+		t.Fatal("запрос без console изменил её")
+	}
+	put("home", map[string]any{"allowed": true, "console": false})
 	if inet() {
 		t.Fatal("снова открытый туннель начинает без интернета")
 	}
@@ -197,7 +216,7 @@ func TestProfileInboundAPI(t *testing.T) {
 	if code := put("home", off); code != 200 || state() != "" {
 		t.Fatalf("выключить: %d %q", code, state())
 	}
-	if code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(raw)}, nil); code != 200 || state() != "home" {
+	if code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup_password": copyPassword, "backup": json.RawMessage(raw)}, nil); code != 200 || state() != "home" {
 		t.Fatalf("из копии: %d %s", code, body)
 	}
 	// новый профиль с тем же именем разрешения не наследует

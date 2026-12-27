@@ -139,8 +139,21 @@ func (e *env) do(method, path string, body any, hdr map[string]string) (int, map
 }
 
 // backup скачивает резервную копию (нужен пароль).
+// copyPassword — пароль копии в тестах; openCopy показывает, что в ней лежит.
+const copyPassword = "copy password 1"
+
+func openCopy(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	b, err := openBackup(raw, copyPassword)
+	if err != nil {
+		t.Fatalf("копия не открывается: %v\n%s", err, raw)
+	}
+	out, _ := json.Marshal(b)
+	return out
+}
+
 func (e *env) backup(password string) (*http.Response, error) {
-	raw, _ := json.Marshal(map[string]string{"password": password})
+	raw, _ := json.Marshal(map[string]string{"password": password, "backup_password": copyPassword})
 	return e.client.Post(e.ts.URL+"/api/backup", "application/json", bytes.NewReader(raw))
 }
 

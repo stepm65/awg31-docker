@@ -263,6 +263,25 @@ func (s *Server) handleGeoIcon(w http.ResponseWriter, r *http.Request, _ string)
 }
 
 func (s *Server) handleTestPolicy(w http.ResponseWriter, r *http.Request, _ string) {
+	if q, ok := s.readTest(w, r); ok {
+		writeJSON(w, http.StatusOK, s.explain(q))
+	}
+}
+
+// testQuery — что проверяют: имя или адрес, а если заданы — устройство, протокол и порт.
+type testQuery struct {
+	name  string
+	src   netip.Addr
+	proto string
+	port  uint16
+}
+
+func (s *Server) explain(q testQuery) testReply {
+	res, steps, exit := s.cfg.Policy.Explain(q.name, q.src, q.proto, q.port)
+	return testReply{s.withLabel(res), steps, exit}
+}
+
+func (s *Server) readTest(w http.ResponseWriter, r *http.Request) (out testQuery, ok bool) {
 	var body struct {
 		Query string `json:"query"`
 		Src   string `json:"src"`   // IP устройства или @id (необязательно)
@@ -270,12 +289,12 @@ func (s *Server) handleTestPolicy(w http.ResponseWriter, r *http.Request, _ stri
 		Port  int    `json:"port"`
 	}
 	if !decode(w, r, &body, 1024) {
-		return
+		return out, false
 	}
 	q := strings.TrimSpace(body.Query)
 	if q == "" || len(q) > 253 || s.cfg.Policy == nil {
 		writeErr(w, http.StatusBadRequest, "укажите домен или IP-адрес")
-		return
+		return out, false
 	}
 	if body.Src == "" && body.Proto == "" && body.Port == 0 {
 		body.Port = 443
@@ -286,14 +305,14 @@ func (s *Server) handleTestPolicy(w http.ResponseWriter, r *http.Request, _ stri
 		p, okp := d.Prefix()
 		if !found || !okp {
 			writeErr(w, http.StatusBadRequest, "устройства @"+id+" нет в справочнике")
-			return
+			return out, false
 		}
 		src = p.Addr()
 	} else if body.Src != "" {
 		a, err := netip.ParseAddr(strings.TrimSpace(body.Src))
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, "устройство: IP-адрес или @устройство")
-			return
+			return out, false
 		}
 		src = a
 	}
@@ -303,10 +322,9 @@ func (s *Server) handleTestPolicy(w http.ResponseWriter, r *http.Request, _ stri
 	}
 	if (proto != "tcp" && proto != "udp") || body.Port < 0 || body.Port > 65535 {
 		writeErr(w, http.StatusBadRequest, "протокол tcp или udp, порт 0–65535")
-		return
+		return out, false
 	}
-	res, steps, exit := s.cfg.Policy.Explain(q, src, proto, uint16(body.Port))
-	writeJSON(w, http.StatusOK, testReply{s.withLabel(res), steps, exit})
+	return testQuery{q, src, proto, uint16(body.Port)}, true
 }
 
 // testReply — ответ проверки маршрута: решение, шаги к нему и действительный выход.

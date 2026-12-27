@@ -700,3 +700,23 @@ func TestForeignEntriesAreKept(t *testing.T) {
 		t.Fatalf("чужие записи изменены: %v", rows)
 	}
 }
+
+// Listed смотрит на список глазами роутера: чужие записи считаются, выключенные — нет.
+func TestListed(t *testing.T) {
+	f := newFakeROS()
+	srv, pin := tlsServer(t, f)
+	st, _ := store.Open(t.TempDir())
+	r := store.DefaultRouter()
+	r.Mode, r.URL, r.Pass, r.PinSHA256 = store.RouterAddressList, srv.URL, "secret", pin
+	_ = st.Update(func(s *store.State) error { s.Router = &r; return nil })
+	f.tables[ListPath(false)] = []map[string]string{
+		{".id": "*1", "list": "awg31", "address": "203.0.113.0/24", "comment": "mine"},
+		{".id": "*2", "list": "awg31", "address": "198.51.100.7", "disabled": "true"},
+		{".id": "*3", "list": "other", "address": "192.0.2.1"},
+	}
+	m := &Manager{Store: st}
+	in, err := m.Listed(context.Background(), []netip.Addr{netip.MustParseAddr("203.0.113.9"), netip.MustParseAddr("198.51.100.7"), netip.MustParseAddr("192.0.2.1")})
+	if err != nil || in != 1 {
+		t.Fatalf("%d %v", in, err)
+	}
+}
