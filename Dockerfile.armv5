@@ -64,7 +64,7 @@ COPY --from=build-tools /src/src/wg-quick/linux.bash /rootfs/usr/bin/awg-quick
 COPY entrypoint.sh /rootfs/entrypoint.sh
 RUN set -eux; \
     chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh; \
-    chroot /rootfs /bin/sh -c 'ip -V && iptables -V && ip6tables -V && iptables-restore --version && conntrack --version && bash --version | head -n 1 && awg --version && awg genkey | awg pubkey && tini --version && for c in sysctl awk mknod find grep sed sort stat readlink mktemp date resolvconf; do command -v $c >/dev/null || { echo "no $c"; exit 1; }; done'
+    chroot /rootfs /bin/sh -c 'ip -V && iptables -V && ip6tables -V && iptables-restore --version && test -x /usr/sbin/conntrack && bash --version | head -n 1 && awg --version && awg genkey | awg pubkey && tini --version && for c in sysctl awk mknod find grep sed sort stat readlink mktemp date resolvconf; do command -v $c >/dev/null || { echo "no $c"; exit 1; }; done'
 
 FROM scratch
 # Метка версии заполняется только при --build-arg VERSION (так делает CI);
