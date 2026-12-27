@@ -103,7 +103,7 @@ func (s *Server) handlePutGroups(w http.ResponseWriter, r *http.Request, _ strin
 	}
 	groups := make([]store.Group, len(body.Groups))
 	for i, g := range body.Groups {
-		groups[i] = store.Group{Name: g.Name, Mode: g.Mode, Affinity: g.Affinity, Members: append([]store.GroupMember{}, g.Members...)}
+		groups[i] = store.Group{Name: g.Name, Mode: g.Mode, Affinity: g.Affinity, Margin: g.Margin, Hold: g.Hold, Members: append([]store.GroupMember{}, g.Members...)}
 	}
 	prev := s.cfg.Store.Snapshot().Groups
 	s.remember("groups", "")

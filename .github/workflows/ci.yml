@@ -233,6 +233,12 @@ jobs:
               $t -w -N AWG31LAN; $t -w -A AWG31LAN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN; $t -w -A AWG31LAN -d $n -j RETURN; $t -w -A AWG31LAN -j DROP; $t -w -I FORWARD 1 -i tun9 -j AWG31LAN
               $t -w -I INPUT 1 -i tun9 -j AWG31IN; $t -w -I FORWARD 1 -i tun9 -j AWG31IN; $t -w -C AWG31IN -j DROP
             done
+            for t in iptables ip6tables; do # учёт трафика (internal/usage)
+              n=192.168.88.10/32; [ $t = iptables ] || n=fd00::10/128
+              $t -w -t mangle -N AWG31ACC; $t -w -t mangle -F AWG31ACC; $t -w -t mangle -A AWG31ACC -i eth0 -m conntrack --ctdir ORIGINAL
+              $t -w -t mangle -A AWG31ACC -o eth0 -d $n -m conntrack --ctdir REPLY -j RETURN; $t -w -t mangle -I FORWARD 1 -j AWG31ACC; $t -w -t mangle -C FORWARD -j AWG31ACC
+              [ "$($t -w -t mangle -nvxL AWG31ACC | grep -c ctdir)" = 2 ]
+            done
             iptables -A FORWARD -j REJECT
             ip6tables -t mangle -A FORWARD -o eth0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
             ip6tables -A INPUT -p ipv6-icmp -j ACCEPT

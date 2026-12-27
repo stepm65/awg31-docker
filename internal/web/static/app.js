@@ -93,6 +93,11 @@ function icon(name, size = 18) {
 /* ---------- тексты RU/EN ---------- */
 const I18N = {
   ru: {
+    tabUsage: "Расход", usDays: "По дням", usHint: "Считается трафик, который проходит через контейнер. Хранится 13 месяцев.", usToday: "Сегодня", us7: "7 дней", us30: "30 дней", usMonth: "Этот месяц", usAvg: "В среднем за день", usTuns: "Туннели", usDevs: "Устройства", usAll: "Всего", usDown: "Получено", usUp: "Отправлено", usRest: "Остальные", usRestSub: "нет в списке устройств", usNone: "За этот период трафика ещё не было. Первые данные появятся через минуту.", usNoDev: "Роутер не даёт контейнеру считать трафик по устройствам. По туннелям он считается.", usDevNone: "Устройства с именами появятся здесь, когда вы добавите их на странице «Маршрутизация → Устройства».", usAria: "Трафик по дням",
+    grp_mode_fastest: "Самый быстрый", grpPick_balance: "Соединения делятся между туннелями", grpPick_ordered: "Первый исправный из списка", grpPick_fastest: "Исправный туннель с лучшим пингом", grpMargin: "Переключаться, если другой быстрее на", grpMarginHint: "Небольшая разница не считается: при переходе открытые соединения рвутся.", grpHold: "Не чаще раза в", grpHoldHint: "Если туннель пропал, замена происходит сразу.", grpMin: "{n} минут", grpHour: "1 час", grpFast: "Выбран {name}: {ms} мс, с {time}. Сегодня переключений: {n}.", grpFastNo: "Замеров ещё нет, выбран первый исправный.", grpPicked: "Выбран сейчас",
+    dmTerm: "На сколько", dmT_: "Постоянно", dmT_60: "На 1 час", dmT_120: "На 2 часа", dmT_360: "На 6 часов", dmT_morning: "До утра (07:00)", dmUntil: "до {time}, потом «{name}»", dmBack: "Вернуть сейчас", dayTomorrow: "завтра, {time}",
+    shTitle: "Расписание", shHint: "Вне этого времени действует то, что выбрано выше. Если строки пересекаются, действует верхняя. Время роутера: {time}.", shAdd: "Добавить время", shDays: "Дни", shTime: "Время", shWhat: "Что идёт через VPN", shD_all: "Каждый день", shD_work: "Пн–Пт", shD_weekend: "Сб–Вс", shFrom: "С", shTo: "До", shNow: "Сейчас по расписанию: «{name}» до {time}. Потом вернётся «{base}».", shSkip: "До {time} расписание не действует: вы выбрали сами.", shSaved: "Расписание сохранено.", shBad: "Время в расписании: часы и минуты, например 09:00.", paSched: "VPN на паузе по расписанию до {time}. Весь трафик идёт через провайдера, туннели остаются подключёнными.",
+    hiTitle: "Подсказки: {n}", hiHint: "Ничего не меняется, пока вы не сохраните правила.", hiDup: "«{name}» повторяет «{other}»", hiDupT: "Всё, что есть в этом правиле, уже есть в «{other}», и ведёт туда же.", hiDead: "«{name}» не работает", hiDeadT: "Выше стоит «{other}»: в нём есть те же сайты, но ведёт оно в другое место.", hiGone: "«{name}» ведёт в туннель, которого нет", hiGoneT: "Туннеля {tunnel} нет, поэтому сайты этого правила не открываются.", hiShow: "Показать", hiDrop: "Удалить повтор", hiUp: "Поднять выше", hiPick: "Выбрать туннель", cp_schedule: "Перед изменением расписания",
     scTitle: "Что идёт через VPN", scHint: "Действует для всех, кроме устройств со своим режимом.", scHintPause: "Выбор сохранится и вернётся вместе с VPN.", sc_pick: "Только выбранное", sc_ru: "Всё, кроме российского", sc_all: "Весь трафик", sc_white: "Белые списки",
     scH_pick: "Сайты из ваших правил. Правил: {n}", scH_ru: "Российские сайты и адреса идут напрямую", scH_all: "Напрямую только домашняя сеть", scH_allOwn: "Напрямую домашняя сеть и ваши правила «Напрямую»: {n}", scH_white: "Напрямую только сайты, которые работают при отключениях", scDone: "Готово: «{name}». Вернуть прежнее можно в «Резервных копиях».",
     scNoRos: "Контейнер готов, но не знает, отдаёт ли роутер весь трафик. Выберите на странице «RouterOS» режим «Весь трафик» и выполните команду.", scOldRos: "Роутер пока отдаёт контейнеру только адреса из списка. Один раз обновите его правила: команда на странице «RouterOS».", scEmpty: "Список интерфейсов {list} на роутере пуст: добавьте в него мост домашней сети, иначе весь трафик в контейнер не попадёт.", scRosBtn: "Открыть RouterOS",
@@ -408,8 +413,8 @@ const I18N = {
     navGroups: "Группы туннелей", grpSub: "Несколько VPS как один выход: соединения распределяются между участниками, упавший выводится из группы сам.",
     grpAdd: "Добавить группу", grpNone: "Групп пока нет", grpNoneHint: "Создайте группу, добавьте в неё туннели и используйте её основным выходом или в правилах: PROXY@имя_группы.",
     grpName: "Имя группы", grpMode: "Режим", grp_mode_balance: "Балансировка", grp_mode_ordered: "По порядку",
-    grpModeNote_balance: "Новые соединения распределяются между исправными участниками по весам; один поток остаётся в одном туннеле.",
-    grpModeNote_ordered: "Трафик идёт через первого исправного участника; если он упал, то через следующего.",
+   
+   
     grpMembers: "Участники", grpColMember: "Туннель", grpColWeight: "Вес", grpAddMember: "Туннель для добавления", grpAddBtn: "Добавить",
     grpNoMembers: "В группе нет туннелей.", grpNoFree: "Свободных профилей клиента нет.", grpInRoute: "В маршруте", grpNotSaved: "Не сохранён",
     grpRemove: "Убрать", grpTable: "таблица {n}", grpActiveOf: "в маршруте {a} из {n}", grpRouteErr: "маршрут не применён",
@@ -434,6 +439,11 @@ const I18N = {
     aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
   },
   en: {
+    tabUsage: "Usage", usDays: "By day", usHint: "Counts the traffic that goes through the container. Kept for 13 months.", usToday: "Today", us7: "7 days", us30: "30 days", usMonth: "This month", usAvg: "Average per day", usTuns: "Tunnels", usDevs: "Devices", usAll: "Total", usDown: "Received", usUp: "Sent", usRest: "Others", usRestSub: "not in the device list", usNone: "No traffic in this period yet. The first data appears in a minute.", usNoDev: "The router does not let the container count traffic by device. Tunnels are counted.", usDevNone: "Named devices appear here once you add them on Routing → Devices.", usAria: "Traffic by day",
+    grp_mode_fastest: "Fastest", grpPick_balance: "Connections are shared between the tunnels", grpPick_ordered: "The first working one on the list", grpPick_fastest: "The working tunnel with the best ping", grpMargin: "Switch if another is faster by", grpMarginHint: "A small difference does not count: switching breaks open connections.", grpHold: "Not more often than every", grpHoldHint: "If the tunnel is lost, it is replaced at once.", grpMin: "{n} minutes", grpHour: "1 hour", grpFast: "{name} is chosen: {ms} ms, since {time}. Switches today: {n}.", grpFastNo: "No measurements yet, the first working one is used.", grpPicked: "Chosen now",
+    dmTerm: "For how long", dmT_: "Permanently", dmT_60: "For 1 hour", dmT_120: "For 2 hours", dmT_360: "For 6 hours", dmT_morning: "Until morning (07:00)", dmUntil: "until {time}, then \"{name}\"", dmBack: "Return now", dayTomorrow: "tomorrow, {time}",
+    shTitle: "Schedule", shHint: "Outside these hours the choice above applies. If rows overlap, the upper one wins. Router time: {time}.", shAdd: "Add time", shDays: "Days", shTime: "Time", shWhat: "What goes through the VPN", shD_all: "Every day", shD_work: "Mon–Fri", shD_weekend: "Sat–Sun", shFrom: "From", shTo: "To", shNow: "Now on schedule: \"{name}\" until {time}. Then \"{base}\" returns.", shSkip: "The schedule is off until {time}: you chose yourself.", shSaved: "The schedule is saved.", shBad: "Schedule time is hours and minutes, for example 09:00.", paSched: "The VPN is paused on schedule until {time}. All traffic goes through your provider, the tunnels stay connected.",
+    hiTitle: "Suggestions: {n}", hiHint: "Nothing changes until you save the rules.", hiDup: "\"{name}\" repeats \"{other}\"", hiDupT: "Everything in this rule is already in \"{other}\" and goes to the same place.", hiDead: "\"{name}\" does not work", hiDeadT: "\"{other}\" is above it: it has the same sites but sends them elsewhere.", hiGone: "\"{name}\" leads to a tunnel that does not exist", hiGoneT: "There is no tunnel {tunnel}, so the sites of this rule do not open.", hiShow: "Show", hiDrop: "Remove the repeat", hiUp: "Move higher", hiPick: "Choose a tunnel", cp_schedule: "Before changing the schedule",
     scTitle: "What goes through the VPN", scHint: "Applies to everyone except devices with their own mode.", scHintPause: "The choice is kept and returns together with the VPN.", sc_pick: "Only what I choose", sc_ru: "All except Russian", sc_all: "All traffic", sc_white: "Allowlists",
     scH_pick: "Sites from your rules. Rules: {n}", scH_ru: "Russian sites and addresses go directly", scH_all: "Only the home network goes directly", scH_allOwn: "The home network and your \"Direct\" rules go directly: {n}", scH_white: "Only sites that work during shutdowns go directly", scDone: "Done: \"{name}\". You can go back in \"Backups\".",
     scNoRos: "The container is ready but does not know whether the router hands over all traffic. On the RouterOS page choose \"All traffic\" and run the command.", scOldRos: "The router still hands over only addresses from the list. Update its rules once: the command is on the RouterOS page.", scEmpty: "Interface list {list} on the router is empty: add your home bridge to it, otherwise all traffic will not reach the container.", scRosBtn: "Open RouterOS",
@@ -741,8 +751,8 @@ const I18N = {
     navGroups: "Tunnel groups", grpSub: "Several VPS servers as one exit: connections are spread across the members and a failed one leaves the group on its own.",
     grpAdd: "Add group", grpNone: "No groups yet", grpNoneHint: "Create a group, add tunnels to it and use it as the primary exit or in rules: PROXY@group_name.",
     grpName: "Group name", grpMode: "Mode", grp_mode_balance: "Balancing", grp_mode_ordered: "In order",
-    grpModeNote_balance: "New connections are spread across the healthy members by weight; one flow stays in one tunnel.",
-    grpModeNote_ordered: "Traffic goes through the first healthy member; if it fails, through the next one.",
+   
+   
     grpMembers: "Members", grpColMember: "Tunnel", grpColWeight: "Weight", grpAddMember: "Tunnel to add", grpAddBtn: "Add",
     grpNoMembers: "The group has no tunnels.", grpNoFree: "No free client profiles.", grpInRoute: "In the route", grpNotSaved: "Not saved",
     grpRemove: "Remove", grpTable: "table {n}", grpActiveOf: "{a} of {n} in the route", grpRouteErr: "route not applied",
@@ -910,7 +920,7 @@ function announce(text) { if (live.textContent !== text) live.textContent = text
 
 function say(kind, text) { S.flash = { kind, text }; }
 
-const PAGES = ["start", "profiles", "new", "failover", "groups", "policy", "devices", "lists", "trace", "monitor", "map", "router", "maintenance", "backup", "notify", "log", "access"];
+const PAGES = ["start", "profiles", "new", "failover", "groups", "policy", "devices", "lists", "trace", "monitor", "usage", "map", "router", "maintenance", "backup", "notify", "log", "access"];
 const SUBS = { lists: ["geo", "extra", "bgp", "dns"], router: ["state", "connect", "sync", "setup"] };
 function parseRoute(hash) {
   const parts = (hash || location.hash || "#/").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
@@ -940,6 +950,7 @@ function enterPage(page) {
   if (page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
   if (page === "trace") { S.toolTest = null; loadDevices(true); }
   if (page === "monitor") loadMonitor(true);
+  if (page === "usage") loadUsage(true);
   if (page === "map") { loadFlows(true); loadDevices(true); loadGroups(true); }
   if (page === "log") loadLog(true);
 }
@@ -975,8 +986,11 @@ async function act(fn, ok) {
     renderFlash();
     return;
   }
+  // Страница рисуется сразу: до ответа роутера на экране оставались бы поля прежнего черновика, и
+  // быстрый новый выбор пропал бы. Обновление потом тихое и начатую правку не трогает.
   S.busy = false;
-  await refresh();
+  renderMain();
+  await refresh(true);
 }
 
 async function refresh(quiet) {
@@ -989,6 +1003,7 @@ async function refresh(quiet) {
     if (!quiet) say("error", e.message);
   }
   // Открытое меню строки не закрываем перерисовкой по таймеру.
+  if (onPage("overview") && !S.dirty && S.pol && S.data && S.data.scenario && S.data.scenario !== S.pol.scenario.now) loadPolicy(true); // сработало расписание
   if (quiet) { renderSide(); if (!S.dirty && !S.busy && !interacting() && !onPage("log")) renderMain(); } else { renderSide(); renderMain(); }
 }
 
@@ -1071,7 +1086,7 @@ function renderMain() {
   if (!mainEl) return;
   const r = S.route;
   const pages = { overview: pageOverview, profiles: pageProfiles, profile: pageProfile, new: pageNew, failover: pageFailover, groups: pageGroups, policy: pagePolicy, devices: pageDevices, lists: pageLists, trace: pageTrace,
-    start: pageStart, monitor: pageMonitor, map: pageMap, router: pageRouter, maintenance: pageMaintenance, backup: pageBackup, notify: pageNotify, log: pageLog, access: pageAccess };
+    start: pageStart, monitor: pageMonitor, usage: pageUsage, map: pageMap, router: pageRouter, maintenance: pageMaintenance, backup: pageBackup, notify: pageNotify, log: pageLog, access: pageAccess };
   mainEl.replaceChildren(h("div", { id: "flash-slot" }, flashBox()), pages[r.page](r));
   // Вкладки на узком экране прокручиваются: активная должна быть видна.
   for (const a of mainEl.querySelectorAll('.tabs [aria-current="page"], .rail [aria-current="page"]')) {
@@ -1121,7 +1136,7 @@ function heading(eyebrow, title, sub, actions) {
 const SECTIONS = {
   tunnels: { icon: "layers", label: "secTunnels", tabs: [["profiles", "tabProfiles"], ["groups", "tabGroups"], ["failover", "navFailover"]] },
   routing: { icon: "route", label: "navPolicy", tabs: [["policy", "tabRules"], ["devices", "navDevices"], ["lists", "tabLists"], ["trace", "tabTrace"]] },
-  monitor: { icon: "activity", label: "navMonitor", tabs: [["monitor", "tabTraffic"], ["map", "tabMap"]] },
+  monitor: { icon: "activity", label: "navMonitor", tabs: [["monitor", "tabTraffic"], ["usage", "tabUsage"], ["map", "tabMap"]] },
   service: { icon: "settings", label: "navMaint", tabs: [["maintenance", "tabState"], ["backup", "tabBackup"], ["notify", "navNotify"], ["log", "navLog"], ["access", "tabAccess"]] },
 };
 const sectionOf = (page) => (page === "profile" || page === "new" ? "tunnels" : Object.keys(SECTIONS).find((k) => SECTIONS[k].tabs.some(([p]) => p === page)));
@@ -1487,27 +1502,12 @@ function ovRoute() {
 
 /* ---------- что идёт через VPN, пауза ---------- */
 const SC = [["pick", "filter"], ["ru", "route"], ["all", "shield"], ["white", "check"]];
-const SC_WHITE = "#@ Белые списки | ru\nDIRECT geosite:roscomvpn:whitelist\nDIRECT geoip:runetfreedom:ru-whitelist\n";
 // Блоки, которыми сценарии отличаются друг от друга. Остальные правила человека не меняются.
 const scBlock = (b, re) => RULES.dest(b) === "DIRECT" && RULES.conds(b).some((c) => re.test(c.key));
 const SC_RE = { ru: /^geoip:(\w+:)?ru$/, white: /^geoip:runetfreedom:ru-whitelist$/ };
-function scenarioNow(c) {
-  if (!c.enabled) return "all";
-  if (c.default_action === "direct") return "pick";
-  const on = RULES.blocks(RULES.parse(c.rules)).filter((b) => !RULES.isOff(b));
-  return ["white", "ru"].find((k) => on.some((b) => scBlock(b, SC_RE[k]))) || "all";
-}
 const setScenario = (id) => act(async () => {
-  const c = (await api("GET", "/api/policy")).settings, m = RULES.parse(c.rules), blocks = RULES.blocks(m);
-  let found = false;
-  for (const k of ["ru", "white"]) for (const b of blocks.filter((x) => scBlock(x, SC_RE[k]))) {
-    if (k === id) found = true;
-    if (RULES.isOff(b) !== (k !== id)) RULES.setOff(b, k !== id);
-  }
-  let rules = RULES.serialize(m);
-  if (SC_RE[id] && !found) rules = (rules.trim() ? rules.replace(/\n*$/, "\n\n") : "") + (id === "ru" ? WZ_RU : SC_WHITE);
   polGen++;
-  S.pol = await api("PUT", "/api/policy", { ...c, rules, enabled: true, default_action: id === "pick" ? "direct" : "proxy", scenario: id });
+  S.pol = await api("POST", "/api/policy/scenario", { id });
   S.polEdit = null;
 }, t("scDone", { name: t("sc_" + id) }));
 // Что мешает сценарию или режиму устройства на роутере: [текст, вид] или null.
@@ -1523,18 +1523,48 @@ function scenarioPanel() {
   const net = (S.data && S.data.network) || {}, pause = S.data && S.data.pause;
   if (!net.gateway || !net.lan_iface) return null;
   if (!S.pol) { loadPolicy(true); return null; }
-  const c = S.pol.settings, now = scenarioNow(c), blocks = RULES.blocks(RULES.parse(c.rules)).filter((b) => !RULES.isOff(b));
+  const c = S.pol.settings, sc = S.pol.scenario, now = sc.now === "pause" ? sc.base : sc.now, blocks = RULES.blocks(RULES.parse(c.rules)).filter((b) => !RULES.isOff(b));
   const mine = blocks.filter((b) => !scBlock(b, SC_RE.ru) && !scBlock(b, SC_RE.white)), own = mine.filter((b) => RULES.dest(b) === "DIRECT").length;
   const hint = (id) => (id === "pick" ? t("scH_pick", { n: mine.length }) : id === "all" && c.enabled && own ? t("scH_allOwn", { n: own }) : t("scH_" + id));
-  return [panel({ id: "scenario", title: t("scTitle"), hint: t(pause ? "scHintPause" : "scHint"), actions: [ovRoute(), !pause && h("button", { class: "btn btn-secondary", type: "button", id: "pause-btn", disabled: S.busy, onclick: askPause }, icon("pause", 16), t("paBtn"))] },
+  return [panel({ id: "scenario", title: t("scTitle"), hint: sc.until && sc.now !== "pause" ? t("shNow", { name: t("sc_" + sc.now), time: untilText(sc.until), base: t("sc_" + sc.base) }) : sc.skip_until ? t("shSkip", { time: untilText(sc.skip_until) }) : t(pause ? "scHintPause" : "scHint"), actions: [ovRoute(), !pause && h("button", { class: "btn btn-secondary", type: "button", id: "pause-btn", disabled: S.busy, onclick: askPause }, icon("pause", 16), t("paBtn"))] },
     h("div", { class: "picks sc-picks", role: "group", "aria-label": t("scTitle") }, SC.map(([id, ico]) => h("button", { type: "button", class: "pick", "data-sc": id, "aria-pressed": String(now === id), disabled: S.busy,
-      onclick: () => { if (now !== id || c.scenario !== id) setScenario(id); } }, icon(ico, 20), h("span", {}, h("b", {}, t("sc_" + id)), h("small", {}, hint(id))))))),
-  c.scenario === now && now !== "pick" && rosGapNote(rosGap(true))];
+      onclick: () => { if (now !== id || c.scenario !== id || sc.until) setScenario(id); } }, icon(ico, 20), h("span", {}, h("b", {}, t("sc_" + id)), h("small", {}, hint(id))))))),
+  (c.scenario === now || sc.until) && now !== "pick" && rosGapNote(rosGap(true)), schedulePanel()];
+}
+// Время без даты, если это сегодня.
+function untilText(iso) {
+  const d = new Date(iso), n = new Date(), time = fmtClock(d / 1000);
+  return d.toDateString() === n.toDateString() ? time : d.toDateString() === new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).toDateString() ? t("dayTomorrow", { time }) : fmtDate(iso);
+}
+
+/* ---------- расписание ---------- */
+const SH_DAYS = ["all", "work", "weekend"];
+// «9:00», «900» и «9» тоже понятны
+const shTime = (v) => { const m = /^(\d{1,2})[:. ]?(\d{2})?$/.exec(v.trim()); return m ? m[1].padStart(2, "0") + ":" + (m[2] || "00") : v.trim(); };
+function schedulePanel() {
+  const sc = S.pol.scenario;
+  if (!S.schEdit || !S.dirty) S.schEdit = sc.schedule.map((x) => ({ ...x }));
+  const ed = S.schEdit, dirty = () => { S.dirty = true; }, clock = new Date(new Date(sc.clock).getTime() + sc.zone * 1000).toISOString().slice(11, 16);
+  const add = () => { ed.push({ days: "all", from: "09:00", to: "18:00", what: "all" }); dirty(); renderMain(); const a = document.querySelectorAll("#schedule tbody select"); if (a.length) a[a.length - 2].focus(); };
+  const save = () => {
+    for (const x of ed) { x.from = shTime(x.from); x.to = shTime(x.to); }
+    if (ed.some((x) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.from) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.to))) { say("error", t("shBad")); renderFlash(); return; }
+    act(async () => { S.pol.scenario = await api("PUT", "/api/schedule", { schedule: ed }); S.schEdit = null; }, t("shSaved"));
+  };
+  const time = (x, k, label) => h("input", { type: "text", class: "mono", inputmode: "numeric", maxlength: "5", value: x[k], "aria-label": label, oninput: (e) => { x[k] = e.target.value.trim(); dirty(); },
+    onchange: (e) => { e.target.value = x[k] = shTime(x[k]); } });
+  const line = (x, i) => h("tr", {}, h("td", {}, h("select", { "aria-label": t("shDays"), onchange: (e) => { x.days = e.target.value; dirty(); } }, SH_DAYS.map((d) => h("option", { value: d, selected: d === x.days }, t("shD_" + d))))),
+    h("td", {}, h("span", { class: "sh-time" }, time(x, "from", t("shFrom")), "–", time(x, "to", t("shTo")))),
+    h("td", {}, h("select", { "aria-label": t("shWhat"), onchange: (e) => { x.what = e.target.value; dirty(); } }, SC.map(([id]) => id).concat("pause").map((id) => h("option", { value: id, selected: id === x.what }, id === "pause" ? t("paBtn") : t("sc_" + id))))),
+    h("td", {}, h("div", { class: "row-actions" }, h("button", { type: "button", class: "icon-btn", title: t("delete"), "aria-label": t("delete") + ": " + t("shD_" + x.days) + " " + x.from, onclick: () => { ed.splice(i, 1); dirty(); renderMain(); } }, icon("trash", 16)))));
+  return h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, panel({ id: "schedule", title: t("shTitle"), hint: t("shHint", { time: clock }), cls: ed.length ? "pnl-table" : "", actions: h("button", { class: "btn " + (ed.length ? "btn-secondary" : "btn-primary"), type: "button", id: "sh-add", disabled: ed.length >= 16, onclick: add }, icon("plus", 16), t("shAdd")) },
+    ed.length > 0 && h("div", { class: "table-scroll" }, h("table", { class: "tbl-form sh-table stk" }, h("thead", {}, h("tr", {}, ["shDays", "shTime", "shWhat"].map((k) => h("th", { scope: "col" }, t(k))), h("th", {}))), h("tbody", {}, ed.map(line))))),
+    savebar(save, revertPage(() => { S.schEdit = null; })));
 }
 function pauseBanner() {
   const p = S.data && S.data.pause;
   if (!p) return null;
-  return h("div", { class: "flash warn has-act", role: "status", id: "pause-on" }, icon("pause", 18), h("div", { class: "msg" }, p.forever ? t("paForever") : t("paUntil", { time: fmtClock(new Date(p.until) / 1000) })),
+  return h("div", { class: "flash warn has-act", role: "status", id: "pause-on" }, icon("pause", 18), h("div", { class: "msg" }, p.forever ? t("paForever") : t(p.scheduled ? "paSched" : "paUntil", { time: untilText(p.until) })),
     h("button", { class: "btn btn-primary btn-small", type: "button", disabled: S.busy, onclick: () => act(() => api("DELETE", "/api/pause"), t("paBack")) }, icon("play", 16), t("paOff")));
 }
 function askPause() {
@@ -2100,7 +2130,7 @@ function pageFailover() {
 }
 
 /* ---------- группы туннелей ---------- */
-const cloneGroups = (gs) => (gs || []).map((g) => ({ name: g.name, mode: g.mode, affinity: g.affinity || "", members: (g.members || []).map((m) => ({ name: m.name, weight: m.weight || 1 })) }));
+const cloneGroups = (gs) => (gs || []).map((g) => ({ name: g.name, mode: g.mode, affinity: g.affinity || "", margin: g.margin || 30, hold: g.hold || 10, members: (g.members || []).map((m) => ({ name: m.name, weight: m.weight || 1 })) }));
 
 async function loadGroups(quiet) {
   try {
@@ -2131,7 +2161,7 @@ function pageGroups() {
     dirty(); renderMain();
   };
   const save = () => act(async () => {
-    const body = groups.map((g) => ({ name: g.name.trim(), mode: g.mode, affinity: g.mode === "balance" ? (g.affinity || "") : "", members: g.members.map((m) => ({ name: m.name, weight: m.weight || 1 })) }));
+    const body = groups.map((g) => ({ name: g.name.trim(), mode: g.mode, affinity: g.mode === "balance" ? (g.affinity || "") : "", ...(g.mode === "fastest" ? { margin: g.margin || 30, hold: g.hold || 10 } : {}), members: g.members.map((m) => ({ name: m.name, weight: m.weight || 1 })) }));
     const r = await api("PUT", "/api/groups", { groups: body });
     S.grp = r.view;
     S.grpEdit = { groups: cloneGroups(S.grp.groups) };
@@ -2154,7 +2184,8 @@ function pageGroups() {
     const st = statusOf(g.name);
     const free = (v.profiles || []).filter((n) => !g.members.some((m) => m.name === n));
     const move = (i, d) => { const o = g.members; [o[i], o[i + d]] = [o[i + d], o[i]]; dirty(); renderMain(); };
-    const bal = g.mode === "balance";
+    const bal = g.mode === "balance", fast = g.mode === "fastest", ord = !bal && !fast;
+    const cur = fast && st && (st.members || []).find((m) => m.active);
     const addMember = () => {
       const el = document.getElementById("grp-add-" + gi);
       if (!el || !el.value) return;
@@ -2164,33 +2195,37 @@ function pageGroups() {
     const line = (m, i) => {
       const ms = st && (st.members || []).find((x) => x.name === m.name);
       return h("tr", {},
-        !bal && h("td", { class: "mono" }, String(i + 1)),
+        ord && h("td", { class: "mono" }, String(i + 1)),
         h("td", {}, h("a", { class: "name", href: "#/p/" + encodeURIComponent(m.name) }, icon("server", 18), m.name)),
         bal && h("td", {}, h("input", { type: "number", min: "1", max: "100", class: "mono cell-input", "aria-label": t("grpColWeight") + " " + m.name, value: String(m.weight),
           oninput: (e) => { m.weight = parseInt(e.target.value, 10) || 1; dirty(); } })),
-        h("td", { "data-label": t("colState") }, h("div", { class: "actions" }, memberState(ms, health[m.name]), ms && ms.active && h("span", { class: "sub" }, t("grpInRoute")))),
+        h("td", { "data-label": t("colState") }, h("div", { class: "actions" }, fast && ms && ms.active ? h("span", { class: "pill pill-on" }, t("grpPicked")) : memberState(ms, health[m.name]), !fast && ms && ms.active && h("span", { class: "sub" }, t("grpInRoute")))),
+        fast && h("td", { class: "num", "data-label": t("spPing") }, ms && ms.ping ? t("spMs", { n: ms.ping }) : "—"),
         h("td", {}, h("div", { class: "row-actions" },
-          !bal && h("button", { class: "icon-btn", type: "button", title: t("foUp"), "aria-label": t("foUp"), disabled: i === 0, onclick: () => move(i, -1) }, icon("arrowUp", 16)),
-          !bal && h("button", { class: "icon-btn", type: "button", title: t("foDown"), "aria-label": t("foDown"), disabled: i === g.members.length - 1, onclick: () => move(i, 1) }, icon("arrowDown", 16)),
+          ord && h("button", { class: "icon-btn", type: "button", title: t("foUp"), "aria-label": t("foUp"), disabled: i === 0, onclick: () => move(i, -1) }, icon("arrowUp", 16)),
+          ord && h("button", { class: "icon-btn", type: "button", title: t("foDown"), "aria-label": t("foDown"), disabled: i === g.members.length - 1, onclick: () => move(i, 1) }, icon("arrowDown", 16)),
           h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => { g.members.splice(i, 1); dirty(); renderMain(); } }, t("grpRemove")))));
     };
-    const cols = [!bal && "foColRank", "grpColMember", bal && "grpColWeight", "colState", "colActions"].filter(Boolean);
+    const cols = [ord && "foColRank", "grpColMember", bal && "grpColWeight", "colState", fast && "spPing", "colActions"].filter(Boolean);
     const grpPill = st && h("span", { class: "pill " + (st.active && !st.error ? "pill-on" : "pill-off") }, st.error ? t("grpRouteErr") : t("grpActiveOf", { a: st.active, n: (st.members || []).length }));
     return h("section", { class: "card pnl", "data-group": g.name },
       h("div", { class: "pnl-head" }, h("div", { class: "pnl-t" }, h("h2", {}, g.name || "—"), h("div", { class: "actions" }, grpPill, st && st.primary && h("span", { class: "pill pill-warn", title: t("primaryHint") }, t("primary")))),
         h("div", { class: "actions" },
           st && !st.primary && v.gateway && h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || S.dirty, onclick: () => doGroupPrimary(g.name) }, icon("star", 16), t("grpMakePrimary")),
           dots(t("moreActions"), h("button", { type: "button", class: "is-danger", disabled: S.busy, onclick: () => askDelete("group", st ? g.name : "", g.name || "—", () => { const k = groups.indexOf(g); if (k >= 0) groups.splice(k, 1); dirty(); renderMain(); }, { always: true, later: true }) }, icon("trash", 16), t("grpDeleteGroup"))))),
+      h("div", { class: "picks grp-picks", role: "group", "aria-label": t("grpMode") }, [["balance", "layers"], ["ordered", "filter"], ["fastest", "activity"]].map(([o, ico]) => h("button", { type: "button", class: "pick", "data-mode": o, "aria-pressed": String(g.mode === o),
+        onclick: () => { if (g.mode !== o) { g.mode = o; dirty(); renderMain(); } } }, icon(ico, 20), h("span", {}, h("b", {}, t("grp_mode_" + o)), h("small", {}, t("grpPick_" + o)))))),
       rows(null,
         row("grp-name-" + gi, t("grpName"), t("grpNameHint", { name: g.name || "vps" }), h("input", { id: "grp-name-" + gi, type: "text", class: "mono", value: g.name, maxlength: "32", spellcheck: "false", autocomplete: "off", oninput: (e) => { g.name = e.target.value; dirty(); } })),
-        row("grp-mode-" + gi, t("grpMode"), t("grpModeNote_" + g.mode), h("select", { id: "grp-mode-" + gi, onchange: (e) => { g.mode = e.target.value; dirty(); renderMain(); } },
-          ["balance", "ordered"].map((o) => h("option", { value: o, selected: g.mode === o }, t("grp_mode_" + o))))),
         bal && row("grp-aff-" + gi, t("grpAffinity"), t("grpAffinityNote_" + (g.affinity || "")), h("select", { id: "grp-aff-" + gi, onchange: (e) => { g.affinity = e.target.value; dirty(); renderMain(); } },
-          ["", "client"].map((o) => h("option", { value: o, selected: (g.affinity || "") === o }, t("grpAffinity_" + o)))))),
+          ["", "client"].map((o) => h("option", { value: o, selected: (g.affinity || "") === o }, t("grpAffinity_" + o))))),
+        fast && row("grp-mar-" + gi, t("grpMargin"), t("grpMarginHint"), h("select", { id: "grp-mar-" + gi, onchange: (e) => { g.margin = +e.target.value; dirty(); } }, [...new Set([10, 20, 30, 50, g.margin])].sort((a, b) => a - b).map((n) => h("option", { value: n, selected: n === g.margin }, n + " %")))),
+        fast && row("grp-hold-" + gi, t("grpHold"), t("grpHoldHint"), h("select", { id: "grp-hold-" + gi, onchange: (e) => { g.hold = +e.target.value; dirty(); } }, [...new Set([5, 10, 30, 60, g.hold])].sort((a, b) => a - b).map((n) => h("option", { value: n, selected: n === g.hold }, n === 60 ? t("grpHour") : t("grpMin", { n })))))),
       h("div", { class: "sub-head" }, h("h3", {}, t("grpMembers")), free.length ? h("div", { class: "actions" },
         h("select", { id: "grp-add-" + gi, class: "cell-input", "data-nodirty": "", "aria-label": t("grpAddMember") }, free.map((n) => h("option", { value: n }, n))),
         h("button", { class: "btn btn-secondary", type: "button", onclick: addMember }, icon("plus", 16), t("grpAddBtn"))) : h("span", { class: "hint" }, t("grpNoFree"))),
-      g.members.length ? h("div", { class: "table-scroll" }, h("table", {},
+      fast && cur && h("p", { class: "hint" }, cur.ping ? t("grpFast", { name: cur.name, ms: cur.ping, time: fmtClock(st.since), n: st.switches || 0 }) : t("grpFastNo")),
+      g.members.length ? h("div", { class: "table-scroll" }, h("table", { class: "grp-table stk" },
         h("thead", {}, h("tr", {}, cols.map((k) => h("th", { scope: "col" }, t(k))))),
         h("tbody", {}, g.members.map(line)))) : h("p", { class: "hint" }, t("grpNoMembers")),
       st && st.error && note("error", t("grpRouteErr") + ": " + st.error),
@@ -3069,6 +3104,7 @@ async function loadPolicy(quiet) {
     if (gen !== polGen) return;
     S.pol = v;
     if (!keepDraft(S.polEdit)) { S.polEdit = { ...S.pol.settings }; rtReset(); }
+    if (onPage("policy") && !S.dirty && S.hintFor !== v.settings.rules + !!v.geo_busy) { S.hintFor = v.settings.rules + !!v.geo_busy; loadHints(); }
     if (S.importRules != null && S.route.page === "policy") {
       // правила из файла (меню «⋯» → «Импорт»): в редактор, сохраняет человек
       S.polEdit.rules = S.importRules; S.importRules = null; rtReset(); S.dirty = true;
@@ -3165,6 +3201,37 @@ function traceView(r) {
     h("ol", {}, (r.steps || []).map((s2) => h("li", { class: s2.hit ? "hit" : null }, text(s2), s2.line ? h("span", { class: "muted" }, " · " + t("trLine", { n: s2.line })) : null))));
 }
 
+async function loadHints() {
+  try { S.hints = (await api("GET", "/api/policy/hints")).hints; } catch (_) { S.hints = []; }
+  S.hintModel = null;
+  if (onPage("policy") && !S.dirty && !S.busy && !interacting()) renderMain();
+}
+function hintsPanel() {
+  const list = S.hints || [];
+  if (!list.length) return null;
+  const m = S.rt.model, at = (head) => RULES.blocks(m).find((b) => (b.head ? b.hln : (b.lines[0] || {}).ln) === head);
+  // Номера строк верны только для сохранённого текста: пока правок нет, запоминаем сами правила.
+  if (S.hintModel !== m && S.dirty) return null; // правила из файла: подсказки не о них
+  if (!S.dirty) {
+    RULES.lineNos(m);
+    S.hintModel = m;
+    for (const x of list) { x.b = at(x.head); x.o = x.other && at(x.other_head); x.done = false; }
+  }
+  const gone = (b) => !m.items.includes(b);
+  const show = (b) => { S.rt.filter = "all"; S.rt.q = ""; rtDraw(); const el = rtEls.list.querySelector('[data-uid="' + rtUid(b) + '"]'); if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("is-found"); setTimeout(() => el.classList.remove("is-found"), 2500); } };
+  const small = (ico, text, on) => h("button", { type: "button", class: "btn btn-secondary btn-small", onclick: on }, ico && icon(ico, 16), text);
+  const line = (x) => {
+    const { b, o } = x, k = { dup: "hiDup", dead: "hiDead", gone: "hiGone" }[x.kind];
+    if (x.done || !b || (x.kind === "gone" && !b.lines.some((l) => l.target === x.target)) || gone(b) || (x.other && (!o || gone(o)))) return null;
+    const v = { name: rtInfo(b).name, other: o ? rtInfo(o).name : "", tunnel: x.target || "" };
+    return row(null, t(k, v), t(k + "T", v), h("div", { class: "actions" }, small(null, t("hiShow"), () => show(b)),
+      x.kind === "dup" ? small("trash", t("hiDrop"), () => { RULES.remove(m, b); x.done = true; rtChanged(); renderMain(); })
+        : x.kind === "dead" ? small("arrowUp", t("hiUp"), () => { RULES.move(m, b, o); x.done = true; rtChanged(); renderMain(); show(b); })
+          : small(null, t("hiPick"), () => rtDialog(b))));
+  };
+  const lines = list.map(line).filter(Boolean);
+  return lines.length > 0 && panel({ id: "hints", title: t("hiTitle", { n: lines.length }), hint: t("hiHint") }, rows(null, lines));
+}
 function pagePolicy() {
   if (!S.pol || !S.polEdit) { loadPolicy(); return loadingPage("policy"); }
   if (!S.rt) rtReset();
@@ -3188,6 +3255,7 @@ function pagePolicy() {
   const page = h("div", { class: "stack" }, sectionHead("policy"),
     !v.gateway && note("warn", t("polNoGateway")), st.last_error && note("error", st.last_error), v.geo_busy && note("info", t("geoBusyNote")), rosOver(v.router),
     factStrip([[t("ovRulesT"), String(st.rules || 0)], [t("cnRoutes"), String(st.routes || 0)], [t("polLearned"), String(st.learned || 0)], [t("polQueries"), v.dns ? String(st.queries || 0) : t("netOff")]]),
+    hintsPanel(),
     panel({ hint: t("polSub"), actions: [
       dots(t("moreActions"), [h("a", { href: "/api/policy/export", download: "" }, icon("download", 16), t("toolExport")), h("button", { type: "button", onclick: (e) => { e.currentTarget.closest("details").open = false; file.click(); } }, icon("upload", 16), t("toolImport"))]), file,
       some && h("button", { id: "rt-add-btn", class: "btn btn-primary", type: "button", onclick: () => rtDialog(null) }, icon("plus", 16), t("rtAdd"))] },
@@ -3413,14 +3481,15 @@ function pageTrace() {
 }
 
 /* ---------- мониторинг ---------- */
+const ovDirty = () => onPage("overview") && S.dirty; // человек правит расписание
 async function loadMonitor(quiet) {
   const win = S.monWin || 900;
   try { S.mon = await api("GET", "/api/monitor?window=" + win); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
-  if (onPage("monitor", "overview", "maintenance")) { if (!S.busy && !document.querySelector(".row-menu[open]") && !S.monHover) renderMain(); }
+  if (onPage("monitor", "overview", "maintenance")) { if (!S.busy && !ovDirty() && !document.querySelector(".row-menu[open]") && !S.monHover) renderMain(); }
 }
 async function loadFlows(quiet) {
   try { S.flows = await api("GET", "/api/monitor/flows"); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
-  if (onPage("map", "overview") && !S.busy && document.activeElement !== document.getElementById("mon-q") && !S.monHover && !document.querySelector(".row-menu[open]")) renderMain();
+  if (onPage("map", "overview") && !S.busy && !ovDirty() && document.activeElement !== document.getElementById("mon-q") && !S.monHover && !document.querySelector(".row-menu[open]")) renderMain();
   if (onPage("policy") && !S.dirty && !S.busy && !interacting()) rtDraw();
 }
 const fmtRate = (bps) => {
@@ -3526,6 +3595,51 @@ function memoryPanel(m) {
   if (!x.peak) return null;
   return panel({ id: "memory", title: t("memTitle") }, defs([t("memNow"), fmtBytes(last.ct_mem || 0)], [t("memPeak"), fmtBytes(x.peak), fmtWhen(x.at * 1000) + ", " + t("memSince")],
     [t("memOom"), x.oom < 0 ? t("memUnk") : x.oom ? t("memYes", { n: x.oom }) : t("memNo"), t(x.oom < 0 ? "memUnkH" : x.oom ? "memYesH" : "memNoH")]));
+}
+
+/* ---------- расход по дням ---------- */
+async function loadUsage(quiet) {
+  try { S.usage = await api("GET", "/api/traffic?range=" + (S.usRange || "30")); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } return; }
+  if (onPage("usage") && !S.monHover) renderMain();
+}
+function dayChart(days) {
+  const W = 1000, H = 170, n = days.length, w = W / n, max = Math.max(1, ...days.map((d) => d.down + d.up)), box = h("div", { class: "tchart", role: "img", "aria-label": t("usAria") }), y = (v) => (v / max) * (H - 10);
+  const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", class: "tchart-svg", "aria-hidden": "true" }), tip = h("div", { class: "tchart-tip", hidden: true });
+  for (const fr of [0.25, 0.5, 0.75]) svg.append(svgEl("line", { x1: 0, x2: W, y1: (H * fr).toFixed(1), y2: (H * fr).toFixed(1), class: "grid" }));
+  days.forEach((d, i) => {
+    const x = (i * w + w * 0.12).toFixed(1), bw = (w * 0.76).toFixed(1), all = y(d.down + d.up), up = y(d.up);
+    svg.append(svgEl("rect", { x, width: bw, y: (H - all).toFixed(1), height: (all - up).toFixed(1), class: "b-down" }), svgEl("rect", { x, width: bw, y: (H - up).toFixed(1), height: up.toFixed(1), class: "b-up" }));
+  });
+  const date = (d) => new Date(d.d + "T12:00:00").toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU", { day: "numeric", month: "short" });
+  const plot = h("div", { class: "tchart-plot", onpointermove: (e) => {
+    const b = plot.getBoundingClientRect(), i = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - b.left) / b.width) * n))), d = days[i];
+    S.monHover = true; tip.hidden = false;
+    tip.replaceChildren(h("b", {}, date(d)), h("span", { class: "d" }, "↓ " + fmtBytes(d.down)), h("span", { class: "u" }, "↑ " + fmtBytes(d.up)));
+    tip.classList.toggle("left", i > n / 2);
+  }, onpointerleave: () => { S.monHover = false; tip.hidden = true; } }, svg, h("span", { class: "tchart-max" }, fmtBytes(max)), tip);
+  const marks = n < 5 ? days : [0, 0.25, 0.5, 0.75, 1].map((f) => days[Math.round((n - 1) * f)]);
+  box.append(plot, h("div", { class: "tchart-x" }, marks.map((d) => h("span", {}, date(d)))));
+  return box;
+}
+function pageUsage() {
+  const u = S.usage, range = S.usRange || "30";
+  if (!u) { loadUsage(); return loadingPage("usage"); }
+  const sum = (k) => u.days.reduce((a, d) => a + d[k], 0), down = sum("down"), up = sum("up"), lived = Math.max(1, u.days.length - Math.max(0, u.days.findIndex((d) => d.down + d.up > 0)));
+  const table = (first, list) => {
+    const top = Math.max(1, ...list.map((x) => x.down + x.up));
+    return h("div", { class: "table-scroll" }, h("table", { class: "us-table stk" }, h("thead", {}, h("tr", {}, [first, "usAll", "usDown", "usUp"].map((k) => h("th", { scope: "col" }, t(k))))), h("tbody", {}, list.map((x) => h("tr", {},
+      h("td", {}, h("span", { class: "name" }, x.ico, h("span", {}, x.name, x.sub && h("div", { class: "sub" + (x.addr ? " mono" : "") }, x.sub)))),
+      h("td", {}, h("div", { class: "sp-bar" }, h("b", {}, fmtBytes(x.down + x.up)), h("span", { class: "sub-bar" }, h("span", { class: "sub-bar-fill w-" + Math.max(5, Math.round((20 * (x.down + x.up)) / top) * 5) })))),
+      h("td", { class: "num" }, "↓ " + fmtBytes(x.down)), h("td", { class: "num" }, "↑ " + fmtBytes(x.up)))))));
+  };
+  const devs = u.devices.map((x) => ({ ...x, ico: devIcon(x.kind || "other", 18), sub: x.addr === x.name ? "" : x.addr })), rest = u.rest.down + u.rest.up > 0 ? [{ ...u.rest, name: t("usRest"), sub: t("usRestSub"), ico: devIcon("other", 18) }] : [];
+  return h("div", { class: "stack" }, sectionHead("usage"),
+    panel({ id: "usage", title: t("usDays"), hint: t("usHint"), actions: h("div", { class: "period", role: "group", "aria-label": t("ovPeriod") }, [["today", "usToday"], ["7", "us7"], ["30", "us30"], ["month", "usMonth"]].map(([v, l]) =>
+      h("button", { type: "button", "data-range": v, "aria-pressed": String(v === range), onclick: () => { S.usRange = v; loadUsage(); renderMain(); } }, t(l)))) },
+      h("div", { class: "tc-now" }, h("span", {}, h("i", { class: "legend rx" }), t("usDown"), h("b", {}, fmtBytes(down))), h("span", {}, h("i", { class: "legend tx" }), t("usUp"), h("b", {}, fmtBytes(up))), lived > 1 && h("span", {}, t("usAvg"), h("b", {}, fmtBytes((down + up) / lived)))),
+      down + up ? u.days.length > 1 && dayChart(u.days) : h("p", { class: "hint" }, t("usNone"))),
+    u.tunnels.length > 0 && panel({ title: t("usTuns"), cls: "pnl-table" }, table("colName", u.tunnels.map((x) => ({ ...x, ico: icon("server", 18) })))),
+    u.by_device || devs.length ? panel({ title: t("usDevs"), hint: devs.length ? null : t("usDevNone"), cls: devs.length + rest.length ? "pnl-table" : "" }, devs.length + rest.length > 0 && table("devName", devs.concat(rest))) : note("info", t("usNoDev")));
 }
 
 /* ---------- карта соединений ---------- */
@@ -3695,13 +3809,22 @@ function devModeOptions(cur) {
   if (cur.startsWith("vpn@") && !names.includes(cur.slice(4))) via.push(opt(cur, t("dmGone", { name: cur.slice(4) })));
   return [opt("", t("dm_")), opt("vpn", t("dm_vpn")), via, opt("direct", t("dm_direct"))];
 }
+const devModeName = (m) => (m.startsWith("vpn@") ? t("dmVia", { name: m.slice(4) }) : t("dm_" + m));
+// Срок режима: у изменённого — выбор, у сохранённого временного — когда кончится и что будет потом.
+function devTerm(d, dirty) {
+  const old = S.dev.devices.find((x) => x.id && x.id === d.id) || {}, same = (old.mode || "") === (d.mode || "");
+  if (same && old.until) return h("div", { class: "dev-until" }, h("span", { class: "sub" }, t("dmUntil", { time: untilText(old.until), name: devModeName(old.back || "") })),
+    h("button", { type: "button", class: "btn btn-secondary btn-small", onclick: () => { d.mode = old.back || ""; d.term = ""; dirty(); renderMain(); } }, t("dmBack")));
+  if (same || (old.until && (old.back || "") === (d.mode || ""))) return null;
+  return h("select", { class: "dev-term", "aria-label": t("dmTerm") + ": " + (d.name || d.addr), onchange: (e) => { d.term = e.target.value; dirty(); } }, ["", "60", "120", "360", "morning"].map((x) => h("option", { value: x, selected: x === (d.term || "") }, t("dmT_" + x))));
+}
 function pageDevices() {
   if (!S.dev || !S.devEdit) { loadDevices(); return loadingPage("devices"); }
   if (!S.pol) loadPolicy(true);
   const ed = S.devEdit;
   const dirty = () => { S.dirty = true; };
   const save = () => act(async () => {
-    S.dev = await api("PUT", "/api/devices", { devices: ed });
+    S.dev = await api("PUT", "/api/devices", { devices: ed.map((d) => ({ id: d.id, name: d.name, addr: d.addr, kind: d.kind, mode: d.mode || "", term: d.term || "" })) });
     S.devEdit = S.dev.devices.map((d) => ({ ...d }));
   }, t("devSaved"));
   const leases = () => act(async () => { S.leases = (await api("GET", "/api/devices/leases")).leases || []; S.leasePick = {}; });
@@ -3711,7 +3834,7 @@ function pageDevices() {
         DEV_KINDS.map((k) => h("option", { value: k, selected: d.kind === k }, t("devKind_" + k)))))),
     h("td", {}, h("input", { type: "text", value: d.name || "", maxlength: "40", "aria-label": t("devName"), placeholder: t("devName"), oninput: (e) => { d.name = e.target.value; dirty(); } })),
     h("td", {}, h("input", { type: "text", class: "mono", value: d.addr || "", "aria-label": t("devAddr"), placeholder: "192.168.1.10", spellcheck: "false", oninput: (e) => { d.addr = e.target.value; dirty(); } })),
-    h("td", { class: "dev-mode" }, h("select", { "aria-label": t("dmCol") + ": " + (d.name || d.addr), onchange: (e) => { d.mode = e.target.value; dirty(); } }, devModeOptions(d.mode || "")), d.id && devRefCount(d.id) ? h("div", { class: "sub" }, t("devUsed", { n: devRefCount(d.id) })) : null),
+    h("td", { class: "dev-mode" }, h("select", { "aria-label": t("dmCol") + ": " + (d.name || d.addr), onchange: (e) => { d.mode = e.target.value; d.term = ""; dirty(); renderMain(); } }, devModeOptions(d.mode || "")), devTerm(d, dirty), d.id && devRefCount(d.id) ? h("div", { class: "sub" }, t("devUsed", { n: devRefCount(d.id) })) : null),
     h("td", { class: "dev-act" }, h("div", { class: "row-actions" }, h("button", { type: "button", class: "icon-btn", "aria-label": t("devRemove", { name: d.name || d.addr || "" }), title: t("delete"),
       onclick: () => askDelete("device", d.id, d.name || d.addr || "—", () => { const k = ed.indexOf(d); if (k >= 0) ed.splice(k, 1); dirty(); renderMain(); }, { later: true }) }, icon("trash", 16)))));
   const have = new Set(ed.map((d) => String(d.addr).trim()));

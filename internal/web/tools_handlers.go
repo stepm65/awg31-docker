@@ -65,6 +65,7 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ string) 
 	}
 	st := s.cfg.Store.Snapshot()
 	st.User, st.PassHash, st.LoginSeen, st.Pause = "", "", nil, nil
+	st.ScheduleOff = time.Time{}
 	b := backupFile{Format: backupFormat, Version: version.Version, Created: time.Now().UTC(), State: st, Profiles: map[string]string{}}
 	names, _ := s.cfg.Store.ListProfiles()
 	for _, n := range names {
@@ -151,6 +152,9 @@ func checkBackup(b backupFile, allowHTTP bool) error {
 		return err
 	}
 	if _, err := store.NormalizeDevices(b.State.Devices); err != nil {
+		return err
+	}
+	if err := store.ValidateSchedule(b.State.Schedule); err != nil {
 		return err
 	}
 	if n := b.State.Notify; n != nil {

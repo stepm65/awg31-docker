@@ -30,7 +30,13 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request, _ string) {
 			p.Until = time.Now().Add(time.Duration(in.Minutes) * time.Minute).UTC().Truncate(time.Second)
 		}
 	}
-	if err := s.cfg.Store.Update(func(st *store.State) error { st.Pause = p; return nil }); err != nil {
+	if err := s.cfg.Store.Update(func(st *store.State) error {
+		if p == nil && st.Pause == nil {
+			skipSlot(st) // на паузу поставило расписание
+		}
+		st.Pause = p
+		return nil
+	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}

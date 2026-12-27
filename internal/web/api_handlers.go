@@ -70,9 +70,11 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"inbound_locked": o.InboundLocked,
 		"inbound_all":    o.InboundAll,
 	}}
+	st0 := s.cfg.Store.Snapshot()
+	resp["scenario"] = s.scenarioView().Now // сработало расписание: страница перечитает правила
 	if s.cfg.Policy != nil {
 		if on, until := s.cfg.Policy.Paused(); on {
-			resp["pause"] = map[string]any{"until": until, "forever": until.IsZero()}
+			resp["pause"] = map[string]any{"until": until, "forever": until.IsZero(), "scheduled": st0.Pause == nil}
 		}
 	}
 	if s.cfg.Router != nil {

@@ -32,6 +32,7 @@ import (
 	"awg31/internal/subsync"
 	"awg31/internal/tunnel"
 	"awg31/internal/update"
+	"awg31/internal/usage"
 )
 
 //go:embed static
@@ -71,8 +72,10 @@ type Config struct {
 	// DNS — сам форвардер: состояние серверов и их проверка (nil — форвардера нет).
 	DNS *dns.Server
 	// BGP — внешние BGP-серверы со списками (nil — не запущены).
-	BGP  *bgpfeed.Manager
-	Logf func(format string, args ...any)
+	BGP *bgpfeed.Manager
+	// Usage — расход трафика по дням (может быть nil).
+	Usage *usage.Meter
+	Logf  func(format string, args ...any)
 }
 
 // Server — HTTP-сервер приложения.
@@ -173,6 +176,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/failover", s.requireAuth(s.handleGetFailover))
 	mux.HandleFunc("GET /api/policy", s.requireAuth(s.handleGetPolicy))
 	mux.HandleFunc("PUT /api/policy", s.requireAuth(s.handlePutPolicy))
+	mux.HandleFunc("POST /api/policy/scenario", s.requireAuth(s.handleScenario))
+	mux.HandleFunc("GET /api/policy/hints", s.requireAuth(s.handleHints))
+	mux.HandleFunc("PUT /api/schedule", s.requireAuth(s.handlePutSchedule))
+	mux.HandleFunc("GET /api/traffic", s.requireAuth(s.handleTraffic))
 	mux.HandleFunc("POST /api/policy/why", s.requireAuth(s.handleWhy))
 	mux.HandleFunc("POST /api/policy/test", s.requireAuth(s.handleTestPolicy))
 	mux.HandleFunc("POST /api/dns/check", s.requireAuth(s.handleCheckDNS))

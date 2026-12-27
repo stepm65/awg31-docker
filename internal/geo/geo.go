@@ -514,6 +514,28 @@ func (s *Store) MatchSite(cat, host string) bool {
 	return s.sites[cat].Match(host)
 }
 
+// SiteCovered — каждое имя категории cat удовлетворяет by. Категория с ключевыми словами или
+// выражениями не проверяется: перечислить её имена нельзя.
+func (s *Store) SiteCovered(cat string, by func(host string) bool) bool {
+	s.mu.RLock()
+	c := s.sites[cat]
+	s.mu.RUnlock()
+	if c == nil || len(c.keywords)+len(c.regexps) > 0 || len(c.full)+len(c.suffixes) == 0 {
+		return false
+	}
+	for h := range c.full {
+		if !by(h) {
+			return false
+		}
+	}
+	for h := range c.suffixes {
+		if !by(h) || !by("any-name."+h) {
+			return false
+		}
+	}
+	return true
+}
+
 // IPs — сети категории (nil — не загружена).
 func (s *Store) IPs(cat string) *IP {
 	if isFeed(cat) {

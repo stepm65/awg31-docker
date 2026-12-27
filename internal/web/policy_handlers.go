@@ -35,7 +35,9 @@ type policyView struct {
 	HardNames []string                `json:"hard_names,omitempty"`
 	// Router — сколько сетей не вошло в предел списка роутера (nil — всё вошло или интеграция выключена).
 	Router *routerOver `json:"router,omitempty"`
-	Errors []string    `json:"errors,omitempty"`
+	// Scenario — «Что идёт через VPN» и расписание.
+	Scenario scenarioView `json:"scenario"`
+	Errors   []string     `json:"errors,omitempty"`
 }
 
 type routerOver struct {
@@ -45,7 +47,7 @@ type routerOver struct {
 
 func (s *Server) policyView() policyView {
 	o := s.cfg.Tunnels.Options()
-	v := policyView{Settings: s.cfg.Store.Snapshot().PolicySettings(), Gateway: o.AutoRoute && o.LanIface != "", DNS: s.cfg.DNSEnabled}
+	v := policyView{Settings: s.cfg.Store.Snapshot().PolicySettings(), Gateway: o.AutoRoute && o.LanIface != "", DNS: s.cfg.DNSEnabled, Scenario: s.scenarioView()}
 	if s.cfg.Policy != nil {
 		v.Stats, v.Cover, v.HardNames = s.cfg.Policy.Stats(), s.cfg.Policy.Cover(), policy.HardNames()
 	}
@@ -183,6 +185,11 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request, _ strin
 		p.Scenario = "" // «остальной трафик» поменяли на странице «Правила»: сценарий больше не действует
 	}
 	p.Rules = geo.NameTags(p.Rules, p.GeoSiteURL, p.GeoIPURL)
+	s.savePolicy(w, p, nil)
+}
+
+// savePolicy проверяет, сохраняет и применяет настройки; also — что ещё поменять вместе с ними.
+func (s *Server) savePolicy(w http.ResponseWriter, p store.Policy, also func(*store.State)) {
 	errs := normalizeDNS(&p, s.cfg.Store.Snapshot().PolicySettings())
 	errs = append(errs, validatePolicy(p, s.cfg.AllowHTTPSubs)...)
 	if len(errs) == 0 {
@@ -204,7 +211,13 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request, _ strin
 		}
 	}
 	s.remember(policyChange(s.cfg.Store.Snapshot().PolicySettings(), p), "")
-	if err := s.cfg.Store.Update(func(st *store.State) error { st.Policy = &p; return nil }); err != nil {
+	if err := s.cfg.Store.Update(func(st *store.State) error {
+		if also != nil {
+			also(st)
+		}
+		st.Policy = &p
+		return nil
+	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -229,7 +242,7 @@ func (s *Server) fetchMissingGeo(p store.Policy) bool {
 	if s.cfg.Geo == nil {
 		return false
 	}
-	prepGeo(s.cfg.Geo, p)
+	prepGeo(s.cfg.Geo, s.cfg.Store.Snapshot(), p)
 	req := geo.Request{AllowHTTP: s.cfg.AllowHTTPSubs}
 	if !s.cfg.Geo.Pending(req) {
 		return false
@@ -344,7 +357,7 @@ type testReply struct {
 // withLabel добавляет к ответу имя блока правила.
 func (s *Server) withLabel(t policy.TestResult) policy.TestResult {
 	if t.Line > 0 {
-		if lb, ok := policy.Labels(s.cfg.Store.Snapshot().PolicySettings().Rules)[t.Line]; ok {
+		if lb, ok := policy.Labels(s.cfg.Store.Snapshot().PolicyAt(time.Now()).Rules)[t.Line]; ok {
 			t.Rule = lb.Name
 		}
 	}
@@ -369,7 +382,8 @@ func (s *Server) handleGeoUpdate(w http.ResponseWriter, r *http.Request, _ strin
 		writeErr(w, http.StatusBadRequest, "неизвестный источник")
 		return
 	}
-	prepGeo(s.cfg.Geo, s.cfg.Store.Snapshot().PolicySettings())
+	st := s.cfg.Store.Snapshot()
+	prepGeo(s.cfg.Geo, st, st.PolicySettings())
 	s.cfg.Geo.Start(geo.Request{Tag: body.Tag, Force: !body.Missing, AllowHTTP: s.cfg.AllowHTTPSubs})
 	writeJSON(w, http.StatusOK, s.policyView())
 }
@@ -449,7 +463,7 @@ func (s *Server) handleGeoCategories(w http.ResponseWriter, r *http.Request, _ s
 
 // prepGeo передаёт хранилищу баз наборы, режим хранения и категории правил p — по ним
 // собирается компактный файл при скачивании. Возвращает категории правил.
-func prepGeo(g *geo.Store, p store.Policy) (sites, ips []string) {
-	rules, _ := policy.Parse(p.Rules)
+func prepGeo(g *geo.Store, st store.State, p store.Policy) (sites, ips []string) {
+	rules, _ := policy.Parse(st.GeoRules(p.Rules))
 	return policy.PrepareGeo(g, p, rules)
 }

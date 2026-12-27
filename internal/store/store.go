@@ -364,6 +364,10 @@ type State struct {
 	BGPFeeds []BGPFeed `json:"bgp_feeds,omitempty"`
 	// Pause — VPN на паузе; nil — нет.
 	Pause *Pause `json:"pause,omitempty"`
+	// Schedule — расписание сценариев (schedule.go). ScheduleOff — до какого времени оно не действует:
+	// человек сам выбрал другое, и до конца текущей строки остаётся его выбор.
+	Schedule    []Slot    `json:"schedule,omitempty"`
+	ScheduleOff time.Time `json:"schedule_off,omitzero"`
 	// LoginSeen — адреса, с которых уже входили в консоль (последний — первым).
 	LoginSeen []string `json:"login_seen,omitempty"`
 }
@@ -388,7 +392,7 @@ func (s State) clone() State {
 	c := State{User: s.User, PassHash: s.PassHash, Subs: map[string]Sub{}, Up: map[string]bool{},
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
 		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...),
-		LoginSeen: append([]string(nil), s.LoginSeen...)}
+		LoginSeen: append([]string(nil), s.LoginSeen...), Schedule: append([]Slot(nil), s.Schedule...), ScheduleOff: s.ScheduleOff}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f

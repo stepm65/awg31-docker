@@ -88,6 +88,11 @@ func (s *Server) handleTransferExport(w http.ResponseWriter, r *http.Request, _ 
 		out.Lists = x
 	}
 	if in.Devices {
+		for i, d := range st.Devices { // временный режим — дело этого роутера
+			if !d.Until.IsZero() {
+				st.Devices[i].Mode, st.Devices[i].Back, st.Devices[i].Until = d.Back, "", time.Time{}
+			}
+		}
 		out.Devices = &st.Devices
 	}
 	raw, err := json.MarshalIndent(out, "", " ")

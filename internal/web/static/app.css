@@ -939,3 +939,25 @@ table:has(td:last-child :is(.row-actions,.btn,.icon-btn)) th:last-child{text-ali
   .dev-table td:nth-child(-n+4):not(:first-child){grid-column:1/-1}.dev-table td:last-child,.sp-table td:last-child{grid-column:2;grid-row:1}
   .sp-table td:nth-child(2){grid-column:1/-1}.sp-table td:nth-child(4){text-align:right}
 }
+/* расход, расписание, группы, срок режима, подсказки */
+.b-down{fill:var(--primary)}.b-up{fill:var(--blue)}.grp-picks{grid-template-columns:repeat(3,minmax(0,1fr))}.us-table .sp-bar{min-width:200px}
+.sh-time{display:inline-flex;gap:8px;align-items:center}.tbl-form .sh-time input{width:84px!important;min-width:84px;text-align:center}.sh-table td:first-child select{min-width:170px}.sh-table td:nth-child(3) select{min-width:240px}.sh-table td:nth-child(2){width:1%}
+.dev-table .dev-mode{width:250px}.dev-until{max-width:250px}.dev-table td:nth-child(2) input{min-width:215px}
+.dev-until{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px}.dev-until .btn{margin-left:auto}.dev-mode .dev-term{margin-top:8px}
+@media(min-width:761px) and (max-width:1100px){ /* планшет: режим — второй строкой, имя и адрес целиком */
+  .dev-table,.dev-table tbody{display:block;min-width:0!important}.dev-table thead{display:none}
+  .dev-table tr{display:grid;grid-template-columns:170px minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px 14px;padding:14px 24px;border-top:1px solid var(--line-soft);align-items:center}
+  .dev-table td{display:block;width:auto!important;min-width:0;padding:0!important;border:0!important}
+  .dev-table .dev-mode{grid-column:2/4;grid-row:2}.dev-table td:last-child{grid-column:4;grid-row:1}.dev-table td:nth-child(2) input{min-width:0}.dev-until{max-width:none}
+}
+.rt-row.is-found{outline:2px solid var(--primary);outline-offset:2px}
+@media(max-width:760px){
+  .grp-picks{grid-template-columns:minmax(0,1fr)}
+  .stk,.stk tbody{display:block;min-width:0!important;width:auto!important}.stk thead{display:none}
+  .stk tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;padding:14px 16px;border-top:1px solid var(--line-soft);align-items:center}
+  .stk td{display:block;width:auto!important;min-width:0;padding:0!important;border:0!important}
+  .sh-table td select,.dev-table td:nth-child(2) input{min-width:0!important}.dev-table .dev-mode{width:auto}.dev-until{max-width:none}
+  .grp-table td.mono:first-child{display:none}.grp-table td{grid-column:1/-1}.grp-table td:last-child{grid-column:2;grid-row:1}.grp-table td:has(>.name){grid-column:1;grid-row:1}
+  .us-table td:nth-child(-n+2){grid-column:1/-1}.us-table td:nth-child(4){text-align:right}
+  .sh-table td:nth-child(3){grid-column:1/-1}.sh-table td:nth-child(4){grid-column:2;grid-row:1}
+}

@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -28,6 +29,9 @@ type Device struct {
 	Kind string `json:"kind,omitempty"`
 	// Mode — куда идёт весь трафик устройства: "" — как у всех, "vpn", "vpn@туннель", "direct".
 	Mode string `json:"mode,omitempty"`
+	// Until — до какого времени действует режим (нулевое — постоянно), Back — что будет потом.
+	Until time.Time `json:"until,omitzero"`
+	Back  string    `json:"back,omitempty"`
 }
 
 // Режимы устройства.
@@ -78,6 +82,9 @@ func NormalizeDevices(in []Device) ([]Device, error) {
 		d.Name = strings.Join(strings.Fields(d.Name), " ")
 		d.Addr = strings.TrimSpace(d.Addr)
 		d.Mode = strings.TrimSpace(d.Mode)
+		if d.Until.IsZero() || d.Mode == d.Back {
+			d.Until, d.Back = time.Time{}, ""
+		}
 		if d.Kind == "" {
 			d.Kind = "other"
 		}
@@ -118,7 +125,7 @@ func NormalizeDevices(in []Device) ([]Device, error) {
 			return nil, fmt.Errorf("имя устройства «%s» длиннее %d символов", d.Name, MaxDeviceNameLen)
 		case strings.ContainsAny(d.Name, "|#\r\n"):
 			return nil, fmt.Errorf("имя устройства «%s»: символы | и # не допускаются", d.Name)
-		case !validMode(d.Mode):
+		case !validMode(d.Mode) || !validMode(d.Back):
 			return nil, fmt.Errorf("устройство «%s»: неизвестный режим", d.Name)
 		case !kinds[d.Kind]:
 			return nil, fmt.Errorf("устройство «%s»: неизвестный тип «%s»", d.Name, d.Kind)

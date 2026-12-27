@@ -91,6 +91,7 @@ type Engine struct {
 	Dir     string // для файлов ip -batch (RUN_DIR)
 	Logf    func(format string, args ...any)
 	Now     func() time.Time
+	OnTime  func() // сработало расписание или кончился временный режим
 
 	applyMu sync.Mutex
 	mu      sync.RWMutex
@@ -123,6 +124,8 @@ type Engine struct {
 	taken         map[string]int // категория geosite -> сколько её доменов в проходе
 	devs          []devMode      // режимы устройств (devmode.go)
 	pause         *store.Pause
+	slotPause     time.Time // пауза по расписанию до этого времени
+	slot          string    // slotKey на момент последнего чтения настроек
 }
 
 func (e *Engine) init() {
@@ -181,7 +184,8 @@ func (e *Engine) OnChange(fn func()) {
 // Reload перечитывает настройки и нужные категории баз.
 func (e *Engine) Reload() error {
 	e.init()
-	p := e.Store.Snapshot().PolicySettings()
+	snap, now := e.Store.Snapshot(), e.Now()
+	p := snap.PolicyAt(now)
 	rules, errs := Parse(p.Rules)
 	if len(errs) > 0 {
 		// сохранённые правила проверены при записи; сюда попадаем, только если
@@ -190,13 +194,13 @@ func (e *Engine) Reload() error {
 	}
 	var geoErr error
 	if e.Geo != nil {
-		sites, ips := PrepareGeo(e.Geo, p, rules)
+		ahead, _ := Parse(snap.GeoRules(p.Rules))
+		sites, ips := PrepareGeo(e.Geo, p, ahead)
 		if len(sites)+len(ips) > 0 {
 			geoErr = e.Geo.Load(sites, ips)
 		}
 	}
 	devices := map[string]netip.Prefix{}
-	snap := e.Store.Snapshot()
 	for _, d := range snap.Devices {
 		if p, ok := d.Prefix(); ok {
 			devices[d.ID] = p
@@ -216,7 +220,7 @@ func (e *Engine) Reload() error {
 		e.def = Direct
 	}
 	e.rules, e.all, e.scopes, e.snotes = global, rules, scopes, snotes
-	e.devs, e.pause = devModes(snap.Devices), snap.Pause
+	e.setTimed(snap, now)
 	keep := map[string]bool{}
 	for _, sc := range scopes {
 		keep[sc.key] = true
@@ -836,8 +840,9 @@ func briefBatch(s string) string {
 // адресов, поднятые и опущенные туннели для PROXY@туннель).
 func (e *Engine) Run(ctx context.Context) {
 	e.init()
-	t := time.NewTicker(time.Minute)
+	t, clock := time.NewTicker(time.Minute), time.NewTicker(10*time.Second)
 	defer t.Stop()
+	defer clock.Stop()
 	for {
 		var end <-chan time.Time // конец паузы: вернуть VPN вовремя, не дожидаясь минуты
 		if d := e.pauseEnd(); d > 0 {
@@ -852,6 +857,10 @@ func (e *Engine) Run(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-time.After(2 * time.Second):
+			}
+		case <-clock.C:
+			if !e.Tick() {
+				continue
 			}
 		case <-end:
 		case <-t.C:

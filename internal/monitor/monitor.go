@@ -584,7 +584,7 @@ func (m *Monitor) build(flows []Flow, source string, own map[netip.Addr]bool) Sn
 		}
 	}
 	sort.Slice(devs, func(i, j int) bool { return devs[i].p.Bits() > devs[j].p.Bits() })
-	labels := policy.Labels(st.PolicySettings().Rules)
+	labels := policy.Labels(st.PolicyAt(time.Now()).Rules)
 	primary := ""
 	if m.Tunnels != nil {
 		primary = m.Tunnels.Primary()

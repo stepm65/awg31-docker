@@ -75,7 +75,7 @@ func (s *Store) copyIDs() (ids []int) {
 // settled убирает из состояния то, что меняется само: по нему видно, правил ли настройки человек.
 func (b CopyBody) settled() CopyBody {
 	st := b.State.clone()
-	st.Update, st.Pause, st.Primary, st.Up = nil, nil, "", nil
+	st.Update, st.Pause, st.Primary, st.Up, st.ScheduleOff = nil, nil, "", nil, time.Time{}
 	for n, x := range st.Subs {
 		st.Subs[n] = Sub{URL: x.URL, Token: x.Token, PinSHA256: x.PinSHA256, InsecureTLS: x.InsecureTLS, IntervalMin: x.IntervalMin}
 	}
@@ -93,6 +93,7 @@ func (s *Store) Remember(kind, name string, rules int) error {
 	defer s.mu.Unlock()
 	b := CopyBody{State: s.st.clone(), Profiles: map[string]string{}}
 	b.State.User, b.State.PassHash, b.State.LoginSeen, b.State.Pause = "", "", nil, nil
+	b.State.ScheduleOff = time.Time{}
 	for _, n := range names {
 		if b.Profiles[n], err = s.ReadProfile(n); err != nil {
 			return err

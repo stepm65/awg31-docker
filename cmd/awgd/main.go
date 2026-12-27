@@ -39,6 +39,7 @@ import (
 	"awg31/internal/tlsutil"
 	"awg31/internal/tunnel"
 	"awg31/internal/update"
+	"awg31/internal/usage"
 	"awg31/internal/version"
 	"awg31/internal/web"
 )
@@ -298,8 +299,13 @@ func run() error {
 	router := group.Router{Manager: tm, G: grp} // туннели и группы под одним именем для политики и DNS
 	watcher := &notify.Watcher{N: nt}
 	fo.OnHealth = func(ctx context.Context, usable map[string]bool) {
+		tunnels, ping := fo.Status().Tunnels, map[string]int64{}
+		for _, h := range tunnels {
+			ping[h.Name] = h.ProbeMs
+		}
+		grp.SetPings(ping)
 		grp.SetHealth(ctx, usable)
-		watcher.Observe(fo.Status().Tunnels)
+		watcher.Observe(tunnels)
 	}
 	fo.OnSwitch = func(from, to, reason string) {
 		nt.Notify(notify.Event{Type: notify.FailoverSwitch, From: from, To: to, Detail: reason})
@@ -331,6 +337,7 @@ func run() error {
 			return err
 		}
 		dnsSrv = &dns.Server{Listen: env("DNS_LISTEN", ":53"), Store: st, Policy: pol, Tunnels: router, Allow: allow, Logf: logf, CacheSize: cacheSize}
+		pol.OnTime = dnsSrv.FlushCache // ответы, выданные при прежних правилах, больше не годятся
 	}
 	var feeds *bgpfeed.Manager
 	if gateway {
@@ -345,13 +352,18 @@ func run() error {
 	mon := &monitor.Monitor{Store: st, Policy: pol, Tunnels: tm, Runner: runner, Logf: logf,
 		Ifaces: func() []string { n, _ := st.ListProfiles(); return n }}
 
+	meter := &usage.Meter{Store: st, Runner: runner, Dir: filepath.Join(dataDir, "usage"), IPv6: topts.IPv6, Tunnels: mon.Ifaces, Logf: logf}
+	if gateway {
+		meter.Lan = topts.LanIface
+	}
+
 	upd := &update.Checker{Store: st, Current: version.Version, Off: !envBool("UPDATE_CHECK", true), Logf: logf, OnNew: func(v string) {
 		nt.Notify(notify.Event{Type: notify.NewVersion, From: version.Version, To: v})
 	}}
 
 	srv := web.New(web.Config{
 		Update: upd,
-		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv), DNS: dnsSrv, BGP: feeds,
+		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv), DNS: dnsSrv, BGP: feeds, Usage: meter,
 		Autostart:      func(ctx context.Context) { autostart(ctx, st, tm, logf) },
 		Sessions:       auth.NewSessions(24*time.Hour, 64),
 		Limiter:        auth.NewLimiter(5, 2*time.Minute, time.Minute, 4096),
@@ -434,6 +446,7 @@ func run() error {
 		go feeds.Run(ctx)
 	}
 	go mon.Run(ctx)
+	go meter.Run(ctx)
 	if dnsSrv != nil {
 		rosMgr.Ready = pol.Ready()
 	}
@@ -464,9 +477,11 @@ func run() error {
 	case err := <-errCh:
 		stop()
 		logf("server error: %v", err)
+		meter.Save()
 		shutdown(httpSrv, healthSrv, st, tm, logf)
 		return err
 	}
+	meter.Save()
 	shutdown(httpSrv, healthSrv, st, tm, logf)
 	return nil
 }
@@ -748,7 +763,7 @@ func geoUpdater(ctx context.Context, st *store.Store, g *geo.Store) {
 			return
 		case <-timer.C:
 			if p := st.Snapshot().PolicySettings(); p.Enabled {
-				rules, _ := policy.Parse(p.Rules)
+				rules, _ := policy.Parse(st.Snapshot().GeoRules(p.Rules))
 				policy.PrepareGeo(g, p, rules)
 				if req := (geo.Request{MaxAge: time.Duration(p.GeoUpdateHours) * time.Hour}); g.Pending(req) {
 					g.Start(req)

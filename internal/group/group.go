@@ -30,6 +30,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"awg31/internal/store"
 	"awg31/internal/tunnel"
@@ -71,9 +72,10 @@ type nexthop struct {
 type MemberStatus struct {
 	Name    string `json:"name"`
 	Weight  int    `json:"weight"`
-	Up      bool   `json:"up"`      // туннель поднят
-	Healthy bool   `json:"healthy"` // монитор считает его исправным
-	Active  bool   `json:"active"`  // участвует в маршруте сейчас
+	Up      bool   `json:"up"`             // туннель поднят
+	Healthy bool   `json:"healthy"`        // монитор считает его исправным
+	Active  bool   `json:"active"`         // участвует в маршруте сейчас
+	Ping    int64  `json:"ping,omitempty"` // мс, сглаженный
 }
 
 // Status — состояние группы для UI.
@@ -86,6 +88,9 @@ type Status struct {
 	Route   string         `json:"route,omitempty"` // действующий маршрут IPv4
 	Error   string         `json:"error,omitempty"` // почему маршрут группы не лёг
 	Members []MemberStatus `json:"members"`
+	// Since и Switches — для fastest: с какого времени выбран нынешний и сколько переходов сегодня.
+	Since    int64 `json:"since,omitempty"`
+	Switches int   `json:"switches,omitempty"`
 }
 
 // Manager — группы туннелей.
@@ -99,12 +104,15 @@ type Manager struct {
 	// работает на любом ядре. Если ядро не примет многопутевой IPv6-маршрут,
 	// менеджер сам вернётся к одному участнику (см. IPv6Mode).
 	IPv6Balance bool
+	Now         func() time.Time // подменяется в тестах
 
 	v6broken      atomic.Bool // ядро отвергло IPv6-ECMP: дальше только один участник
 	updMu         sync.Mutex  // одно обновление за раз
 	mu            sync.RWMutex
 	tables        map[string]int
 	healthy       map[string]bool
+	pings         map[string]float64
+	fast          map[string]*fastState
 	cur           map[string][]nexthop
 	applied       map[string]string // "4 150" -> маршрут
 	routeErr      map[int]string    // таблица -> ошибка последней укладки IPv4
@@ -263,8 +271,13 @@ func (m *Manager) Update(ctx context.Context) {
 			}
 		}
 		var act []nexthop
+		usable := func(n string) bool { return healthy[n] && m.Tunnels.Table(n) != 0 }
+		if g.Mode == store.GroupFastest {
+			newCur[g.Name] = m.fastest(g, up(g, usable))
+			continue
+		}
 		for _, mem := range g.Members {
-			if healthy[mem.Name] && m.Tunnels.Table(mem.Name) != 0 {
+			if usable(mem.Name) {
 				act = append(act, nexthop{Dev: mem.Name, Weight: mem.W()})
 				if g.Mode == store.GroupOrdered {
 					break
@@ -320,6 +333,15 @@ func (m *Manager) Update(ctx context.Context) {
 			fn()
 		}
 	}
+}
+
+// up заранее узнаёт, какие участники исправны: спрашивать туннели под замком группы нельзя.
+func up(g store.Group, usable func(string) bool) func(string) bool {
+	ok := map[string]bool{}
+	for _, mem := range g.Members {
+		ok[mem.Name] = usable(mem.Name)
+	}
+	return func(n string) bool { return ok[n] }
 }
 
 // applyTable кладёт default-маршрут группы в её таблицу. Пустая группа
@@ -523,8 +545,14 @@ func (m *Manager) Status() []Status {
 		st.Route, _ = spec(act, false)
 		for _, mem := range g.Members {
 			st.Members = append(st.Members, MemberStatus{
-				Name: mem.Name, Weight: mem.W(), Up: up[mem.Name], Healthy: m.healthy[mem.Name], Active: inAct[mem.Name],
+				Name: mem.Name, Weight: mem.W(), Up: up[mem.Name], Healthy: m.healthy[mem.Name], Active: inAct[mem.Name], Ping: int64(m.pings[mem.Name] + 0.5),
 			})
+		}
+		if f := m.fast[g.Name]; f != nil && g.Mode == store.GroupFastest {
+			st.Since = f.since.Unix()
+			if f.day == m.now().Format(time.DateOnly) {
+				st.Switches = f.switches
+			}
 		}
 		out = append(out, st)
 	}

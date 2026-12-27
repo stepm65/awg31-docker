@@ -19,7 +19,7 @@ USER, PASSWORD = "admin", "ui-check-password-1"  # только для этог�
 # (ширина, язык, тема)
 VIEWS = [(390, "ru", "dark"), (390, "en", "light"), (820, "ru", "light"), (1300, "ru", "dark"), (1440, "en", "light"), (1920, "en", "dark"), (2560, "ru", "dark")]
 PAGES = ["/", "/start", "/profiles", "/new", "/p/%s", "/p/%s/config", "/p/%s/sub", "/groups", "/failover", "/policy", "/devices", "/lists/geo", "/lists/extra", "/lists/bgp",
-         "/lists/dns", "/trace", "/monitor", "/map", "/router/state", "/router/connect", "/router/sync", "/router/setup", "/maintenance", "/backup", "/notify", "/log", "/access"]
+         "/lists/dns", "/trace", "/monitor", "/usage", "/map", "/router/state", "/router/connect", "/router/sync", "/router/setup", "/maintenance", "/backup", "/notify", "/log", "/access"]
 LONG = "vps-frankfurt-1"
 
 CONF = """[Interface]
@@ -43,6 +43,7 @@ for(const e of document.querySelectorAll('body *')){if(!e.getClientRects().lengt
  if(own&&e.closest('.wz')&&s.textOverflow=='ellipsis'&&e.scrollWidth>e.clientWidth)add('CUT',e,e.scrollWidth+'>'+e.clientWidth);
  if(own&&s.overflow=='visible'&&e.scrollWidth>e.clientWidth+2&&e.clientWidth>0&&s.display!='inline')add('SPILL',e,e.scrollWidth+'>'+e.clientWidth)}
 for(const g of document.querySelectorAll('.sankey-svg .node')){const nb=g.querySelector('.nb');if(!nb)continue;const b=P(getComputedStyle(nb).fill).slice(0,3);for(const x of g.querySelectorAll('text')){const f=P(getComputedStyle(x).fill).slice(0,3);const r=(Math.max(L(f),L(b))+.05)/(Math.min(L(f),L(b))+.05);if(r<4.5)add('SVG',x,r.toFixed(2))}}
+for(const e of document.querySelectorAll('.tbl-form input[type=text]'))if(e.getClientRects().length&&e.value&&e.scrollWidth>e.clientWidth+1)add('INPUT-CUT',e,e.value+' '+e.scrollWidth+'>'+e.clientWidth);
 return Object.values(out)}"""
 
 GAPS = r"""()=>{
@@ -413,7 +414,7 @@ def transfer_file(tmp):
     rules = "#@ YouTube | youtube\nPROXY@LV geosite:iplist:youtube\n\n#@ TV\nPROXY tv.example src=@d7\n\nPROXY geosite:mine:x\n"
     feed = {"id": "own", "name": "Own BGP", "addr": "198.51.100.1", "remote_as": 65000, "local_as": 65001, "via": "vpn", "limit": 1000, "needs_password": True}
     lists = {"proxy_dns": "https://cloudflare-dns.com/dns-query, https://dns.quad9.net/dns-query", "direct_dns": "https://common.dot.dns.yandex.net/dns-query", "geosite_url": "", "geoip_url": "", "geo_update_hours": 24}
-    v = {"format": "awg31-settings", "version": "0.14.0", "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rules": {"enabled": True, "default_action": "direct", "text": rules, "device_names": {"d7": "Телевизор в гостиной"}},
+    v = {"format": "awg31-settings", "version": "0.15.0", "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rules": {"enabled": True, "default_action": "direct", "text": rules, "device_names": {"d7": "Телевизор в гостиной"}},
          "lists": {"settings": lists, "bgp": [feed]}, "devices": [{"id": "d1", "name": "Ноутбук", "addr": "192.168.88.11", "kind": "laptop"}]}
     (tmp / "other.json").write_text(json.dumps(v))
     return str(tmp / "other.json")
@@ -521,6 +522,78 @@ def device_modes(page, check):
     check.look(page, "устройства режимы", 1300)
 
 
+def timed(page, check):
+    """То, что зависит от времени: срок режима устройства, расписание; затем группа и подсказки."""
+    until(page, "!S.busy && !S.dirty")
+    page.select_option(".dev-table tbody tr:nth-child(3) .dev-mode select", "vpn")
+    page.select_option(".dev-table tbody tr:nth-child(3) .dev-term", "120")
+    check.look(page, "устройства срок выбор", 1300)
+    page.click(".save-bar .btn-primary")
+    page.wait_for_selector(".dev-table tbody tr:nth-child(3) .dev-until")
+    for width in (1300, 390):
+        check.look(page, f"устройства срок {width}", width)
+    page.click(".dev-until button")
+    page.click(".save-bar .btn-primary")
+    until(page, "api('GET','/api/devices').then(x => x.devices[2].mode === 'direct' && !x.devices[2].until && !S.busy)")
+    page.select_option(".dev-table tbody tr:nth-child(3) .dev-mode select", "vpn")
+    page.select_option(".dev-table tbody tr:nth-child(3) .dev-term", "morning")
+    page.click(".save-bar .btn-primary")
+    page.wait_for_selector(".dev-until")
+
+    now = "document.querySelector('[data-sc][aria-pressed=true]')?.dataset.sc"
+    page.evaluate("location.hash = '/'")
+    page.wait_for_selector("#sh-add")
+    before = page.evaluate("api('GET','/api/policy').then(x => x.settings.rules)")
+    base = page.evaluate(now)
+    for i, (a, b, what) in enumerate((("0", "2359", "all"), ("23:59", "7:30", "pause")), 1):
+        page.click("#sh-add")
+        row = f".sh-table tbody tr:nth-child({i})"
+        page.fill(row + " .sh-time input:first-child", a)
+        page.fill(row + " .sh-time input:last-child", b)
+        page.select_option(row + " td:nth-child(3) select", what)
+    page.wait_for_timeout(6000)  # обзор обновляется каждые пять секунд: черновик не должен пропасть
+    times = page.evaluate("[...document.querySelectorAll('.sh-time input')].map(x => x.value).join()")
+    expect(times == "00:00,23:59,23:59,7:30", "расписание: ввод времени " + times)
+    page.click("#main .save-bar .btn-primary")
+    until(page, now + " === 'all' && !S.busy")
+    expect("23:59" in page.inner_text("#scenario .hint"), "не видно, что действует расписание: " + page.inner_text("#scenario .hint"))
+    for width in (1300, 390):
+        check.look(page, f"обзор расписание {width}", width)
+    page.click('[data-sc="pick"]')
+    until(page, now + " === 'pick' && !S.busy && !!S.pol.scenario.skip_until")
+    expect(page.evaluate("api('GET','/api/policy').then(x => x.settings.rules)") == before, "расписание изменило правила")
+    expect(base == "pick", "до расписания был не тот сценарий")
+
+    page.evaluate("l => api('PUT','/api/groups',{groups:[{name:'europe',mode:'balance',members:[{name:l}]}]})", LONG)
+    page.evaluate("location.hash = '/groups'")
+    page.wait_for_selector('[data-mode="fastest"]')
+    page.click('[data-mode="fastest"]')
+    page.select_option("#grp-hold-0", "30")
+    page.click(".save-bar .btn-primary")
+    until(page, "api('GET','/api/groups').then(x => x.groups[0].mode === 'fastest' && x.groups[0].hold === 30 && x.groups[0].margin === 30)")
+
+    extra = "#@ Ролики | video\nPROXY domain:video.example\n\n#@ Повтор | video\nPROXY domain:www.video.example\n\n#@ Поздно\nDIRECT full:m.video.example\n\n#@ Старый форум\nPROXY@gone domain:forum.example\n"
+    page.evaluate("x => api('GET','/api/policy').then(p => api('PUT','/api/policy',{...p.settings, rules: p.settings.rules.replace(/\\n*$/, '\\n\\n') + x}))", extra)
+    page.evaluate("location.hash = '/policy'")
+    page.wait_for_selector("#hints .row")
+    expect(page.locator("#hints .row").count() == 3, "подсказки: " + page.inner_text("#hints"))
+    for width in (1300, 390):
+        check.look(page, f"правила подсказки {width}", width)
+    count = "RULES.blocks(S.rt.model).length"
+    n = page.evaluate(count)
+    page.click("#hints .row:nth-child(2) .btn:last-child")
+    top = page.evaluate("RULES.blocks(S.rt.model).findIndex(b => b.name === 'Поздно')")
+    page.click("#hints .row:nth-child(1) .btn:last-child")
+    names = page.evaluate("RULES.blocks(S.rt.model).map(b => b.name)")
+    expect(page.evaluate(count) == n - 1 and top == names.index("Ролики") - 1, f"кнопки подсказок: {names}")
+    page.click(".save-bar .btn-secondary")
+
+
+USAGE = {"by_device": True, "keep_month": 13, "days": [{"d": f"2026-12-{i + 1:02}", "down": (3 + i % 7) * 10**9, "up": (i % 4) * 10**8} for i in range(27)],
+         "tunnels": [{"name": LONG, "down": 88 * 10**9, "up": 9 * 10**9}, {"name": "latvia", "down": 12 * 10**9, "up": 10**9}], "rest": {"name": "", "down": 4 * 10**9, "up": 10**8},
+         "devices": [{"name": "Телевизор на кухне у окна", "addr": "192.168.88.10", "kind": "tv", "down": 60 * 10**9, "up": 10**9}, {"name": "192.168.88.77", "addr": "192.168.88.77", "down": 2 * 10**9, "up": 10**8}]}
+
+
 def speed(page, check, where, width):
     """Скорость: настоящая проверка требует интернета, поэтому ответ готовый."""
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -586,6 +659,7 @@ def main():
             copies(page, check)
             transfer(page, check, tmp, "копии", 1300, apply=True)
             device_modes(page, check)
+            timed(page, check)
             sessions(browser, page, check, stand)
             state = first.storage_state()
             for width, lang, theme in VIEWS:
@@ -596,6 +670,7 @@ def main():
                 page = cx.new_page()
                 check.watch(page)
                 page.route("**/api/policy", stable_lists)
+                page.route("**/api/traffic?*", lambda x: x.fulfill(json=USAGE))
                 page.goto(f"http://127.0.0.1:{stand.port}/")
                 page.wait_for_selector(".sidebar")
                 for path in PAGES:
