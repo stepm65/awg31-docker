@@ -359,7 +359,7 @@ const I18N = {
     rosModeHint_off: "Роутер настраивается только скриптами router-setup.rsc.",
     rosModeHint_address_list: "Сети PROXY и адреса из DNS попадают в address-list; mangle роутера ведёт их в контейнер.",
     rosModeHint_bgp: "Сети PROXY и адреса из DNS анонсируются роутеру по BGP с next-hop = контейнер. Только IPv4.",
-    rosNoRouter: "роутер ещё не опрошен", rosStatic: "Сетей из правил", rosStaticNote: "PROXY: сети и geoip", rosDropped: "{n} не вошли в предел",
+    rosNoRouter: "роутер ещё не опрошен", rosStatic: "Сетей из правил", rosStaticNote: "PROXY: сети и geoip", rosDropped: "{n} не вошли в предел", rosFill: "Список загружается на роутер: {a} из {b}", rosOver: "Роутер получит не все сети из правил: {n} не вошли в предел ({lim}). Если роутер направляет в контейнер только адреса из списка, эти сети пойдут мимо туннеля.", rosOverBtn: "Изменить предел",
     rosDynamic: "Адресов из DNS", rosDynamicNote: "с ограниченным сроком", rosDomains: "Доменов в DNS FWD", rosFwdTo: "пересылаются на {ip}", rosDnsOff: "перенаправление выключено",
     rosAnnounced: "Анонсировано сетей", rosBgpErr: "Последняя ошибка", rosBgp_idle: "Не запущен", rosBgp_connecting: "Подключение", rosBgp_established: "Установлен", rosBgp_error: "Ошибка",
     rosURL: "Адрес роутера", rosURLHint: "https://IP; http — только для частного IP на veth.",
@@ -668,7 +668,7 @@ const I18N = {
     rosModeHint_off: "The router is set up by the router-setup.rsc scripts only.",
     rosModeHint_address_list: "PROXY networks and DNS-learned addresses go into an address list; the router's mangle sends them to the container.",
     rosModeHint_bgp: "PROXY networks and DNS-learned addresses are announced to the router over BGP with next-hop = container. IPv4 only.",
-    rosNoRouter: "router not queried yet", rosStatic: "Networks from rules", rosStaticNote: "PROXY: networks and geoip", rosDropped: "{n} over the limit",
+    rosNoRouter: "router not queried yet", rosStatic: "Networks from rules", rosStaticNote: "PROXY: networks and geoip", rosDropped: "{n} over the limit", rosFill: "Loading the list to the router: {a} of {b}", rosOver: "The router will not get every network from the rules: {n} are over the limit ({lim}). If the router sends only listed addresses to the container, these networks will bypass the tunnel.", rosOverBtn: "Change the limit",
     rosDynamic: "Addresses from DNS", rosDynamicNote: "with a limited lifetime", rosDomains: "Domains in DNS FWD", rosFwdTo: "forwarded to {ip}", rosDnsOff: "forwarding is off",
     rosAnnounced: "Announced networks", rosBgpErr: "Last error", rosBgp_idle: "Not running", rosBgp_connecting: "Connecting", rosBgp_established: "Established", rosBgp_error: "Error",
     rosURL: "Router address", rosURLHint: "https://IP; http only for a private IP on the veth.",
@@ -2859,7 +2859,7 @@ function pagePolicy() {
     } });
   const some = RULES.blocks(R.model).length > 0;
   const page = h("div", { class: "stack" }, sectionHead("policy"),
-    !v.gateway && note("warn", t("polNoGateway")), st.last_error && note("error", st.last_error), v.geo_busy && note("info", t("geoBusyNote")),
+    !v.gateway && note("warn", t("polNoGateway")), st.last_error && note("error", st.last_error), v.geo_busy && note("info", t("geoBusyNote")), rosOver(v.router),
     factStrip([[t("ovRulesT"), String(st.rules || 0)], [t("cnRoutes"), String(st.routes || 0)], [t("polLearned"), String(st.learned || 0)], [t("polQueries"), v.dns ? String(st.queries || 0) : t("netOff")]]),
     panel({ hint: t("polSub"), actions: [
       dots(t("moreActions"), [h("a", { href: "/api/policy/export", download: "" }, icon("download", 16), t("toolExport")), h("button", { type: "button", onclick: (e) => { e.currentTarget.closest("details").open = false; file.click(); } }, icon("upload", 16), t("toolImport"))]), file,
@@ -3446,6 +3446,9 @@ async function copyText(text, node) {
   } catch (e) { return false; }
 }
 
+// Не все сети поместились в предел: это видно и на «Правилах», и на «RouterOS».
+const rosOver = (o) => o && o.dropped > 0 && h("div", { class: "flash warn cov-note", role: "status" }, icon("alert", 18), h("div", { class: "msg" }, t("rosOver", { n: fmtNum(o.dropped), lim: fmtNum(o.limit) })),
+  h("a", { class: "btn btn-secondary btn-small", href: "#/router/sync", onclick: () => { S.open = Object.assign(S.open || {}, { "ros-lim": true }); } }, t("rosOverBtn")));
 function pageRouter(r) {
   const head = () => heading(t("console") + " / " + t("navSystem"), "RouterOS", t("rosSub"));
   if (!S.ros || !S.rosEdit) { loadRouter(); return h("div", {}, head(), h("div", { class: "loading" }, t("loading"))); }
@@ -3465,9 +3468,10 @@ function pageRouter(r) {
   const secs = {
     state: () => [
       !linked && panel({}, h("div", { class: "empty" }, icon("link", 28), h("strong", {}, t("rosNotLinked")), h("p", {}, t("rosNotLinkedHint")), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/router/connect" }, t("rosGoConnect"))))),
-      linked && panel({ title: t("tabState"), hint: st.router || t("rosNoRouter"), actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || S.dirty, onclick: syncNow }, icon("restart", 16), t("rosSyncNow")) },
-        st.last_error && note("error", st.last_error),
-        defs([t("rosModeLabel"), modeName(st.mode || sv.mode)], [t("rosStatic"), String(st.static || 0), st.dropped ? t("rosDropped", { n: st.dropped }) : t("rosStaticNote")],
+      linked && panel({ title: t("tabState"), hint: st.router || t("rosNoRouter"), actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy || S.dirty || !!st.fill, onclick: syncNow }, icon("restart", 16), t("rosSyncNow")) },
+        st.last_error && note("error", st.last_error), rosOver(st),
+        st.fill && h("div", { class: "src-load ros-fill", role: "status" }, h("div", { class: "sub-bar" }, h("span", { class: "sub-bar-fill w-" + Math.min(100, Math.floor((20 * st.fill.done) / st.fill.total) * 5) })), h("small", {}, t("rosFill", { a: fmtNum(st.fill.done), b: fmtNum(st.fill.total) }))),
+        defs([t("rosModeLabel"), modeName(st.mode || sv.mode)], [t("rosStatic"), String(st.static || 0), st.dropped ? t("rosDropped", { n: fmtNum(st.dropped) }) : t("rosStaticNote")],
           [t("rosDynamic"), String(st.dynamic || 0), t("rosDynamicNote")], [t("rosDomains"), String(st.domains || 0), st.forward_to ? t("rosFwdTo", { ip: st.forward_to }) : t("rosDnsOff")])),
       linked && sv.mode === "bgp" && panel({ title: "BGP" }, defs([t("colState"), h("span", { class: "pill " + ({ established: "pill-on", error: "pill-off", connecting: "pill-warn" }[bgp.state] || "pill-idle") }, t("rosBgp_" + (bgp.state || "idle")))],
         [t("rosAnnounced"), String(bgp.announced || 0)], bgp.last_error && [t("rosBgpErr"), bgp.last_error]))],

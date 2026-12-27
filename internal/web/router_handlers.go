@@ -118,9 +118,9 @@ func (s *Server) handleSyncRouter(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusNotImplemented, "интеграция не запущена")
 		return
 	}
-	ctx, cancel := timeout(r, 3*time.Minute)
+	ctx, cancel := timeout(r, 85*time.Second)
 	defer cancel()
-	if err := s.cfg.Router.Sync(ctx); err != nil {
+	if err := s.cfg.Router.SyncNow(ctx); err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
 	}

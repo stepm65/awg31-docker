@@ -897,7 +897,7 @@ table:has(td:last-child :is(.row-actions,.btn,.icon-btn)) th:last-child{text-ali
 .src-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 20px;align-items:start;padding:16px 18px;border:1px solid var(--line-soft);border-radius:var(--r-m);background:var(--surface-mid)}
 .src-main{display:grid;gap:6px;min-width:0}.src-name{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.src-name b{font-size:15px}
 .src-err{color:var(--error);font-size:12.5px;overflow-wrap:anywhere}
-.src-load{display:grid;gap:5px;max-width:420px}.src-load small{color:var(--on-surface-var);font-size:12.5px}
+.src-load{display:grid;gap:5px;max-width:420px}.src-load.ros-fill{margin:0 0 18px}.src-load small{color:var(--on-surface-var);font-size:12.5px}
 .pk-list .flash{margin:0}.pk-list.is-wide{grid-template-columns:minmax(0,1fr)}
 .src-act{align-items:center;grid-area:1/2}
 .src-facts{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px 16px;margin:0;padding-top:12px;border-top:1px solid var(--line-soft)}

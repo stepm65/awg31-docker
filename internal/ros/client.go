@@ -62,6 +62,12 @@ func ValidateURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
+// Сроки ответа роутера: список в десятки тысяч записей слабое устройство печатает долго.
+const (
+	callTimeout  = 20 * time.Second
+	printTimeout = time.Minute
+)
+
 // NewClient создаёт клиента.
 func NewClient(c Conn) (*Client, error) {
 	u, err := ValidateURL(c.URL)
@@ -97,7 +103,7 @@ func NewClient(c Conn) (*Client, error) {
 		tc.InsecureSkipVerify = true
 	}
 	return &Client{base: u, user: c.User, pass: c.Pass, http: &http.Client{
-		Timeout:   20 * time.Second,
+		Timeout:   printTimeout,
 		Transport: &http.Transport{TLSClientConfig: tc, MaxIdleConns: 4, IdleConnTimeout: 60 * time.Second},
 		// редиректы не нужны и могли бы увести пароль
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -139,6 +145,11 @@ func (c *Client) do(ctx context.Context, method, path string, body any) ([]byte,
 			return nil, err
 		}
 		rd = bytes.NewReader(b)
+	}
+	if !strings.HasSuffix(path, "/print") {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, callTimeout)
+		defer cancel()
 	}
 	u := *c.base
 	u.Path = "/rest" + path

@@ -98,18 +98,30 @@ func ListPath(v6 bool) string {
 // SyncResult — итог синхронизации.
 type SyncResult struct {
 	Added, Removed, Refreshed, Kept int
+	More                            bool // порция кончилась раньше списка: нужен ещё проход
+}
+
+// Batch ограничивает проход по времени: большой список загружается порциями, и между ними
+// заново читаются правила и настройки. Нулевое значение — без предела.
+type Batch struct {
+	Slice    time.Duration         // срок порции, считая от ответа роутера со списком
+	Progress func(done, total int) // сколько нужных записей уже есть на роутере
 }
 
 // SyncAddressList приводит управляемые записи списка list к desired (ключ —
 // AddrKey). Записи без комментария Marker не трогаются. Динамическим записям
-// продлевается срок, если осталось меньше половины.
-func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desired map[string]Entry) (SyncResult, error) {
+// продлевается срок, если осталось меньше половины. Сначала удаляется лишнее, затем
+// добавляются адреса из DNS (они нужны открытым сайтам прямо сейчас), затем сети.
+func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desired map[string]Entry, b Batch) (SyncResult, error) {
 	var res SyncResult
 	path := ListPath(v6)
 	rows, err := c.Print(ctx, path, map[string]string{"list": list})
 	if err != nil {
 		return res, err
 	}
+	until := time.Now().Add(b.Slice)
+	// spent — порция кончилась; проверяется после каждого изменения, поэтому проход всегда продвигается
+	spent := func() bool { return b.Slice > 0 && !time.Now().Before(until) }
 	have := map[string]Row{}
 	for _, r := range rows {
 		if !strings.HasPrefix(r["comment"], Marker) {
@@ -126,6 +138,9 @@ func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desir
 				return res, err
 			}
 			res.Removed++
+			if res.More = spent(); res.More {
+				return res, nil
+			}
 			continue
 		}
 		have[key] = r
@@ -136,19 +151,45 @@ func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desir
 				return res, err
 			}
 			res.Removed++
+			if res.More = spent(); res.More {
+				return res, nil
+			}
+		}
+	}
+	var missing, static []string
+	for key, e := range desired {
+		if _, ok := have[key]; ok {
+			continue
+		}
+		if e.Timeout > 0 {
+			missing = append(missing, key)
+		} else {
+			static = append(static, key)
+		}
+	}
+	missing = append(missing, static...)
+	done := len(desired) - len(missing)
+	for _, key := range missing {
+		e := desired[key]
+		f := map[string]string{"list": list, "address": key, "comment": e.Comment}
+		if e.Timeout > 0 {
+			f["timeout"] = FormatDuration(e.Timeout)
+		}
+		if _, err := c.Add(ctx, path, f); err != nil {
+			return res, fmt.Errorf("%s: %w", key, err)
+		}
+		res.Added++
+		done++
+		if b.Progress != nil {
+			b.Progress(done, len(desired))
+		}
+		if res.More = spent() && done < len(desired); res.More {
+			return res, nil
 		}
 	}
 	for key, e := range desired {
 		r, ok := have[key]
 		if !ok {
-			f := map[string]string{"list": list, "address": key, "comment": e.Comment}
-			if e.Timeout > 0 {
-				f["timeout"] = FormatDuration(e.Timeout)
-			}
-			if _, err := c.Add(ctx, path, f); err != nil {
-				return res, fmt.Errorf("%s: %w", key, err)
-			}
-			res.Added++
 			continue
 		}
 		if e.Timeout > 0 {
@@ -216,15 +257,17 @@ func SyncDNSForward(ctx context.Context, c *Client, forwardTo string, domains []
 }
 
 // Cleanup удаляет все управляемые записи (при выключении интеграции).
-func Cleanup(ctx context.Context, c *Client, list string) (int, error) {
-	n := 0
+func Cleanup(ctx context.Context, c *Client, list string, b Batch) (n int, more bool, err error) {
 	for _, v6 := range []bool{false, true} {
-		r, err := SyncAddressList(ctx, c, v6, list, nil)
+		r, err := SyncAddressList(ctx, c, v6, list, nil, b)
 		n += r.Removed
 		if err != nil && !v6 {
-			return n, err
+			return n, false, err
+		}
+		if r.More {
+			return n, true, nil
 		}
 	}
 	r, err := SyncDNSForward(ctx, c, "", nil)
-	return n + r.Removed, err
+	return n + r.Removed, false, err
 }
