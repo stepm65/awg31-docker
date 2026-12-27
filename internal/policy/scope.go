@@ -384,7 +384,7 @@ func famOf(p netip.Prefix) int {
 	return 6
 }
 
-// cleanScopeRules убирает все ip rule областей (приоритеты ScopePrioBase…) —
+// cleanScopeRules убирает все ip rule областей и устройств (приоритеты 160–239) —
 // при первом применении после запуска, когда прежний набор неизвестен.
 func (e *Engine) cleanScopeRules(ctx context.Context, fam string) []string {
 	out, err := e.Runner.Run(ctx, "ip", fam, "rule", "show")
@@ -395,9 +395,10 @@ func (e *Engine) cleanScopeRules(ctx context.Context, fam string) []string {
 	for _, line := range strings.Split(string(out), "\n") {
 		prio, rest, ok := strings.Cut(strings.TrimSpace(line), ":")
 		n, err := strconv.Atoi(prio)
-		if !ok || err != nil || n < ScopePrioBase || n >= ScopePrioBase+MaxScopes {
+		if !ok || err != nil || n < DevPrioBase || n >= ScopePrioBase+MaxScopes {
 			continue
 		}
+		rest = strings.ReplaceAll(rest, "[detached] ", "") // интерфейса сейчас нет; обратно такую пометку ip не принимает
 		del = append(del, "rule del priority "+prio+" "+strings.TrimSpace(rest))
 	}
 	return del
@@ -408,7 +409,7 @@ func (e *Engine) dropScopes(ctx context.Context, fam string) {
 	for _, d := range e.cleanScopeRules(ctx, fam) {
 		_, _ = e.Runner.Run(ctx, "ip", append([]string{fam}, strings.Fields(d)...)...)
 	}
-	for i := 0; i < MaxScopes; i++ {
-		_, _ = e.Runner.Run(ctx, "ip", fam, "route", "flush", "table", strconv.Itoa(ScopeTableBase+i))
+	for t := ScopeTableBase; t < DevTableBase+MaxDevTables; t++ {
+		_, _ = e.Runner.Run(ctx, "ip", fam, "route", "flush", "table", strconv.Itoa(t))
 	}
 }

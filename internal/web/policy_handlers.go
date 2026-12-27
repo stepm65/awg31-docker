@@ -75,6 +75,9 @@ func (s *Server) policyView() policyView {
 // validatePolicy проверяет настройки и возвращает все ошибки сразу.
 func validatePolicy(p store.Policy, allowHTTP bool) []string {
 	var errs []string
+	if !slices.Contains(store.Scenarios, p.Scenario) {
+		errs = append(errs, "неизвестный сценарий")
+	}
 	if p.DefaultAction != "proxy" && p.DefaultAction != "direct" {
 		errs = append(errs, "действие по умолчанию: proxy или direct")
 	}
@@ -176,6 +179,9 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request, _ strin
 		return
 	}
 	p.DefaultAction = strings.ToLower(strings.TrimSpace(p.DefaultAction))
+	if p.Scenario != "" && (p.Scenario == "pick") != (p.DefaultAction == "direct") {
+		p.Scenario = "" // «остальной трафик» поменяли на странице «Правила»: сценарий больше не действует
+	}
 	p.Rules = geo.NameTags(p.Rules, p.GeoSiteURL, p.GeoIPURL)
 	errs := normalizeDNS(&p, s.cfg.Store.Snapshot().PolicySettings())
 	errs = append(errs, validatePolicy(p, s.cfg.AllowHTTPSubs)...)

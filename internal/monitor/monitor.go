@@ -160,6 +160,7 @@ type Monitor struct {
 	snap    *Snapshot
 	snapAt  time.Time
 	source  string
+	peak    MemPeak
 }
 
 func (m *Monitor) init() {
@@ -264,10 +265,50 @@ func (m *Monitor) sample() {
 	}
 	m.cpuPrev = cpu
 	used, total := readMem(m.meminfo)
-	m.load = append(m.load, Load{T: now.Unix(), CPU: m.sys.CPU, MemUsed: used, MemTotal: total, CtMem: ctMem()})
+	ct := ctMem()
+	if ct > m.peak.Peak {
+		m.peak.Peak, m.peak.At = ct, now.Unix()
+	}
+	m.load = append(m.load, Load{T: now.Unix(), CPU: m.sys.CPU, MemUsed: used, MemTotal: total, CtMem: ct})
 	if len(m.load) > HistSize {
 		m.load = append([]Load(nil), m.load[len(m.load)-HistSize:]...)
 	}
+}
+
+// MemPeak — самое большое потребление памяти контейнером с запуска awgd (по замерам раз в 5 секунд) и
+// сколько процессов ядро остановило из-за её нехватки (-1 — неизвестно).
+type MemPeak struct {
+	Peak uint64 `json:"peak"`
+	At   int64  `json:"at"`
+	OOM  int64  `json:"oom"`
+}
+
+// Peak возвращает пик памяти.
+func (m *Monitor) Peak() MemPeak {
+	m.init()
+	m.mu.Lock()
+	p := m.peak
+	m.mu.Unlock()
+	p.OOM = oomKills("/sys/fs/cgroup")
+	return p
+}
+
+// oomKills читает oom_kill из cgroup v2 (memory.events) или v1 (memory/memory.oom_control).
+func oomKills(root string) int64 {
+	for _, f := range []string{"memory.events", "memory/memory.oom_control"} {
+		b, err := os.ReadFile(filepath.Join(root, f))
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if v, ok := strings.CutPrefix(line, "oom_kill "); ok {
+				if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
+					return n
+				}
+			}
+		}
+	}
+	return -1
 }
 
 // readMem — занятая и общая память системы из meminfo (MemTotal - MemAvailable).
@@ -603,6 +644,9 @@ func (m *Monitor) build(flows []Flow, source string, own map[netip.Addr]bool) Sn
 			v = m.Policy.Classify(f.Src, f.Dst, f.Proto, f.Dport)
 		}
 		ruleID, ruleName, ruleSub, ruleIcon, ruleLine := "rule:default", "", "", "", 0
+		if v.By == policy.ByDevice || v.By == policy.ByPause {
+			ruleID, ruleName = "rule:"+v.By, "@"+v.By
+		}
 		if v.Line > 0 {
 			lb, ok := labels[v.Line]
 			key := v.Line

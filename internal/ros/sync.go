@@ -288,6 +288,9 @@ func Cleanup(ctx context.Context, c *Client, list string, b Batch) (n int, more 
 			return n, true, nil
 		}
 	}
+	if err := syncSources(ctx, c, list, nil, false); err != nil {
+		return n, false, err
+	}
 	r, err := SyncDNSForward(ctx, c, "", nil)
 	return n + r.Removed, false, err
 }

@@ -332,3 +332,15 @@ func TestDialerSetsMark(t *testing.T) {
 		t.Fatalf("метка сокета %#x, ожидалась %#x (%v)", mark, tunnel.PrimaryMark, gerr)
 	}
 }
+
+// На паузе VPN может и не работать: имена спрашиваются мимо него, правила не действуют.
+func TestDecideOnPause(t *testing.T) {
+	s, eng, _ := setup(t, "DROP ads.example\nPROXY youtube.com\n")
+	_ = s.Store.Update(func(st *store.State) error { st.Pause = &store.Pause{}; return nil })
+	eng.Refresh()
+	for _, n := range []string{"youtube.com", "ads.example", "other.example"} {
+		if r := s.Decide(n); r.Action != policy.Direct || r.Mark != 0 || r.Refuse != 0 || len(r.Ups) == 0 {
+			t.Errorf("%s: %+v", n, r)
+		}
+	}
+}

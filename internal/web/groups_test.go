@@ -14,7 +14,7 @@ import (
 	"awg31/internal/tunnel"
 )
 
-func groupsEnv(t *testing.T, gateway bool) *env {
+func groupsEnv(t *testing.T, gateway bool, more ...func(*Config)) *env {
 	t.Helper()
 	dir := t.TempDir()
 	group.HashPolicyV4, group.HashPolicyV6 = filepath.Join(dir, "v4"), filepath.Join(dir, "v6")
@@ -30,6 +30,9 @@ func groupsEnv(t *testing.T, gateway bool) *env {
 		c.Tunnels.SetGroups(g)
 		c.Groups = g
 		c.Failover = &failover.Monitor{Store: c.Store, Tunnels: c.Tunnels, Gateway: gateway, OnHealth: g.SetHealth}
+		for _, f := range more {
+			f(c)
+		}
 	})
 }
 

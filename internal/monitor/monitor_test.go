@@ -153,3 +153,14 @@ func TestCgroupMemWithoutInactiveCache(t *testing.T) {
 		t.Fatalf("без cgroup: %d", got)
 	}
 }
+
+func TestOOMKills(t *testing.T) {
+	d := t.TempDir()
+	if n := oomKills(d); n != -1 {
+		t.Fatalf("нет файла: %d", n)
+	}
+	_ = os.WriteFile(filepath.Join(d, "memory.events"), []byte("low 0\noom 3\noom_kill 2\noom_group_kill 0\n"), 0o600)
+	if n := oomKills(d); n != 2 {
+		t.Fatalf("oom_kill: %d", n)
+	}
+}

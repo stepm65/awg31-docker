@@ -454,5 +454,13 @@ var pairs = [...]struct{ ru, en string }{
 	{"файл повреждён: слишком длинные правила", "the file is damaged: the rules are too long"},
 	{"туннеля «%s» здесь нет", "there is no tunnel \"%s\" here"},
 	{"устройства @%s нет в справочнике", "device @%s is not in the directory"},
+	{"устройство %s: больше %d разных режимов, режим не применяется", "device %s: more than %d different modes, the mode is not applied"},
+	{"устройство «%s»: неизвестный режим", "device \"%s\": unknown mode"},
+	{"устройство «%s»: туннеля «%s» нет", "device \"%s\": there is no tunnel \"%s\""},
+	{"пауза: 15 минут, 60 минут или без срока", "pause: 15 minutes, 60 minutes or no limit"},
+	{"пауза работает только в режиме шлюза", "the pause works only in gateway mode"},
+	{"неизвестный сценарий", "unknown scenario"},
+	{"проверка скорости уже идёт", "a speed test is already running"},
+	{"серверы для проверки скорости не ответили", "the speed test servers did not answer"},
 	{"ядро роутера не поддерживает пароль BGP (TCP MD5)", "the router kernel does not support BGP passwords (TCP MD5)"},
 }

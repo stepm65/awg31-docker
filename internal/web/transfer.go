@@ -33,9 +33,10 @@ type transferFile struct {
 }
 
 type transferRules struct {
-	Enabled bool   `json:"enabled"`
-	Default string `json:"default_action"`
-	Text    string `json:"text"`
+	Enabled  bool   `json:"enabled"`
+	Default  string `json:"default_action"`
+	Scenario string `json:"scenario,omitempty"`
+	Text     string `json:"text"`
 	// Names — имена устройств, на которые ссылаются правила. Номера (d1, d2) у каждого роутера свои,
 	// и без имени правило для телевизора досталось бы чужому d1.
 	Names map[string]string `json:"device_names,omitempty"`
@@ -68,7 +69,7 @@ func (s *Server) handleTransferExport(w http.ResponseWriter, r *http.Request, _ 
 	p := st.PolicySettings()
 	out := transferFile{Format: transferFormat, Version: version.Version, Created: time.Now().UTC()}
 	if in.Rules {
-		x := &transferRules{Enabled: p.Enabled, Default: p.DefaultAction, Text: geo.NameTags(p.Rules, p.GeoSiteURL, p.GeoIPURL), Names: map[string]string{}}
+		x := &transferRules{Enabled: p.Enabled, Default: p.DefaultAction, Scenario: p.Scenario, Text: geo.NameTags(p.Rules, p.GeoSiteURL, p.GeoIPURL), Names: map[string]string{}}
 		for id := range ruleRefs(x.Text).devices {
 			if d, ok := st.DeviceByID(id); ok {
 				x.Names[id] = d.Name
@@ -77,7 +78,7 @@ func (s *Server) handleTransferExport(w http.ResponseWriter, r *http.Request, _ 
 		out.Rules = x
 	}
 	if in.Lists {
-		p.Rules, p.Enabled, p.DefaultAction = "", false, ""
+		p.Rules, p.Enabled, p.DefaultAction, p.Scenario = "", false, "", ""
 		x := &transferLists{Policy: p}
 		for _, f := range st.BGPFeeds {
 			o := feedOut{BGPFeed: f, Locked: f.Pass != ""}
@@ -261,6 +262,15 @@ func (s *Server) planTransfer(in transferIn) (*transferPlan, error) {
 	old := st.PolicySettings()
 	pl := &transferPlan{policy: old, feeds: st.BGPFeeds, devices: st.Devices, Created: f.Created, Version: f.Version, Tunnels: []missingRef{}, Missing: []missingRef{}, Sources: []missingRef{}}
 
+	profiles, _ := s.cfg.Store.ListProfiles()
+	here := func(n string) bool { return slices.Contains(profiles, n) || st.HasGroup(n) }
+	lost := map[string]int{} // туннели, которых здесь нет: сколько правил и устройств их называют
+	for _, to := range in.Tunnels {
+		if to != "" && !here(to) {
+			return nil, fmt.Errorf("туннеля «%s» здесь нет", to)
+		}
+	}
+
 	// Устройства: с тем же именем или адресом — то же самое, остальные добавляются. Здешние остаются.
 	ids := map[string]string{}
 	byName := func(name string) int {
@@ -273,6 +283,12 @@ func (s *Server) planTransfer(in transferIn) (*transferPlan, error) {
 		}
 		at, added := map[string]int{}, 0
 		for _, d := range theirs {
+			if t := d.ModeTunnel(); t != "" && !here(t) { // туннеля из режима здесь нет: его заменяет выбранный
+				lost[t]++
+				if d.Mode = store.DeviceVPN; in.Tunnels[t] != "" {
+					d.Mode += "@" + in.Tunnels[t]
+				}
+			}
 			p, _ := d.Prefix()
 			i := byName(d.Name)
 			if i < 0 { // тот же адрес под другим именем: перенесённое имя новее
@@ -299,7 +315,7 @@ func (s *Server) planTransfer(in transferIn) (*transferPlan, error) {
 
 	if f.Lists != nil {
 		p := f.Lists.Policy
-		p.Rules, p.Enabled, p.DefaultAction = old.Rules, old.Enabled, old.DefaultAction
+		p.Rules, p.Enabled, p.DefaultAction, p.Scenario = old.Rules, old.Enabled, old.DefaultAction, old.Scenario
 		if f.Rules == nil { // прежние правила без имени источника остаются при своём источнике
 			p.Rules = geo.NameTags(old.Rules, old.GeoSiteURL, old.GeoIPURL)
 		}
@@ -347,19 +363,13 @@ func (s *Server) planTransfer(in transferIn) (*transferPlan, error) {
 			return nil, errors.New("файл повреждён: слишком длинные правила")
 		}
 		rr := ruleRefs(text)
-		profiles, _ := s.cfg.Store.ListProfiles()
-		here := func(n string) bool { return slices.Contains(profiles, n) || st.HasGroup(n) }
 		tun := map[string]string{}
 		for n, c := range rr.tunnels {
 			if here(n) {
 				continue
 			}
-			to := in.Tunnels[n]
-			if to != "" && !here(to) {
-				return nil, fmt.Errorf("туннеля «%s» здесь нет", to)
-			}
-			tun[n] = to
-			pl.Tunnels = append(pl.Tunnels, missingRef{n, n, c})
+			tun[n] = in.Tunnels[n]
+			lost[n] += c
 		}
 		dev := map[string]string{}
 		for id, c := range rr.devices {
@@ -392,15 +402,19 @@ func (s *Server) planTransfer(in transferIn) (*transferPlan, error) {
 				pl.Sources = append(pl.Sources, missingRef{src, src, c})
 			}
 		}
-		for _, l := range [][]missingRef{pl.Tunnels, pl.Missing, pl.Sources} {
-			sort.Slice(l, func(i, j int) bool { return l[i].ID < l[j].ID })
-		}
 		o := s.cfg.Tunnels.Options()
 		gateway := o.AutoRoute && o.LanIface != ""
 		pl.policy.Rules, pl.policy.DefaultAction, pl.policy.Enabled = remapRules(text, tun, dev), f.Rules.Default, f.Rules.Enabled && gateway
+		pl.policy.Scenario = f.Rules.Scenario
 		_, was := policy.Blocks(old.Rules)
 		_, now := policy.Blocks(text)
 		pl.Rules = map[string]any{"now": was, "new": now, "default_now": old.DefaultAction, "default_new": f.Rules.Default, "enabled_now": old.Enabled, "enabled_new": pl.policy.Enabled}
+	}
+	for n, c := range lost {
+		pl.Tunnels = append(pl.Tunnels, missingRef{n, n, c})
+	}
+	for _, l := range [][]missingRef{pl.Tunnels, pl.Missing, pl.Sources} {
+		sort.Slice(l, func(i, j int) bool { return l[i].ID < l[j].ID })
 	}
 	if errs := normalizeDNS(&pl.policy, old); len(errs) > 0 {
 		return nil, errors.New(errs[0])

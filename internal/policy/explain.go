@@ -8,6 +8,8 @@ import (
 // Step — один шаг разбора «почему соединение идёт сюда». Kind — код, текст к нему
 // подбирает интерфейс:
 //
+//	pause    VPN на паузе
+//	device   у устройства свой режим
 //	off      правила выключены
 //	name     имя адреса, запомненное из ответов DNS (By)
 //	skipped  суженные правила, не подошедшие по устройству, порту или протоколу (N)
@@ -52,6 +54,9 @@ func (e *Engine) Explain(q string, src netip.Addr, proto string, port uint16) (T
 		}
 	}
 
+	if v, ok := e.override(src); ok {
+		return res, append(steps, Step{Kind: v.By, Hit: true}), e.exit(v.Action, v.Target, isIP && a.Is6())
+	}
 	e.mu.RLock()
 	enabled, scopes, rules, now := e.enabled, e.scopes, e.rules, e.Now()
 	learnedAt := func(key string) (learned, bool) {

@@ -7,8 +7,11 @@
 #     (если контейнер или туннель недоступен, трафик из списка не уходит мимо VPN);
 #   - mangle: в туннель идёт трафик клиентов к адресам из address-list «awg31» (с любого
 #     интерфейса, кроме veth контейнера). Правила awg31 ставятся выше остальных mangle-правил
-#     в порядке accept_veth, accept_container, mark_conn, route (свои метки роутера не
-#     перехватывают этот трафик);
+#     в порядке accept_veth, accept_container, mark_conn, mark_dev, mark_all, route (свои метки
+#     роутера не перехватывают этот трафик);
+#   - mark_dev и mark_all: весь интернет-трафик устройств из списка «awg31-dev» и, если консоль
+#     включила сценарий «весь трафик», всей сети LAN («awg31-all»). Оба списка заполняет контейнер,
+#     пока они пусты, правила ничего не ловят. Только IPv4;
 #   - fasttrack не перехватывает помеченные соединения;
 #   - srcnat для самого контейнера, разрешение ему выхода в интернет (правила awg31_icmp и
 #     awg31_out только для его veth) и запрет новых соединений к нему с WAN;
@@ -205,7 +208,7 @@
 
 # --- 4. mangle: выборочная маршрутизация по address-list (по умолчанию «awg31») ---
 # Порядок правил сверху вниз: awg31_accept_veth, awg31_accept_container, awg31_mark_conn,
-# awg31_route. mark_conn обязан стоять выше route: иначе первый пакет соединения (SYN) не
+# awg31_mark_dev, awg31_mark_all, awg31_route. mark_conn обязан стоять выше route: иначе первый пакет соединения (SYN) не
 # получает routing-mark и уходит мимо контейнера, а остальные пакеты уходят в контейнер.
 # accept_veth пропускает всё, что пришло из контейнера: без него ответы из туннеля (метка
 # соединения awg31) снова получали бы routing-mark и возвращались в контейнер.
@@ -224,6 +227,16 @@
     connection-state=new dst-address-type=!local dst-address-list=$alist new-connection-mark=$tbl passthrough=yes \
     comment=($pfx . "mark_conn")
 }
+# Устройства, весь трафик которых идёт через контейнер, и вся сеть: источники из списков контейнера
+:foreach k in={"dev"; "all"} do={
+  :local c ($pfx . "mark_" . $k)
+  :if ([:len [/ip/firewall/mangle/find comment=$c]] = 0) do={
+    /ip/firewall/mangle/add chain=prerouting action=mark-connection connection-mark=no-mark connection-state=new \
+      dst-address-type=!local src-address-list=($alist . "-" . $k) dst-address-list="!awg31-local" new-connection-mark=$tbl passthrough=yes comment=$c
+  } else={
+    /ip/firewall/mangle/set [find comment=$c] src-address-list=($alist . "-" . $k)
+  }
+}
 # режим «весь трафик»: вместо списка — всё, кроме awg31-local
 :if ($all) do={
   /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] dst-address-list="!awg31-local"
@@ -241,8 +254,13 @@
 # Повторный запуск перенастраивает уже созданные правила.
 :if ([:len $iifl] > 0) do={
   /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] in-interface-list=$iifl
+  /ip/firewall/mangle/set [find comment=($pfx . "mark_dev")] in-interface-list=$iifl
+  /ip/firewall/mangle/set [find comment=($pfx . "mark_all")] in-interface-list=$iifl
   /ip/firewall/mangle/set [find comment=($pfx . "route")] in-interface-list=$iifl
 } else={
+  # вся сеть — только LAN: иначе в туннель попали бы и другие контейнеры роутера
+  /ip/firewall/mangle/set [find comment=($pfx . "mark_all")] in-interface-list="LAN"
+  :do { /ip/firewall/mangle/set [find comment=($pfx . "mark_dev")] !in-interface-list } on-error={}
   :do { /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] !in-interface-list } on-error={}
   :do { /ip/firewall/mangle/set [find comment=($pfx . "route")] !in-interface-list } on-error={}
 }
@@ -257,7 +275,7 @@
 :if ([:typeof $AWG31LAST] = "bool") do={ :set last $AWG31LAST }
 :if (!$last) do={
   # 1) блок правил awg31 — в начало цепочки
-  :foreach c in={"route";"mark_conn";"accept_container";"accept_veth"} do={
+  :foreach c in={"route";"mark_all";"mark_dev";"mark_conn";"accept_container";"accept_veth"} do={
     :local id [/ip/firewall/mangle/find comment=($pfx . $c)]
     :if ([:len $id] > 0) do={
       :do { /ip/firewall/mangle/move numbers=$id destination=[:pick [/ip/firewall/mangle/find] 0] } on-error={}
@@ -266,13 +284,11 @@
   # 2) порядок внутри блока задаём относительно самих правил (move X Y ставит X перед Y), чтобы
   #    результат не зависел от того, какое правило RouterOS считает «первым»
   :local rt [:pick [/ip/firewall/mangle/find comment=($pfx . "route")] 0]
-  :local mk [:pick [/ip/firewall/mangle/find comment=($pfx . "mark_conn")] 0]
-  :local ac [:pick [/ip/firewall/mangle/find comment=($pfx . "accept_container")] 0]
-  :do { /ip/firewall/mangle/move numbers=$mk destination=$rt } on-error={}
-  :do { /ip/firewall/mangle/move numbers=$ac destination=$mk } on-error={}
-  :local av [/ip/firewall/mangle/find comment=($pfx . "accept_veth")]
-  :if ([:len $av] > 0) do={ :do { /ip/firewall/mangle/move numbers=[:pick $av 0] destination=$ac } on-error={} }
-  :put "+ container mangle rules are above all other mangle rules: accept_veth, accept_container, mark_conn, route"
+  :foreach c in={"accept_veth";"accept_container";"mark_conn";"mark_dev";"mark_all"} do={
+    :local id [/ip/firewall/mangle/find comment=($pfx . $c)]
+    :if ([:len $id] > 0) do={ :do { /ip/firewall/mangle/move numbers=[:pick $id 0] destination=$rt } on-error={} }
+  }
+  :put "+ container mangle rules are above all other mangle rules: accept_veth, accept_container, mark_conn, mark_dev, mark_all, route"
 }
 
 # --- 5. srcnat контейнера, выход контейнера в интернет и защита консоли от WAN ---
@@ -503,7 +519,7 @@
 :put ("  /ip/firewall/address-list/add list=" . $alist . " address=example.com")
 :if ([:len $ip6] > 0) do={ :put ("  /ipv6/firewall/address-list/add list=" . $alist . " address=example.com") }
 :put ("Netwatch: /tool/netwatch/enable [find comment=\"" . $pfx . "health\"]")
-:put ("Check the mangle order: /ip/firewall/mangle/print where comment~\"^" . $pfx . "\" (accept_veth, accept_container, mark_conn, route)")
+:put ("Check the mangle order: /ip/firewall/mangle/print where comment~\"^" . $pfx . "\" (accept_veth, accept_container, mark_conn, mark_dev, mark_all, route)")
 :if ($home != "router") do={ :put ("Own DNS server at home (AdGuard, Pi-hole): set its upstream to " . $ip . " and the servers it uses now as fallback; do not change bootstrap") }
 :put ("Server mode: /ip/firewall/nat/enable [find comment=\"" . $pfx . "server_dstnat\"]; /ip/firewall/filter/enable [find comment=\"" . $pfx . "server_accept\"]")
 }

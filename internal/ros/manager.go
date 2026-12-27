@@ -93,6 +93,7 @@ type Status struct {
 	ForwardTo  string    `json:"forward_to,omitempty"`
 	BGP        BGPStatus `json:"bgp"`
 	ContainerV string    `json:"container_ip,omitempty"`
+	Marks      *Marks    `json:"marks,omitempty"` // nil — в роутер ещё не заходили
 }
 
 // Fill — ход загрузки списка на роутер.
@@ -301,6 +302,13 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 	if prevMode == store.RouterBGP && r.Mode != store.RouterBGP {
 		m.bgp.Close()
 	}
+	if prevMode == store.RouterBGP && prevConn.Pass != "" && (r.Mode != store.RouterBGP || r.AddressList != prevList) {
+		if c, err := m.NewClient(prevConn); err == nil {
+			if err := syncSources(ctx, c, prevList, nil, false); err != nil {
+				return false, fmt.Errorf("очистка прежних записей: %w", err)
+			}
+		}
+	}
 	if r.Mode == store.RouterOff {
 		if prevMode == store.RouterBGP || r.SyncDNS {
 			// записи DNS FWD при выключении тоже убираются
@@ -341,6 +349,9 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 		return false, err
 	}
 
+	if err := m.sources(ctx, c, r, st); err != nil {
+		return false, err
+	}
 	switch r.Mode {
 	case store.RouterAddressList:
 		dyn := time.Duration(r.DynamicMin) * time.Minute

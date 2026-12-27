@@ -413,7 +413,7 @@ def transfer_file(tmp):
     rules = "#@ YouTube | youtube\nPROXY@LV geosite:iplist:youtube\n\n#@ TV\nPROXY tv.example src=@d7\n\nPROXY geosite:mine:x\n"
     feed = {"id": "own", "name": "Own BGP", "addr": "198.51.100.1", "remote_as": 65000, "local_as": 65001, "via": "vpn", "limit": 1000, "needs_password": True}
     lists = {"proxy_dns": "https://cloudflare-dns.com/dns-query, https://dns.quad9.net/dns-query", "direct_dns": "https://common.dot.dns.yandex.net/dns-query", "geosite_url": "", "geoip_url": "", "geo_update_hours": 24}
-    v = {"format": "awg31-settings", "version": "0.13.0", "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rules": {"enabled": True, "default_action": "direct", "text": rules, "device_names": {"d7": "Телевизор в гостиной"}},
+    v = {"format": "awg31-settings", "version": "0.14.0", "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rules": {"enabled": True, "default_action": "direct", "text": rules, "device_names": {"d7": "Телевизор в гостиной"}},
          "lists": {"settings": lists, "bgp": [feed]}, "devices": [{"id": "d1", "name": "Ноутбук", "addr": "192.168.88.11", "kind": "laptop"}]}
     (tmp / "other.json").write_text(json.dumps(v))
     return str(tmp / "other.json")
@@ -471,6 +471,84 @@ def wizard_all(page, check):
     check.look(page, "мастер 3 весь трафик", 1300)
 
 
+def scenarios(page, check):
+    """Что идёт через VPN: каждый выбор меняет правила и действие, свои правила остаются; затем пауза."""
+    pol = "api('GET','/api/policy').then(x => x.settings)"
+    page.evaluate("location.hash = '/'")
+    page.wait_for_selector("#scenario")
+    mine = page.evaluate(pol)["rules"]
+    active = {}
+    for name, action in (("ru", "proxy"), ("white", "proxy"), ("all", "proxy"), ("pick", "direct")):
+        page.click(f'[data-sc="{name}"]')
+        until(page, f"document.querySelector('[data-sc=\"{name}\"]')?.getAttribute('aria-pressed') === 'true' && !S.busy")
+        got = page.evaluate(pol)
+        active[name] = [x for x in got["rules"].splitlines() if x.startswith("DIRECT ")]
+        expect(got["default_action"] == action and got["enabled"] and got["scenario"] == name, f"сценарий {name}: {got}")
+        expect(all(x in got["rules"] for x in mine.splitlines() if x.startswith("PROXY ")), f"сценарий {name} стёр свои правила: " + got["rules"])
+        if name in ("ru", "white"):
+            check.look(page, "обзор сценарий " + name, 1300)
+    expect(any("loyalsoldier" in x for x in active["ru"]) and not any("whitelist" in x for x in active["ru"]), f"сценарии: {active}")
+    expect(any("roscomvpn:whitelist" in x for x in active["white"]) and not any("loyalsoldier" in x for x in active["white"]), f"сценарии: {active}")
+    expect(not active["all"] and not active["pick"], f"сценарии: {active}")
+    page.click('[data-sc="ru"]')
+    until(page, "document.querySelector('[data-sc=\"ru\"]')?.getAttribute('aria-pressed') === 'true' && !S.busy")
+    expect(page.evaluate(pol)["rules"].count("geoip:loyalsoldier:ru") == 1, "блок России добавлен второй раз")
+    page.click('[data-sc="pick"]')
+    until(page, "document.querySelector('[data-sc=\"pick\"]')?.getAttribute('aria-pressed') === 'true' && !S.busy")
+    page.click("#pause-btn")
+    page.wait_for_selector("dialog[open] #pa-for")
+    check.look(page, "обзор пауза вопрос", 1300)
+    page.click("dialog[open] button[type=submit]")
+    page.wait_for_selector("#pause-on")
+    expect(page.evaluate("api('GET','/api/status').then(x => !!x.pause && !x.pause.forever)"), "пауза не включилась")
+    for width in (1300, 390):
+        check.look(page, f"обзор пауза {width}", width)
+    page.click("#pause-on button")
+    until(page, "!document.querySelector('#pause-on') && !!document.querySelector('#pause-btn')")
+
+
+def device_modes(page, check):
+    """Свои режимы устройств: сохраняются и видны на всех ширинах."""
+    page.evaluate("""l => api('PUT','/api/devices',{devices:[{name:'Телевизор на кухне у окна',addr:'192.168.88.10',kind:'tv',mode:'vpn@'+l},
+        {name:'Ноутбук',addr:'192.168.88.11',kind:'laptop',mode:''},{name:'Приставка',addr:'192.168.88.12',kind:'console',mode:'direct'}]})""", LONG)
+    page.evaluate("location.hash = '/devices'")
+    page.reload()
+    page.wait_for_selector(".dev-mode select")
+    expect(page.evaluate("[...document.querySelectorAll('.dev-mode select')].map(x => x.value)") == ["vpn@" + LONG, "", "direct"], "режимы устройств не прочитаны")
+    page.select_option(".dev-table tbody tr:nth-child(2) .dev-mode select", "vpn")
+    page.click(".save-bar .btn-primary")
+    until(page, "api('GET','/api/devices').then(x => x.devices[1].mode === 'vpn')")
+    check.look(page, "устройства режимы", 1300)
+
+
+def speed(page, check, where, width):
+    """Скорость: настоящая проверка требует интернета, поэтому ответ готовый."""
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    done = {"limit": 25 << 20, "running": "", "results": [{"name": LONG, "bps": 11.2e6, "ping_ms": 48, "server": "Cloudflare", "at": now}, {"name": "", "bps": 38.5e6, "ping_ms": 9, "server": "Yandex", "at": now}]}
+    page.route("**/api/speed", lambda r: r.fulfill(json=done))
+    page.click("#sp-all")
+    until(page, "document.querySelectorAll('#speed .sub-bar').length === 2 && !!document.querySelector('#sp-all')")
+    check.look(page, where + " скорость", width)
+    page.unroute("**/api/speed")
+
+
+def compare(page, check, where, width):
+    """График двух туннелей и память контейнера на готовых данных."""
+    now = int(time.time())
+    v = page.evaluate("api('GET','/api/monitor?window=900')")
+    v["traffic"] = [{"t": now - 900 + i * 30, "down": 3e6, "up": 4e5, "vdown": 25e5, "vup": 3e5, "tun": {LONG: [15e5 + i * 3e4, 2e5], "latvia": [9e5 - i * 1e4, 1e5]}} for i in range(30)]
+    v["memory"] = {"peak": 187 << 20, "at": now - 7200, "oom": 0}
+    page.route("**/api/monitor?*", lambda r: r.fulfill(json=v))
+    page.evaluate("loadMonitor()")
+    page.wait_for_selector("#memory")
+    until(page, "[...document.querySelectorAll('#ov-vs option')].some(x => x.value === 'latvia')")
+    page.click(f'.tc-ch button:has-text("{LONG}")')
+    page.select_option("#ov-vs", "latvia")
+    page.wait_for_timeout(300)
+    check.look(page, where + " сравнение", width)
+    page.unroute("**/api/monitor?*")
+
+
 def stable_lists(route):
     """Списки сервисов качаются из интернета: их состояние зависит от сети и в проверку не входит."""
     if route.request.method != "GET":
@@ -503,9 +581,11 @@ def main():
             check.watch(page)
             wizard(page, check, stand, router_port)
             inbound(page, check)
+            scenarios(page, check)
             backup(page, check, tmp)
             copies(page, check)
             transfer(page, check, tmp, "копии", 1300, apply=True)
+            device_modes(page, check)
             sessions(browser, page, check, stand)
             state = first.storage_state()
             for width, lang, theme in VIEWS:
@@ -528,6 +608,10 @@ def main():
                         wizard_again(page, check, where, width)
                     if path == "/backup":
                         transfer(page, check, tmp, where, width)
+                    if path == "/profiles":
+                        speed(page, check, where, width)
+                    if path == "/monitor":
+                        compare(page, check, where, width)
                     if path == "/trace":
                         why(page, check, where, width)
                     if path == "/maintenance":

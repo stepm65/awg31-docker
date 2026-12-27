@@ -50,7 +50,10 @@ def test_enter_enter():
     e = env(r)
     eq((e["CACHE_DIR"], e["AWG_ENABLE_IPV6"], e["TZ"], e["TZ_OFFSET"], e["UI_LISTEN"], e["GOMEMLIMIT"]), ("/cache", "on", "Asia/Novosibirsk", "25200", ":8443", "64MiB"))
     eq(sorted((m["src"], m["dst"]) for m in r.t["/container/mounts"]), [("awg31/data", "/data"), ("awg31ram/cache", "/cache")])
-    eq([x["comment"] for x in r.t["/ip/firewall/mangle"]], ["awg31_accept_veth", "awg31_accept_container", "awg31_mark_conn", "awg31_route", "mine"])
+    eq([x["comment"] for x in r.t["/ip/firewall/mangle"]], ["awg31_accept_veth", "awg31_accept_container", "awg31_mark_conn", "awg31_mark_dev", "awg31_mark_all", "awg31_route", "mine"])
+    for k, iface in (("dev", None), ("all", "LAN")):  # источники: устройства и вся сеть
+        m = r.rows("/ip/firewall/mangle", comment="awg31_mark_" + k)[0]
+        eq((m["src-address-list"], m["dst-address-list"], m.get("in-interface-list"), m["new-connection-mark"]), ("awg31-" + k, "!awg31-local", iface, "awg31"))
     eq(len(r.rows("/ipv6/firewall/mangle")), 4)
     assert "0123456789abcdef" in out and "https://192.168.253.2:8443" in out
     eq(r.g, {}, "переменные")
@@ -142,6 +145,9 @@ def test_custom_and_remove():
     eq(r.rows("/ip/firewall/mangle", comment="AWG: route")[0]["new-routing-mark"], "tunnel")
     mk = r.rows("/ip/firewall/mangle", comment="AWG: mark_conn")[0]
     eq((mk["dst-address-list"], mk["in-interface-list"]), ("!awg31-local", "!WAN"))
+    ma = r.rows("/ip/firewall/mangle", comment="AWG: mark_all")[0]
+    eq((ma["src-address-list"], ma["in-interface-list"]), ("vpn-sites-all", "!WAN"))
+    r.add("/ip/firewall/address-list", {"list": "vpn-sites-dev", "address": "192.168.88.20", "comment": "awg31 device"})
     assert "https://10.99.0.2:9443" in out
     # повторный запуск помнит имена; удаление находит всё
     r.run(RUN["install"], ["3", "y", "n"])

@@ -26,6 +26,7 @@ func (s *Server) handleMonitor(w http.ResponseWriter, r *http.Request, _ string)
 		"traffic": s.cfg.Monitor.Traffic(win),
 		"load":    s.cfg.Monitor.LoadHist(win),
 		"system":  s.cfg.Monitor.System(),
+		"memory":  s.cfg.Monitor.Peak(),
 		"host":    s.hostInfo(),
 		"counts":  s.overviewCounts(),
 		"step":    int(monitor.Step.Seconds()),

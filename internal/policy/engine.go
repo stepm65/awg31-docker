@@ -121,6 +121,8 @@ type Engine struct {
 	seenAt        time.Time // начало текущих пятнадцати минут счёта запросов клиентов
 	seen, seenOld int
 	taken         map[string]int // категория geosite -> сколько её доменов в проходе
+	devs          []devMode      // режимы устройств (devmode.go)
+	pause         *store.Pause
 }
 
 func (e *Engine) init() {
@@ -194,7 +196,8 @@ func (e *Engine) Reload() error {
 		}
 	}
 	devices := map[string]netip.Prefix{}
-	for _, d := range e.Store.Snapshot().Devices {
+	snap := e.Store.Snapshot()
+	for _, d := range snap.Devices {
 		if p, ok := d.Prefix(); ok {
 			devices[d.ID] = p
 		}
@@ -213,6 +216,7 @@ func (e *Engine) Reload() error {
 		e.def = Direct
 	}
 	e.rules, e.all, e.scopes, e.snotes = global, rules, scopes, snotes
+	e.devs, e.pause = devModes(snap.Devices), snap.Pause
 	keep := map[string]bool{}
 	for _, sc := range scopes {
 		keep[sc.key] = true
@@ -419,6 +423,12 @@ func (e *Engine) Plan(lan LAN, killSwitch, ipv6 bool) (map[string]string, []stri
 			learnedSnap[a] = l
 		}
 	}
+	switch {
+	case e.pausedAt(now): // всё — обратно на роутер
+		rules, def, learnedSnap = nil, Direct, nil
+	case !e.enabled: // работают только режимы устройств, остальное идёт в основной туннель
+		rules, def, learnedSnap = nil, Proxy, nil
+	}
 	e.mu.RUnlock()
 
 	routes := map[string]string{}
@@ -586,7 +596,11 @@ func (e *Engine) Apply(ctx context.Context) error {
 	defer e.applyMu.Unlock()
 	o := e.Tunnels.Options()
 	gateway := o.AutoRoute && o.LanIface != ""
-	enabled := e.Enabled() && gateway
+	paused, _ := e.Paused()
+	e.mu.RLock()
+	enabled := (e.enabled || paused || len(e.devs) > 0) && gateway
+	rulesOn := e.enabled && !paused
+	e.mu.RUnlock()
 	prio, tbl := fmt.Sprint(RulePriority), fmt.Sprint(Table)
 	fams := []string{"-4"}
 	if o.IPv6 {
@@ -649,10 +663,20 @@ func (e *Engine) Apply(ctx context.Context) error {
 		}
 	}
 	// области: свои таблицы и ip rule
-	splans, snotes := e.planScopes(lan, o.KillSwitch, o.IPv6)
+	var splans []scopePlan
+	var snotes []string
+	if rulesOn {
+		splans, snotes = e.planScopes(lan, o.KillSwitch, o.IPv6)
+	}
+	if !paused {
+		dplans, dnotes := e.planDevices(lan, o.KillSwitch, o.IPv6)
+		splans, snotes = append(splans, dplans...), append(snotes, dnotes...)
+	}
 	e.mu.RLock()
 	prevS, prevR := e.appliedScoped, e.appliedRules
-	notes = append(notes, e.snotes...)
+	if rulesOn {
+		notes = append(notes, e.snotes...)
+	}
 	e.mu.RUnlock()
 	notes = append(notes, snotes...)
 	if !fresh {
@@ -666,10 +690,10 @@ func (e *Engine) Apply(ctx context.Context) error {
 				}
 			}
 		}
-		for i := 0; i < MaxScopes; i++ {
-			b4.WriteString(fmt.Sprintf("route flush table %d\n", ScopeTableBase+i))
+		for t := ScopeTableBase; t < DevTableBase+MaxDevTables; t++ {
+			b4.WriteString(fmt.Sprintf("route flush table %d\n", t))
 			if o.IPv6 {
-				b6.WriteString(fmt.Sprintf("route flush table %d\n", ScopeTableBase+i))
+				b6.WriteString(fmt.Sprintf("route flush table %d\n", t))
 			}
 		}
 	}
@@ -815,6 +839,10 @@ func (e *Engine) Run(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
+		var end <-chan time.Time // конец паузы: вернуть VPN вовремя, не дожидаясь минуты
+		if d := e.pauseEnd(); d > 0 {
+			end = time.After(d)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -825,6 +853,7 @@ func (e *Engine) Run(ctx context.Context) {
 				return
 			case <-time.After(2 * time.Second):
 			}
+		case <-end:
 		case <-t.C:
 			e.Expire()
 		}
