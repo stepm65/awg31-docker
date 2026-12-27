@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -59,5 +60,41 @@ func TestAssetsAreCompressedAndCached(t *testing.T) {
 	}
 	if resp, _ := get("/app.js", "Accept-Encoding", "gzip;q=0"); resp.Header.Get("Content-Encoding") != "" {
 		t.Error("gzip;q=0 — отказ от сжатия")
+	}
+}
+
+// Повтор ключа в I18N молча подменяет текст на другой странице: JS берёт последнее значение.
+func TestInterfaceTextsHaveNoDuplicateKeys(t *testing.T) {
+	raw, err := staticFS.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	from := strings.Index(text, "const I18N")
+	text = text[from:]
+	text = text[:strings.Index(text, "\n};")]
+	ru, en, ok := strings.Cut(text, "\n  en: {")
+	if !ok {
+		t.Fatal("не найдены тексты en")
+	}
+	str, key := regexp.MustCompile(`"(?:[^"\\]|\\.)*"`), regexp.MustCompile(`(\w+): ""`)
+	sets := map[string]map[string]bool{}
+	for name, part := range map[string]string{"ru": ru, "en": en} {
+		seen := map[string]bool{}
+		for _, m := range key.FindAllStringSubmatch(str.ReplaceAllString(part, `""`), -1) {
+			if seen[m[1]] {
+				t.Errorf("%s: ключ %s повторяется", name, m[1])
+			}
+			seen[m[1]] = true
+		}
+		sets[name] = seen
+	}
+	if len(sets["ru"]) < 1000 {
+		t.Fatalf("разобрано всего %d ключей", len(sets["ru"]))
+	}
+	for k := range sets["ru"] {
+		if !sets["en"][k] {
+			t.Errorf("нет английского текста %s", k)
+		}
 	}
 }

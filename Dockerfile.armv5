@@ -35,6 +35,8 @@ COPY go.mod VERSION ./
 COPY cmd ./cmd
 COPY internal ./internal
 COPY routeros ./routeros
+COPY scripts/slim-static.sh /slim-static.sh
+RUN sh /slim-static.sh internal/web/static
 RUN set -eux; \
     V="${VERSION:-$(tr -d ' \n' < VERSION)}"; \
     CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \

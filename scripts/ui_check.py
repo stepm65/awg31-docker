@@ -154,7 +154,15 @@ class Stand:
         for name, text in FAKES.items():
             (fake / name).write_text(text.replace("@T@", str(tmp)))
             (fake / name).chmod(0o755)
-        subprocess.run(["go", "build", "-o", tmp / "awgd", "./cmd/awgd"], cwd=ROOT, check=True)
+        # собирается то же, что попадёт в образ: скрипты консоли без комментариев и отступов
+        src = tmp / "src"
+        src.mkdir()
+        for name in ("cmd", "internal", "routeros"):
+            shutil.copytree(ROOT / name, src / name)
+        for name in ("go.mod", "VERSION"):
+            shutil.copy(ROOT / name, src / name)
+        subprocess.run(["sh", ROOT / "scripts/slim-static.sh", src / "internal/web/static"], check=True)
+        subprocess.run(["go", "build", "-o", tmp / "awgd", "./cmd/awgd"], cwd=src, check=True)
         env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", DATA_DIR=str(tmp / "data"), RUN_DIR=str(tmp / "run"), UI_LISTEN=f"127.0.0.1:{self.port}", UI_TLS="off",
                    AWG_BIN=str(fake / "awg"), AWG_QUICK_BIN=str(fake / "awg-quick"), AWG_LAN_IFACE="eth0", DNS_LISTEN=f"127.0.0.1:{free_port()}", HEALTH_LISTEN=f"127.0.0.1:{free_port()}")
         env.pop("ADMIN_PASSWORD", None)
@@ -362,6 +370,80 @@ def backup(page, check, tmp):
     expect(page.evaluate("api('GET','/api/status').then(x => x.profiles.length)") == 1, "профиль не восстановлен")
 
 
+def sessions(browser, page, check, stand):
+    """Второй вход с телефона виден в списке и завершается; один остаётся для обхода страниц."""
+    def enter(ua):
+        cx = browser.new_context(user_agent=ua, locale="ru-RU")
+        p = cx.new_page()
+        p.goto(f"http://127.0.0.1:{stand.port}/")
+        p.fill("#au-user", USER)
+        p.fill("#au-pw", PASSWORD)
+        p.click("button[type=submit]")
+        p.wait_for_selector(".sidebar")
+        return cx, p
+
+    phone, on_phone = enter("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1")
+    page.evaluate("location.hash = '/access'")
+    until(page, "document.querySelectorAll('#ss-list li').length === 2")
+    expect("Safari, iOS" in page.inner_text("#ss-list") and page.locator("#ss-list button").count() == 1, "сеансы: " + page.inner_text("#ss-list"))
+    page.click("#ss-list button")
+    until(page, "document.querySelectorAll('#ss-list li').length === 1 && !S.busy")
+    expect(on_phone.evaluate("fetch('/api/status').then(r => r.status)") == 401, "завершённый сеанс ещё действует")
+    phone.close()
+    enter("Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0")[0].close()
+
+
+def copies(page, check):
+    """Правило удалили и вернули из копии."""
+    rules = "api('GET','/api/policy').then(x => x.settings.rules)"
+    was = page.evaluate(rules)
+    page.evaluate("api('GET','/api/policy').then(x => api('PUT','/api/policy',{...x.settings, rules: ''}))")
+    page.evaluate("location.hash = '/backup'")
+    until(page, "document.querySelector('#copies li')?.innerText.includes('Перед изменением правил')")
+    page.click("#copies li:first-child button")
+    page.wait_for_selector("dialog[open]")
+    check.look(page, "копия вопрос", 1300)
+    page.click("dialog[open] button[type=submit]")
+    until(page, "!document.querySelector('dialog[open]') && !S.busy && document.querySelector('#copies li')?.innerText.includes('Перед возвратом к копии')", 40)
+    expect(was and page.evaluate(rules) == was, "правила не вернулись")
+
+
+def transfer_file(tmp):
+    """Файл с другого роутера: туннеля, устройства и источника из его правил здесь нет, у BGP-сервера был пароль."""
+    rules = "#@ YouTube | youtube\nPROXY@LV geosite:iplist:youtube\n\n#@ TV\nPROXY tv.example src=@d7\n\nPROXY geosite:mine:x\n"
+    feed = {"id": "own", "name": "Own BGP", "addr": "198.51.100.1", "remote_as": 65000, "local_as": 65001, "via": "vpn", "limit": 1000, "needs_password": True}
+    lists = {"proxy_dns": "https://cloudflare-dns.com/dns-query, https://dns.quad9.net/dns-query", "direct_dns": "https://common.dot.dns.yandex.net/dns-query", "geosite_url": "", "geoip_url": "", "geo_update_hours": 24}
+    v = {"format": "awg31-settings", "version": "0.13.0", "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rules": {"enabled": True, "default_action": "direct", "text": rules, "device_names": {"d7": "Телевизор в гостиной"}},
+         "lists": {"settings": lists, "bgp": [feed]}, "devices": [{"id": "d1", "name": "Ноутбук", "addr": "192.168.88.11", "kind": "laptop"}]}
+    (tmp / "other.json").write_text(json.dumps(v))
+    return str(tmp / "other.json")
+
+
+def transfer(page, check, tmp, where, width, apply=False):
+    page.set_input_files("#tr-file", transfer_file(tmp))
+    page.wait_for_selector("#tr-plan")
+    text = page.inner_text("#tr-plan")
+    expect("undefined" not in text and "{" not in text and "NaN" not in text and page.locator("#tr-plan select").count() == 2, "перенос: " + text)
+    check.look(page, where + " перенос", width)
+    if not apply:
+        page.click(".form-actions .btn-secondary")
+        page.wait_for_selector("#copies")
+        return
+    page.select_option("#tr-t-LV", LONG)
+    page.click("#tr-apply")
+    page.wait_for_selector("#copies", timeout=20000)
+    got = page.evaluate("api('GET','/api/policy').then(x => x.settings.rules)")
+    expect(f"PROXY@{LONG} geosite:iplist:youtube" in got and "#~ PROXY tv.example src=@unknown-d7" in got, "правила после переноса: " + got)
+    with page.expect_download() as d:
+        page.click("#tr-get")
+    d.value.save_as(tmp / "mine.json")
+    raw = (tmp / "mine.json").read_text()
+    expect('"awg31-settings"' in raw and Router.password not in raw and "PrivateKey" not in raw and "192.168.88.11" not in raw, "лишнее в файле переноса: " + raw)
+    page.click("#copies li:first-child button")
+    page.click("dialog[open] button[type=submit]")
+    until(page, "!document.querySelector('dialog[open]') && !S.busy && document.querySelector('#copies li')?.innerText.includes('Перед возвратом к копии')", 40)
+
+
 def wizard_again(page, check, where, width):
     """Мастер у настроенного контейнера: те же шаги, ничего не сохраняя."""
     skip = ".wz .form-actions button:nth-last-child(2)"
@@ -422,6 +504,9 @@ def main():
             wizard(page, check, stand, router_port)
             inbound(page, check)
             backup(page, check, tmp)
+            copies(page, check)
+            transfer(page, check, tmp, "копии", 1300, apply=True)
+            sessions(browser, page, check, stand)
             state = first.storage_state()
             for width, lang, theme in VIEWS:
                 if only and width not in only:
@@ -441,6 +526,8 @@ def main():
                     check.look(page, where, width)
                     if path == "/start":
                         wizard_again(page, check, where, width)
+                    if path == "/backup":
+                        transfer(page, check, tmp, where, width)
                     if path == "/trace":
                         why(page, check, where, width)
                     if path == "/maintenance":

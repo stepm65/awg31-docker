@@ -122,6 +122,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # подпись происхождения (только для тегов)
+      attestations: write
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
@@ -169,6 +171,12 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Подпись происхождения образа (только для тегов)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
       - name: Сборка amd64 для проверки запуска
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -266,6 +274,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # подпись происхождения (только для тегов)
+      attestations: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -299,11 +309,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Публикация (только для тегов)
+        id: push
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           v="$(tr -d ' \n' < VERSION)"; [ "${GITHUB_REF_NAME#v}" = "$v" ]
           docker buildx build --platform linux/arm/v5 -f Dockerfile.armv5 --build-arg VERSION="$v" --cache-from type=gha,scope=armv5 \
-            -t "ghcr.io/${GITHUB_REPOSITORY}:$v-armv5" --push .
+            -t "ghcr.io/${GITHUB_REPOSITORY}:$v-armv5" --metadata-file "$RUNNER_TEMP/meta.json" --push .
+          echo "digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/meta.json")" >> "$GITHUB_OUTPUT"
+      - name: Подпись происхождения образа (только для тегов)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
 
   routeros-tars:
     # Офлайн-архивы для MikroTik (/container/add file=...): прикрепляются к релизу.
@@ -313,6 +331,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write # подпись происхождения (только для тегов)
+      attestations: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -335,6 +355,11 @@ jobs:
         env:
           IMAGE_DIGEST: ${{ startsWith(github.ref, 'refs/tags/v') && needs.image.outputs.digest || '' }}
         run: scripts/release-assets.sh dist
+      - name: Подпись происхождения файлов релиза (gh attestation verify)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
       - name: Публикация в релиз
         if: startsWith(github.ref, 'refs/tags/v')
         env:

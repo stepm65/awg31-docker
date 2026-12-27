@@ -97,10 +97,11 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setupToken = "" // токен одноразовый
-	if err := s.setSession(w, body.User); err != nil {
+	if err := s.setSession(w, r, body.User); err != nil {
 		writeErr(w, http.StatusInternalServerError, "не удалось создать сессию")
 		return
 	}
+	s.noteLogin(r, false)
 	s.cfg.Logf("first-time setup done, administrator %q", body.User)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "user": body.User})
 }
@@ -142,7 +143,11 @@ func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, password 
 	}
 	// Пароль проверяется всегда, чтобы время ответа не выдавало верность логина.
 	if !auth.VerifyPassword(s.cfg.Store.Snapshot().PassHash, password) || !extra {
-		fail(s.cfg.Limiter.Fail(key))
+		blocked, wait := s.cfg.Limiter.Fail(key)
+		if blocked {
+			s.noteBrute(r, key)
+		}
+		fail(blocked, wait)
 		return false
 	}
 	return true
@@ -209,10 +214,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.cfg.Limiter.Reset(limitKey(ip))
-	if err := s.setSession(w, st.User); err != nil {
+	if err := s.setSession(w, r, st.User); err != nil {
 		writeErr(w, http.StatusInternalServerError, "не удалось создать сессию")
 		return
 	}
+	s.noteLogin(r, true)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "user": st.User})
 }
 
@@ -256,7 +262,7 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, user str
 	}
 	s.cfg.Limiter.Reset(limitKey(ip))
 	s.cfg.Sessions.RevokeAll() // старые сессии (в том числе украденные) перестают действовать
-	_ = s.setSession(w, user)
+	_ = s.setSession(w, r, user)
 	s.cfg.Logf("administrator password changed, ip=%s", ip)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

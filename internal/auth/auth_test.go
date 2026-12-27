@@ -96,17 +96,17 @@ func TestSessions(t *testing.T) {
 	s := NewSessions(time.Hour, 2)
 	s.now = func() time.Time { return now }
 
-	tok, err := s.Issue("admin")
+	tok, err := s.Issue("admin", Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u, ok := s.Validate(tok); !ok || u != "admin" {
+	if u, ok := s.Validate(tok, "", nil); !ok || u != "admin" {
 		t.Fatal("сессия должна быть валидной")
 	}
-	if _, ok := s.Validate("deadbeef"); ok {
+	if _, ok := s.Validate("deadbeef", "", nil); ok {
 		t.Fatal("чужой токен принят")
 	}
-	if _, ok := s.Validate(""); ok {
+	if _, ok := s.Validate("", "", nil); ok {
 		t.Fatal("пустой токен принят")
 	}
 	for k := range s.m {
@@ -116,7 +116,7 @@ func TestSessions(t *testing.T) {
 	}
 
 	now = now.Add(2 * time.Hour)
-	if _, ok := s.Validate(tok); ok {
+	if _, ok := s.Validate(tok, "", nil); ok {
 		t.Fatal("просроченная сессия принята")
 	}
 }
@@ -125,23 +125,23 @@ func TestSessionsEvictOldestAndRevoke(t *testing.T) {
 	now := time.Now()
 	s := NewSessions(time.Hour, 2)
 	s.now = func() time.Time { return now }
-	t1, _ := s.Issue("a")
+	t1, _ := s.Issue("a", Client{})
 	now = now.Add(time.Minute)
-	t2, _ := s.Issue("b")
+	t2, _ := s.Issue("b", Client{})
 	now = now.Add(time.Minute)
-	t3, _ := s.Issue("c") // вытесняет t1 (самую старую)
-	if _, ok := s.Validate(t1); ok {
+	t3, _ := s.Issue("c", Client{}) // вытесняет t1 (самую старую)
+	if _, ok := s.Validate(t1, "", nil); ok {
 		t.Fatal("самая старая сессия должна быть вытеснена")
 	}
-	if _, ok := s.Validate(t2); !ok {
+	if _, ok := s.Validate(t2, "", nil); !ok {
 		t.Fatal("t2 должна остаться")
 	}
 	s.Revoke(t2)
-	if _, ok := s.Validate(t2); ok {
+	if _, ok := s.Validate(t2, "", nil); ok {
 		t.Fatal("отозванная сессия принята")
 	}
 	s.RevokeAll()
-	if _, ok := s.Validate(t3); ok {
+	if _, ok := s.Validate(t3, "", nil); ok {
 		t.Fatal("после RevokeAll сессий быть не должно")
 	}
 }

@@ -90,6 +90,7 @@ func (s *Server) handlePutRouter(w http.ResponseWriter, r *http.Request, _ strin
 			return
 		}
 	}
+	s.remember("router", "")
 	if err := s.cfg.Store.Update(func(st *store.State) error { st.Router = &in; return nil }); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

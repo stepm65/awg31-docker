@@ -147,6 +147,13 @@ func (s *Server) handlePutProfile(w http.ResponseWriter, r *http.Request, _ stri
 	if !decode(w, r, &body, conf.MaxSize+4096) {
 		return
 	}
+	if _, err := conf.Parse(body.Content); err == nil {
+		kind := "profile"
+		if _, err := s.cfg.Store.ReadProfile(name); err != nil {
+			kind = "profile_new"
+		}
+		s.remember(kind, name)
+	}
 	if err := s.cfg.Store.WriteProfile(name, body.Content); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -179,6 +186,9 @@ func (s *Server) handleDeleteProfile(w http.ResponseWriter, r *http.Request, _ s
 	}
 	ctx, cancel := timeout(r, 30*time.Second)
 	defer cancel()
+	if _, err := s.cfg.Store.ReadProfile(name); err == nil {
+		s.remember("profile_del", name)
+	}
 	if err := s.cfg.Tunnels.Down(ctx, name); err != nil && !errors.Is(err, tunnel.ErrNotUp) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -284,6 +294,7 @@ func (s *Server) handlePutSub(w http.ResponseWriter, r *http.Request, _ string) 
 		writeErr(w, http.StatusBadRequest, "сервер подписки изменился: введите токен заново или удалите сохранённый")
 		return
 	}
+	s.remember("sub", name)
 	err = s.cfg.Store.Update(func(st *store.State) error {
 		sub := st.Subs[name]
 		if sub.URL != body.URL || sub.PinSHA256 != pin {
@@ -315,6 +326,7 @@ func (s *Server) handleDeleteSub(w http.ResponseWriter, r *http.Request, _ strin
 		writeErr(w, http.StatusBadRequest, "недопустимое имя профиля")
 		return
 	}
+	s.remember("sub_del", name)
 	_ = s.cfg.Store.Update(func(st *store.State) error { delete(st.Subs, name); return nil })
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -371,6 +383,7 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 	if body.Console != nil {
 		console = *body.Console
 	}
+	s.remember("inbound", name)
 	if err := s.cfg.Store.Update(func(st *store.State) error {
 		if st.InboundCon == nil {
 			st.InboundCon = map[string]bool{}

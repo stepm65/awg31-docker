@@ -353,6 +353,8 @@ type State struct {
 	InboundNet map[string]bool `json:"inbound_net,omitempty"`
 	// BGPFeeds — внешние BGP-серверы со списками сетей.
 	BGPFeeds []BGPFeed `json:"bgp_feeds,omitempty"`
+	// LoginSeen — адреса, с которых уже входили в консоль (последний — первым).
+	LoginSeen []string `json:"login_seen,omitempty"`
 }
 
 // FailoverSettings возвращает действующие настройки резервирования.
@@ -369,7 +371,8 @@ func (s State) Configured() bool { return s.User != "" && s.PassHash != "" }
 func (s State) clone() State {
 	c := State{User: s.User, PassHash: s.PassHash, Subs: map[string]Sub{}, Up: map[string]bool{},
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
-		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...)}
+		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...),
+		LoginSeen: append([]string(nil), s.LoginSeen...)}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f

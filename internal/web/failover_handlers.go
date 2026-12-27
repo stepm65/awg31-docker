@@ -70,6 +70,7 @@ func (s *Server) handlePutFailover(w http.ResponseWriter, r *http.Request, _ str
 		}
 	}
 	settings, prio := body.Settings, append([]string{}, body.Priority...)
+	s.remember("failover", "")
 	if err := s.cfg.Store.Update(func(st *store.State) error {
 		st.Failover, st.Priority = &settings, prio
 		return nil

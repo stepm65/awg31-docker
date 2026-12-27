@@ -44,6 +44,7 @@ func (s *Server) handlePutDevices(w http.ResponseWriter, r *http.Request, _ stri
 			return
 		}
 	}
+	s.remember("devices", "")
 	if err := s.cfg.Store.Update(func(st *store.State) error { st.Devices = devs; return nil }); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

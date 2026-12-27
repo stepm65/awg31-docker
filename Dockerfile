@@ -46,6 +46,8 @@ COPY go.mod VERSION ./
 COPY cmd ./cmd
 COPY internal ./internal
 COPY routeros ./routeros
+COPY scripts/slim-static.sh /slim-static.sh
+RUN sh /slim-static.sh internal/web/static
 RUN set -eux; \
     GOARM=""; \
     if [ "$TARGETARCH" = "arm" ]; then GOARM="${TARGETVARIANT#v}"; fi; \

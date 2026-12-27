@@ -102,6 +102,7 @@ func (s *Server) handlePutBGP(w http.ResponseWriter, r *http.Request, _ string) 
 			return
 		}
 	}
+	s.remember("bgp", "")
 	if err := s.cfg.Store.Update(func(st *store.State) error { st.BGPFeeds = list; return nil }); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
