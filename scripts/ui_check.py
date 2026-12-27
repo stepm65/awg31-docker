@@ -154,7 +154,15 @@ class Stand:
         for name, text in FAKES.items():
             (fake / name).write_text(text.replace("@T@", str(tmp)))
             (fake / name).chmod(0o755)
-        subprocess.run(["go", "build", "-o", tmp / "awgd", "./cmd/awgd"], cwd=ROOT, check=True)
+        # собирается то же, что попадёт в образ: скрипты консоли без комментариев и отступов
+        src = tmp / "src"
+        src.mkdir()
+        for name in ("cmd", "internal", "routeros"):
+            shutil.copytree(ROOT / name, src / name)
+        for name in ("go.mod", "VERSION"):
+            shutil.copy(ROOT / name, src / name)
+        subprocess.run(["sh", ROOT / "scripts/slim-static.sh", src / "internal/web/static"], check=True)
+        subprocess.run(["go", "build", "-o", tmp / "awgd", "./cmd/awgd"], cwd=src, check=True)
         env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", DATA_DIR=str(tmp / "data"), RUN_DIR=str(tmp / "run"), UI_LISTEN=f"127.0.0.1:{self.port}", UI_TLS="off",
                    AWG_BIN=str(fake / "awg"), AWG_QUICK_BIN=str(fake / "awg-quick"), AWG_LAN_IFACE="eth0", DNS_LISTEN=f"127.0.0.1:{free_port()}", HEALTH_LISTEN=f"127.0.0.1:{free_port()}")
         env.pop("ADMIN_PASSWORD", None)
