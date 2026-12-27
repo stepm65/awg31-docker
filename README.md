@@ -95,7 +95,7 @@ Good to know:
 | `UI_TLS_SANS` | Extra names/IPs in the self-signed certificate | — |
 | `AWG_AUTO_ROUTE` | Gateway mode: NAT, MSS clamping and routing LAN traffic through a separate table | `on` |
 | `AWG_KILLSWITCH` | Kill switch: while no tunnel is up, LAN traffic is dropped (blackhole) instead of bypassing the VPN | `on` |
-| `AWG_TUNNEL_INBOUND` | New connections from the tunnel to the console, DNS and the home network: `block` drops them, `allow` lets them in, but beyond the container only to private networks, `all` also lets them out to the internet through your home. Unset: a switch on each tunnel’s page decides (blocked by default); set: it applies to all tunnels and the switches are locked. Server profiles are not restricted | — |
+| `AWG_TUNNEL_INBOUND` | New connections from the tunnel to the console, DNS and the home network: `block` drops them, `allow` lets them in, but beyond the container only to private networks, `all` also lets them out to the internet through your home. Unset: switches on each tunnel’s page decide: the home network and internet through home (blocked by default); set: it applies to all tunnels and the switches are locked. Server profiles are not restricted | — |
 | `AWG_ENABLE_IPV6` | IPv6 in the tunnel: NAT66, IPv6 rules and routes; without IPv6 in the container only IPv4 is used | `on` |
 | `AWG_GROUP_IPV6_BALANCE` | Balance IPv6 between the members of a tunnel group (multipath route); if the kernel refuses it, IPv6 falls back to one member and the log says so | `off` |
 | `AWG_LAN_IFACE` | Interface LAN traffic arrives on | interface of the default route |

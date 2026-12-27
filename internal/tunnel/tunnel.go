@@ -135,6 +135,7 @@ type Options struct {
 	// Inbound — разрешены ли новые соединения из клиентского туннеля с этим именем (nil — нет).
 	// InboundLocked — вместо этого для всех туннелей действует AllowInbound (AWG_TUNNEL_INBOUND).
 	Inbound       func(name string) bool
+	InboundNet    func(name string) bool // открытому туннелю — ещё и интернет через дом
 	AllowInbound  bool
 	InboundLocked bool
 	InboundAll    bool // не только домашние сети, но и интернет (AWG_TUNNEL_INBOUND=all)

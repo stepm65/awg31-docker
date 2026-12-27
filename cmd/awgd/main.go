@@ -239,6 +239,7 @@ func run() error {
 		return err
 	}
 	topts.Inbound = func(name string) bool { return st.Snapshot().Inbound[name] }
+	topts.InboundNet = func(name string) bool { return st.Snapshot().InboundNet[name] }
 	if topts.AutoRoute && topts.AllowInbound {
 		logf("AWG_TUNNEL_INBOUND: new connections from all tunnels to the console and the LAN are allowed")
 		if topts.InboundAll {
