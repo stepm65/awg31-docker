@@ -2,6 +2,7 @@ package ros
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"regexp"
@@ -109,7 +110,8 @@ type Batch struct {
 }
 
 // SyncAddressList приводит управляемые записи списка list к desired (ключ —
-// AddrKey). Записи без комментария Marker не трогаются. Динамическим записям
+// AddrKey). Записи без комментария Marker не трогаются: если нужный адрес уже внёс
+// кто-то другой, он считается загруженным. Динамическим записям
 // продлевается срок, если осталось меньше половины. Сначала удаляется лишнее, затем
 // добавляются адреса из DNS (они нужны открытым сайтам прямо сейчас), затем сети.
 func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desired map[string]Entry, b Batch) (SyncResult, error) {
@@ -122,9 +124,13 @@ func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desir
 	until := time.Now().Add(b.Slice)
 	// spent — порция кончилась; проверяется после каждого изменения, поэтому проход всегда продвигается
 	spent := func() bool { return b.Slice > 0 && !time.Now().Before(until) }
-	have := map[string]Row{}
+	have, foreign := map[string]Row{}, map[string]bool{}
 	for _, r := range rows {
 		if !strings.HasPrefix(r["comment"], Marker) {
+			// выключенная запись адрес не покрывает
+			if p, ok := parseAddr(r["address"]); ok && r["disabled"] != "true" {
+				foreign[AddrKey(p)] = true
+			}
 			continue
 		}
 		p, ok := parseAddr(r["address"])
@@ -161,6 +167,10 @@ func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desir
 		if _, ok := have[key]; ok {
 			continue
 		}
+		if foreign[key] {
+			res.Kept++
+			continue
+		}
 		if e.Timeout > 0 {
 			missing = append(missing, key)
 		} else {
@@ -175,10 +185,14 @@ func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desir
 		if e.Timeout > 0 {
 			f["timeout"] = FormatDuration(e.Timeout)
 		}
-		if _, err := c.Add(ctx, path, f); err != nil {
+		switch _, err := c.Add(ctx, path, f); {
+		case err == nil:
+			res.Added++
+		case alreadyThere(err): // адрес внёс другой скрипт, пока шёл проход
+			res.Kept++
+		default:
 			return res, fmt.Errorf("%s: %w", key, err)
 		}
-		res.Added++
 		done++
 		if b.Progress != nil {
 			b.Progress(done, len(desired))
@@ -205,6 +219,12 @@ func SyncAddressList(ctx context.Context, c *Client, v6 bool, list string, desir
 		res.Kept++
 	}
 	return res, nil
+}
+
+// alreadyThere — RouterOS отказал, потому что такая запись в списке уже есть.
+func alreadyThere(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && strings.Contains(e.Detail, "already have such entry")
 }
 
 // SyncDNSForward приводит управляемые записи /ip/dns/static типа FWD к

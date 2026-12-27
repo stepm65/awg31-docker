@@ -72,6 +72,13 @@ func (f *fakeROS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPut:
 		var row map[string]string
 		_ = json.NewDecoder(r.Body).Decode(&row)
+		for _, have := range f.tables[path] {
+			if strings.HasSuffix(path, "/address-list") && have["list"] == row["list"] && have["address"] == row["address"] {
+				w.WriteHeader(400)
+				_, _ = w.Write([]byte(`{"error":400,"message":"Bad Request","detail":"failure: already have such entry"}`))
+				return
+			}
+		}
 		f.next++
 		row[".id"] = fmt.Sprintf("*%X", f.next)
 		if row["timeout"] != "" {
@@ -659,5 +666,37 @@ func TestBigListLoadsInSlices(t *testing.T) {
 	}
 	if n := len(f.list(ListPath(false), "address")); n != 0 {
 		t.Fatalf("после выключения осталось %d", n)
+	}
+}
+
+// Адрес уже внёс другой скрипт: синхронизация не останавливается, чужая запись не меняется.
+func TestForeignEntriesAreKept(t *testing.T) {
+	f := newFakeROS()
+	srv, pin := tlsServer(t, f)
+	c, err := NewClient(Conn{URL: srv.URL, User: "awg31", Pass: "secret", PinSHA256: pin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, ctx := ListPath(false), context.Background()
+	f.tables[path] = []map[string]string{
+		{".id": "*F1", "list": "awg31", "address": "203.0.113.0/24", "comment": "my script"},
+		{".id": "*F2", "list": "awg31", "address": "198.51.100.7"},
+		{".id": "*F3", "list": "awg31", "address": "192.0.2.0/24", "disabled": "true"}, // роутер откажет в добавлении
+		{".id": "*F4", "list": "other", "address": "100.64.0.0/24"},                    // другой список не мешает
+	}
+	desired := map[string]Entry{}
+	for _, a := range []string{"203.0.113.0/24", "198.51.100.7", "192.0.2.0/24", "100.64.0.0/24", "100.64.1.0/24"} {
+		desired[AddrKey(netip.MustParsePrefix(map[bool]string{true: a, false: a + "/32"}[strings.Contains(a, "/")]))] = Entry{Comment: Marker + " static"}
+	}
+	last := 0
+	res, err := SyncAddressList(ctx, c, false, "awg31", desired, Batch{Progress: func(done, _ int) { last = done }})
+	if err != nil || res.Added != 2 || res.Kept != 3 || last != 5 {
+		t.Fatalf("%+v done=%d err=%v", res, last, err)
+	}
+	if res, err = SyncAddressList(ctx, c, false, "awg31", nil, Batch{}); err != nil || res.Removed != 2 {
+		t.Fatalf("очистка: %+v %v", res, err)
+	}
+	if rows := f.tables[path]; len(rows) != 4 || rows[0]["comment"] != "my script" || rows[1]["comment"] != "" {
+		t.Fatalf("чужие записи изменены: %v", rows)
 	}
 }
