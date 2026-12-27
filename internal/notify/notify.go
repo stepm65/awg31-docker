@@ -44,11 +44,13 @@ const (
 	SubscriptionExpiry  = "subscription_expiry"  // срок подписки подходит к концу или истёк
 	GeoError            = "geo_error"            // базы geo не обновились
 	NewVersion          = "new_version"          // вышла новая версия awg31
+	LoginNew            = "login_new"            // вход в консоль с адреса, с которого раньше не входили
+	LoginBrute          = "login_brute"          // пароль подбирают: адрес заблокирован
 	Test                = "test"                 // проверка из интерфейса (не отключается)
 )
 
 // Types — типы событий, о которых можно просить или не просить.
-var Types = []string{TunnelDown, TunnelUp, FailoverSwitch, NoTunnels, SubscriptionError, SubscriptionTraffic, SubscriptionExpiry, GeoError, NewVersion}
+var Types = []string{TunnelDown, TunnelUp, FailoverSwitch, NoTunnels, SubscriptionError, SubscriptionTraffic, SubscriptionExpiry, GeoError, NewVersion, LoginNew, LoginBrute}
 
 // Виды получателей.
 const (
@@ -74,6 +76,7 @@ type Event struct {
 	Type        string
 	Subject     string    // имя туннеля или профиля
 	Detail      string    // причина или текст ошибки
+	Via         string    // login_*: туннель, через который пришли
 	From        string    // failover_switch: прежний основной
 	To          string    // failover_switch: новый основной
 	Left, Total int64     // subscription_traffic: остаток и лимит, байты
@@ -189,6 +192,9 @@ var texts = map[string]map[string]string{
 		"expired":           "🛑 Подписка %s: срок истёк %s",
 		GeoError:            "⚠ Базы geo не обновились: %s",
 		NewVersion:          "⬆ Вышла версия awg31 %s (сейчас %s)",
+		LoginNew:            "🔑 Вход в консоль с нового адреса: %s%s",
+		LoginBrute:          "⛔ Подбор пароля: 5 неверных попыток с %s%s, вход с этого адреса закрыт на время",
+		"via":               " (туннель %s)",
 		Test:                "Проверка уведомлений: всё работает",
 		"suppressed":        " (ещё %d событий не отправлено: слишком часто)",
 	},
@@ -204,6 +210,9 @@ var texts = map[string]map[string]string{
 		"expired":           "🛑 Subscription %s expired on %s",
 		GeoError:            "⚠ Geo databases were not updated: %s",
 		NewVersion:          "⬆ awg31 %s is out (running %s)",
+		LoginNew:            "🔑 Console sign-in from a new address: %s%s",
+		LoginBrute:          "⛔ Password guessing: 5 wrong attempts from %s%s, sign-in from this address is blocked for a while",
+		"via":               " (tunnel %s)",
 		Test:                "Notification test: everything works",
 		"suppressed":        " (%d more events were not sent: too frequent)",
 	},
@@ -309,6 +318,15 @@ func Format(c store.Notify, ev Event) string {
 		text = fmt.Sprintf(tpl[ev.Type], detail)
 	case NewVersion:
 		text = fmt.Sprintf(tpl[ev.Type], dash(ev.To), dash(ev.From))
+	case LoginNew, LoginBrute:
+		via := ""
+		if v := clean(ev.Via, 64); v != "" {
+			via = fmt.Sprintf(tpl["via"], v)
+		}
+		if ev.Type == LoginNew {
+			via += suffix(", ", detail)
+		}
+		text = fmt.Sprintf(tpl[ev.Type], subj, via)
 	case Test:
 		text = tpl[Test]
 	default:

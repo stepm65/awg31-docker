@@ -87,6 +87,10 @@ type Server struct {
 	pwSem   chan struct{}
 	pwMu    sync.Mutex
 	pwQueue map[string]int // проверки по адресам: идущая и ожидающие
+
+	bruteMu  sync.Mutex
+	bruteAt  time.Time            // когда последний раз сообщали о подборе пароля
+	bruteKey map[string]time.Time // и об этом адресе
 }
 
 // New создаёт сервер.
@@ -94,7 +98,7 @@ func New(cfg Config) *Server {
 	if cfg.Logf == nil {
 		cfg.Logf = func(string, ...any) {}
 	}
-	return &Server{cfg: cfg, setupToken: cfg.SetupToken, pwSem: make(chan struct{}, 1), pwQueue: map[string]int{}}
+	return &Server{cfg: cfg, setupToken: cfg.SetupToken, pwSem: make(chan struct{}, 1), pwQueue: map[string]int{}, bruteKey: map[string]time.Time{}}
 }
 
 func (s *Server) cookieName() string {
@@ -139,6 +143,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("POST /api/auth/password", s.requireAuth(s.handlePassword))
 
+	mux.HandleFunc("GET /api/sessions", s.requireAuth(s.handleSessions))
+	mux.HandleFunc("DELETE /api/sessions", s.requireAuth(s.handleRevokeSession))
+	mux.HandleFunc("DELETE /api/sessions/{id}", s.requireAuth(s.handleRevokeSession))
+	mux.HandleFunc("GET /api/copies", s.requireAuth(s.handleCopies))
+	mux.HandleFunc("POST /api/copies/{id}/restore", s.requireAuth(s.handleRestoreCopy))
+	mux.HandleFunc("POST /api/transfer/export", s.requireAuth(s.handleTransferExport))
+	mux.HandleFunc("POST /api/transfer/check", s.requireAuth(s.handleTransferCheck))
+	mux.HandleFunc("POST /api/transfer/apply", s.requireAuth(s.handleTransferApply))
 	mux.HandleFunc("GET /api/status", s.requireAuth(s.handleStatus))
 	mux.HandleFunc("PUT /api/profiles/{name}", s.requireAuth(s.handlePutProfile))
 	mux.HandleFunc("DELETE /api/profiles/{name}", s.requireAuth(s.handleDeleteProfile))
@@ -261,11 +273,11 @@ func (s *Server) sessionUser(r *http.Request) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	return s.cfg.Sessions.Validate(c.Value)
+	return s.cfg.Sessions.Validate(c.Value, s.clientIP(r), func() string { return s.tunnelOf(r) })
 }
 
-func (s *Server) setSession(w http.ResponseWriter, user string) error {
-	token, err := s.cfg.Sessions.Issue(user)
+func (s *Server) setSession(w http.ResponseWriter, r *http.Request, user string) error {
+	token, err := s.cfg.Sessions.Issue(user, s.client(r))
 	if err != nil {
 		return err
 	}

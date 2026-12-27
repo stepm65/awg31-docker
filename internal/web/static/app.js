@@ -93,6 +93,19 @@ function icon(name, size = 18) {
 /* ---------- тексты RU/EN ---------- */
 const I18N = {
   ru: {
+    ssTitle: "Кто сейчас вошёл", ssHint: "Сеанс живёт сутки. Незнакомый адрес завершите и смените пароль.", ssOthers: "Завершить остальные", ssEnd: "Завершить", ssHere: "Этот браузер", ssMobile: "Телефон или планшет", ssPC: "Компьютер", ssOther: "Другая программа",
+    ssVia: "Через туннель {name}", ssIn: "вход {at}", ssSeen: "активность {ago}", ssEnded: "Сеанс завершён.", ssEndedAll: "Остальные сеансы завершены.", dayAt: "{day} в {time}",
+    ntEv_login_new: "Вход с нового адреса", ntEv_login_brute: "Подбор пароля: 5 неверных попыток подряд",
+    cpTitle: "Копии перед изменениями", cpHint: "Контейнер сам запоминает настройки перед каждым сохранением. Хранятся последние 10, только на этом роутере.", cpNone: "Копий пока нет: первая появится перед следующим сохранением.", cpBack: "Вернуть", cpMeta: "правил {r}, туннелей {t}", cpMore: "Ещё копии: {n}",
+    cpAsk: "Вернуть эти настройки?", cpAskText: "Копия: {at}. Вернутся правила, туннели и остальные настройки, какими они были тогда. Нынешние сохранятся в этом же списке.", cpDone: "Настройки возвращены.",
+    cp_rules: "Перед изменением правил", cp_lists: "Перед изменением списков и DNS", cp_router: "Перед изменением настроек RouterOS", cp_groups: "Перед изменением групп", cp_failover: "Перед изменением резервирования", cp_devices: "Перед изменением устройств", cp_notify: "Перед изменением уведомлений", cp_bgp: "Перед изменением BGP-серверов",
+    cp_profile: "Перед изменением туннеля {name}", cp_profile_new: "Перед добавлением туннеля {name}", cp_profile_del: "Перед удалением туннеля {name}", cp_sub: "Перед изменением подписки {name}", cp_sub_del: "Перед удалением подписки {name}", cp_inbound: "Перед изменением доступа через туннель {name}",
+    cp_restore: "Перед восстановлением из файла", cp_import: "Перед переносом с другого роутера", cp_rollback: "Перед возвратом к копии",
+    mvTitle: "Перенести на другой роутер", mvHint: "Файл без ключей, паролей и ссылок подписок. На другом роутере туннели остаются свои.", mvRules: "Правила", mvRulesHint: "Правил: {n}, и что делать с остальным трафиком", mvLists: "Списки и DNS", mvListsHint: "Источники, серверы DNS, статические записи, BGP-серверы", mvDevs: "Устройства", mvDevsHint: "Справочник: имена и адреса. Обычно у каждого роутера свои",
+    mvLoad: "Загрузить файл", mvGet: "Скачать файл", mvSaved: "Файл для другого роутера сохранён.", mvFrom: "Перенос с другого роутера", mvFile: "Файл {name}, создан {at}. Проверьте, что изменится.", mvNotFile: "Это не файл переноса настроек.", mvApply: "Применить", mvNote: "Текущие настройки сохранятся в «Копиях перед изменениями»: перенос можно отменить.", mvDone: "Настройки перенесены. Отменить можно в «Копиях перед изменениями».",
+    mvRulesNew: "Станет {n} вместо {m}. Прежние будут заменены.", mvRulesFirst: "Станет {n}. Сейчас правил нет.", mvRest: "Остальной трафик: {to}.", mvRest_proxy: "через VPN", mvRest_direct: "мимо VPN", mvOff: "Маршрутизация по правилам будет выключена.", mvDns: "DNS через VPN: {a}. Мимо VPN: {b}.", mvExtra: "Свои наборы: {l}.", mvBgp: "BGP-серверы: {l}.",
+    mvPass: "Нужен пароль: {name}", mvPassText: "В файле паролей нет. Введите его в «Списки и DNS → BGP-серверы».", mvDevsNew: "Добавится {n}, всего станет {m}. Здешние останутся.", mvSrc: "Источника {name} здесь нет", mvSrcText: "Правил с ним: {n}. Они не сработают, пока источник не добавлен.",
+    mvTun: "Туннель {name} здесь не найден", mvTunText: "Правил с ним: {n}. Куда их направить?", mvDev: "Устройства «{name}» здесь нет", mvDevText: "Правил с ним: {n}. Без замены правила только для него выключатся.", mvDevOff: "Без замены",
     geoIndep: "Источники работают одновременно и не мешают друг другу. Из какого источника взять сервис, выбирается при добавлении правила.", geoOptions: "Параметры", geoDefSrc: "Источник тегов без имени", geoDefSrcHint: "Для тегов вида geosite:youtube. При смене прежние правила остаются со своим источником.",
     geoUsed: "Условий в правилах", geoKept: "{kept} из {total}", geoCatSite: "Категории доменов", geoCatIp: "Категории адресов", geoReady: "Готов", geoBusy: "Скачивается", geoFail: "Ошибка", geoIdle: "Не скачан", geoDef: "По умолчанию", geoWhole: "целиком", geoUpd: "Обновить", geoGet: "Скачать", geoDrop: "Удалить файлы", geoRemoved: "{name}: файлы удалены.", geoStarted: "Скачивание началось.", geoBusyNote: "Списки скачиваются. Правила подключатся сами, как только они будут готовы.",
     pkDomains: "доменов: {n}", pkOnlyIp: "только адреса", pkNoteBusy: "Список скачивается: {p}.", pkNoteFail: "Список пока не скачан: {err}.", pkNoteSave: "Список ещё не скачан: он загрузится, когда вы сохраните правило.", pkNoteAnyway: "Выбирать можно уже сейчас.", pkNoOwn: "Список по вашим ссылкам ещё не скачан. Пока доступны только популярные сервисы.", geoGot: "{a} МБ", geoGotOf: "{a} из {b} МБ", geoGotLine: "Скачано {p}", geoRetryAt: "Повторю сам в {time}.",
@@ -410,6 +423,19 @@ const I18N = {
     aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
   },
   en: {
+    ssTitle: "Who is signed in", ssHint: "A session lasts 24 hours. End any address you do not know and change the password.", ssOthers: "End the others", ssEnd: "End", ssHere: "This browser", ssMobile: "Phone or tablet", ssPC: "Computer", ssOther: "Another program",
+    ssVia: "Through tunnel {name}", ssIn: "signed in {at}", ssSeen: "active {ago}", ssEnded: "Session ended.", ssEndedAll: "The other sessions are ended.", dayAt: "{day} at {time}",
+    ntEv_login_new: "Sign-in from a new address", ntEv_login_brute: "Password guessing: 5 wrong attempts in a row",
+    cpTitle: "Copies before changes", cpHint: "The container saves the settings before every change. The last 10 are kept, only on this router.", cpNone: "No copies yet: the first one appears before the next change.", cpBack: "Restore", cpMeta: "rules {r}, tunnels {t}", cpMore: "More copies: {n}",
+    cpAsk: "Restore these settings?", cpAskText: "Copy: {at}. Rules, tunnels and other settings return to what they were then. The current ones are saved in this same list.", cpDone: "Settings restored.",
+    cp_rules: "Before changing rules", cp_lists: "Before changing lists and DNS", cp_router: "Before changing RouterOS settings", cp_groups: "Before changing groups", cp_failover: "Before changing failover", cp_devices: "Before changing devices", cp_notify: "Before changing notifications", cp_bgp: "Before changing BGP servers",
+    cp_profile: "Before changing tunnel {name}", cp_profile_new: "Before adding tunnel {name}", cp_profile_del: "Before deleting tunnel {name}", cp_sub: "Before changing subscription {name}", cp_sub_del: "Before deleting subscription {name}", cp_inbound: "Before changing access through tunnel {name}",
+    cp_restore: "Before restoring from a file", cp_import: "Before the transfer from another router", cp_rollback: "Before returning to a copy",
+    mvTitle: "Move to another router", mvHint: "The file has no keys, passwords or subscription links. The other router keeps its own tunnels.", mvRules: "Rules", mvRulesHint: "Rules: {n}, and what to do with other traffic", mvLists: "Lists and DNS", mvListsHint: "Sources, DNS servers, static records, BGP servers", mvDevs: "Devices", mvDevsHint: "The directory: names and addresses. Usually each router has its own",
+    mvLoad: "Upload a file", mvGet: "Download the file", mvSaved: "The file for the other router is saved.", mvFrom: "Transfer from another router", mvFile: "File {name}, created {at}. Check what will change.", mvNotFile: "This is not a settings transfer file.", mvApply: "Apply", mvNote: "The current settings are saved in \"Copies before changes\": the transfer can be undone.", mvDone: "Settings transferred. You can undo this in \"Copies before changes\".",
+    mvRulesNew: "Will be {n} instead of {m}. The existing ones are replaced.", mvRulesFirst: "Will be {n}. There are no rules now.", mvRest: "Other traffic: {to}.", mvRest_proxy: "through the VPN", mvRest_direct: "past the VPN", mvOff: "Routing by rules will be turned off.", mvDns: "DNS through the VPN: {a}. Past the VPN: {b}.", mvExtra: "Own sets: {l}.", mvBgp: "BGP servers: {l}.",
+    mvPass: "Password needed: {name}", mvPassText: "The file has no passwords. Enter it in \"Lists and DNS → BGP servers\".", mvDevsNew: "{n} added, {m} in total. The existing ones stay.", mvSrc: "There is no source {name} here", mvSrcText: "Rules that use it: {n}. They will not work until the source is added.",
+    mvTun: "Tunnel {name} is not found here", mvTunText: "Rules that use it: {n}. Where should they go?", mvDev: "There is no device \"{name}\" here", mvDevText: "Rules that use it: {n}. Without a replacement, rules only for it are turned off.", mvDevOff: "No replacement",
     geoIndep: "Sources work at the same time and do not affect each other. You pick the source of a service when you add a rule.", geoOptions: "Settings", geoDefSrc: "Source of unnamed tags", geoDefSrcHint: "For tags such as geosite:youtube. Existing rules keep their source when you change it.",
     geoUsed: "Conditions in rules", geoKept: "{kept} of {total}", geoCatSite: "Domain categories", geoCatIp: "Address categories", geoReady: "Ready", geoBusy: "Downloading", geoFail: "Error", geoIdle: "Not downloaded", geoDef: "Default", geoWhole: "whole file", geoUpd: "Update", geoGet: "Download", geoDrop: "Delete files", geoRemoved: "{name}: files deleted.", geoStarted: "Download started.", geoBusyNote: "Lists are being downloaded. The rules start working by themselves once they are ready.",
     pkDomains: "domains: {n}", pkOnlyIp: "addresses only", pkNoteBusy: "The list is being downloaded: {p}.", pkNoteFail: "The list is not downloaded yet: {err}.", pkNoteSave: "The list is not downloaded yet: that happens when you save the rule.", pkNoteAnyway: "You can already choose from it.", pkNoOwn: "The list from your own links is not downloaded yet. Only popular services are available for now.", geoGot: "{a} MB", geoGotOf: "{a} of {b} MB", geoGotLine: "Downloaded {p}", geoRetryAt: "The next try is at {time}.",
@@ -884,6 +910,8 @@ function enterPage(page) {
   if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; S.bgpEdit = null; S.bgpSel = null; loadBGP(true); loadPolicy(true); }
   if (page === "router") { S.rosEdit = null; loadRouter(true); }
   if (page === "start") { S.wz = null; S.polEdit = null; loadPolicy(true); S.rosEdit = null; loadRouter(true); }
+  if (page === "access") { S.sess = null; loadSessions(true); }
+  if (page === "backup") { S.tr = null; loadCopies(true); S.polEdit = null; loadPolicy(true); }
   if (page === "notify") { S.ntEdit = null; loadNotify(true); }
   if (page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
   if (page === "trace") { S.toolTest = null; loadDevices(true); }
@@ -1726,20 +1754,112 @@ function pageMaintenance() {
       n.gateway && [t("netInbound"), ((x) => n.inbound_locked ? t(!x.length ? "netInNone" : n.inbound_all ? "netInFree" : "netInAll") : x.join(", ") || t("netInNone"))(profiles().filter((p) => p.inbound && !p.server).map((p) => p.name + (p.inbound_net && !n.inbound_locked ? " " + t("netInetToo") : "")))],
       [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"])), reportPanel());
 }
+// Когда: «сегодня в 14:02», «вчера в 21:40», раньше — дата целиком.
+function fmtWhen(iso) {
+  const d = new Date(iso), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((day(d) - day(new Date())) / 864e5);
+  if (isNaN(d) || n > 0 || n < -1) return fmtDate(iso);
+  return t("dayAt", { day: new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(n, "day"), time: fmtClock(d / 1000) });
+}
+// Строка списка: значок, название, пояснение и действие справа.
+const listLine = (ico, title, text, action, cls) => h("li", { class: cls || null }, h("span", { class: "wz-ico" }, icon(ico, 16)), h("div", {}, h("b", {}, title), h("p", { class: "hint" }, text)), action);
+async function loadSessions(quiet) {
+  try { S.sess = (await api("GET", "/api/sessions")).sessions; } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } }
+  if (onPage("access") && !S.dirty && !S.busy && !interacting()) renderMain();
+}
+function sessionsPanel() {
+  const list = S.sess || [], end = (id, ok) => act(async () => { S.sess = (await api("DELETE", "/api/sessions" + (id ? "/" + id : ""))).sessions; }, ok);
+  const name = (x) => (x.current ? t("ssHere") : x.tunnel ? t("ssVia", { name: x.tunnel }) : /Android|iOS|iPadOS/.test(x.agent) ? t("ssMobile") : /Windows|macOS|Linux|ChromeOS/.test(x.agent) ? t("ssPC") : t("ssOther"));
+  return panel({ title: t("ssTitle"), hint: t("ssHint"), actions: list.length > 1 && h("button", { class: "btn btn-secondary", id: "ss-others", type: "button", disabled: S.busy, onclick: () => end("", t("ssEndedAll")) }, icon("logout", 16), t("ssOthers")) },
+    h("ul", { class: "wz-checks", id: "ss-list" }, list.map((x) => listLine(x.current ? "check" : "info", name(x),
+      [x.agent, x.ip, t("ssIn", { at: fmtWhen(x.created) }), !x.current && t("ssSeen", { ago: fmtAgo(new Date(x.seen) / 1000) })].filter(Boolean).join(" · "),
+      !x.current && h("button", { class: "btn btn-secondary btn-small", type: "button", disabled: S.busy, "aria-label": t("ssEnd") + ": " + name(x) + ", " + x.ip, onclick: () => end(x.id, t("ssEnded")) }, t("ssEnd"))))));
+}
 function pageAccess() {
   const cur = h("input", { id: "pw-cur", type: "password", autocomplete: "current-password" });
   const nw = h("input", { id: "pw-new", type: "password", autocomplete: "new-password" });
   const rep = h("input", { id: "pw-rep", type: "password", autocomplete: "new-password" });
   return h("div", { class: "stack" }, sectionHead("access"),
-    panel({ title: t("accSession") }, defs([t("aboutUser"), (S.data && S.data.user) || "—"], [t("aboutTls"), location.protocol === "https:" ? t("tlsOk") : t("tlsNo")])),
+    sessionsPanel(),
     h("form", { onsubmit: (e) => {
       e.preventDefault();
       if (nw.value !== rep.value) { say("error", t("passwordsDiffer")); renderFlash(); return; }
       act(async () => { await api("POST", "/api/auth/password", { current_password: cur.value, new_password: nw.value }); cur.value = nw.value = rep.value = ""; }, t("pwChanged"));
     } }, panel({ title: t("pwTitle") }, rows(null, row("pw-cur", t("pwCurrent"), null, cur), row("pw-new", t("pwNew"), null, nw), row("pw-rep", t("pwRepeat"), null, rep)),
-      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("key", 16), t("pwChange"))))));
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("key", 16), t("pwChange"))))),
+    panel({ title: t("accSession") }, defs([t("aboutUser"), (S.data && S.data.user) || "—"], [t("aboutTls"), location.protocol === "https:" ? t("tlsOk") : t("tlsNo")])));
+}
+async function loadCopies(quiet) {
+  try { S.copies = (await api("GET", "/api/copies")).copies; } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } }
+  if (onPage("backup") && !S.dirty && !S.busy && !interacting()) renderMain();
+}
+// Настройки сменились целиком: всё загруженное раньше устарело.
+function forgetAll() {
+  S.bk = S.tr = null; S.pol = S.polEdit = S.dev = S.devEdit = S.grp = S.grpEdit = S.fo = S.foEdit = S.ros = S.rosEdit = S.nt = S.ntEdit = S.bgp = S.bgpEdit = null;
+  loadCopies(true); loadPolicy(true);
+}
+function askCopy(c) {
+  const dlg = h("dialog", { class: "rt-dialog del-dialog", "aria-labelledby": "cp-title" });
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.append(h("form", { onsubmit: (e) => { e.preventDefault(); dlg.close(); act(async () => { await api("POST", "/api/copies/" + c.id + "/restore"); forgetAll(); }, t("cpDone")); } },
+    h("h2", { id: "cp-title" }, t("cpAsk")), h("p", { class: "hint" }, t("cpAskText", { at: fmtWhen(c.at) })),
+    h("div", { class: "actions form-actions" }, h("button", { type: "button", class: "btn btn-secondary", autofocus: true, onclick: () => dlg.close() }, t("rtCancel")), h("button", { type: "submit", class: "btn btn-primary" }, icon("restart", 16), t("cpBack")))));
+  document.body.append(dlg); dlg.showModal();
+}
+function copiesPanel() {
+  const list = S.copies || [], line = (c) => listLine("clock", t("cp_" + c.kind, { name: c.name || "" }), capFirst(fmtWhen(c.at)) + " · " + t("cpMeta", { r: c.rules, t: c.tunnels }),
+    h("button", { class: "btn btn-secondary btn-small", type: "button", disabled: S.busy, "aria-label": t("cpBack") + ": " + t("cp_" + c.kind, { name: c.name || "" }), onclick: () => askCopy(c) }, icon("restart", 16), t("cpBack")));
+  return panel({ id: "copies", title: t("cpTitle"), hint: t("cpHint") }, list.length ? h("ul", { class: "wz-checks" }, list.slice(0, 3).map(line)) : h("p", { class: "hint" }, t("cpNone")),
+    list.length > 3 && more("copies", t("cpMore", { n: list.length - 3 }), null, h("ul", { class: "wz-checks" }, list.slice(3).map(line))));
+}
+const trState = () => S.tr || (S.tr = { rules: true, lists: true, devices: false, file: null, name: "", plan: null, tunnels: {}, devs: {} });
+function transferPanel() {
+  const T = trState(), nd = { "data-nodirty": "" }, n = S.pol ? RULES.blocks(RULES.parse(S.pol.settings.rules)).length : 0;
+  const sws = (id, key) => sw(id, T[key], (on) => { T[key] = on; renderMain(); }, nd);
+  const get = () => act(async () => {
+    const d = await api("POST", "/api/transfer/export", { rules: T.rules, lists: T.lists, devices: T.devices });
+    saveFile("awg31-settings-" + stamp().slice(0, 8) + ".json", JSON.stringify(d, null, 1), "application/json");
+  }, t("mvSaved"));
+  const file = h("input", { type: "file", accept: ".json,application/json", id: "tr-file", hidden: true, ...nd, onchange: (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    act(async () => {
+      let x = null;
+      try { x = JSON.parse(await f.text()); } catch (_) { /* не JSON */ }
+      if (!x || x.format !== "awg31-settings") throw new Error(t("mvNotFile"));
+      T.plan = await api("POST", "/api/transfer/check", { file: x });
+      T.file = x; T.name = f.name; T.tunnels = {}; T.devs = {};
+      if (!S.dev) S.dev = await api("GET", "/api/devices");
+      S.flash = null; window.scrollTo(0, 0);
+    });
+    e.target.value = "";
+  } });
+  return panel({ id: "transfer", title: t("mvTitle"), hint: t("mvHint") },
+    rows(null, row("tr-rules", t("mvRules"), t("mvRulesHint", { n }), sws("tr-rules", "rules")), row("tr-lists", t("mvLists"), t("mvListsHint"), sws("tr-lists", "lists")), row("tr-devs", t("mvDevs"), t("mvDevsHint"), sws("tr-devs", "devices"))),
+    h("div", { class: "actions form-actions" }, file, h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: () => file.click() }, icon("upload", 16), t("mvLoad")),
+      h("button", { class: "btn btn-primary", id: "tr-get", type: "button", disabled: S.busy || !(T.rules || T.lists || T.devices), onclick: get }, icon("download", 16), t("mvGet"))));
+}
+// Что изменит файл с другого роутера: до «Применить» ничего не меняется.
+function transferView(T) {
+  const p = T.plan, r = p.rules, l = p.lists, provs = (S.pol && S.pol.dns_providers) || [];
+  const servers = (str) => dnsList(str).map((x) => { const q = provs.find((v) => [v.doh, v.dot, v.plain, v.plain + ":53"].includes(x)); return q ? dnsName(q) : dnsHost(x) || x; }).join(", ") || "—";
+  const pick = (id, label, opts, set) => h("div", { class: "row-c" }, h("select", { id, "aria-label": label, "data-nodirty": "", onchange: (e) => set(e.target.value) }, opts));
+  const opt = (cur) => (v, text) => h("option", { value: v, selected: (cur || "") === v }, text);
+  const tunnels = profiles().filter((x) => !x.server).map((x) => x.name).concat(((S.grp && S.grp.groups) || []).map((x) => x.name));
+  const cancel = () => { S.tr = null; renderMain(); };
+  const apply = () => act(async () => { await api("POST", "/api/transfer/apply", { file: T.file, tunnels: T.tunnels, devices: T.devs }); forgetAll(); window.scrollTo(0, 0); }, t("mvDone"));
+  return h("div", { class: "stack" }, sectionHead("backup"),
+    panel({ id: "tr-plan", title: t("mvFrom"), hint: t("mvFile", { name: T.name, at: fmtWhen(p.created) }) }, h("ul", { class: "wz-checks" },
+      r && listLine("check", t("mvRules"), [r.now ? t("mvRulesNew", { n: r.new, m: r.now }) : t("mvRulesFirst", { n: r.new }), t("mvRest", { to: t("mvRest_" + r.default_new) }), !r.enabled_new && t("mvOff")].filter(Boolean).join(" ")),
+      l && listLine("check", t("mvLists"), [t("mvDns", { a: servers(l.proxy_dns), b: servers(l.direct_dns) }), l.extra.length > 0 && t("mvExtra", { l: l.extra.join(", ") }), l.bgp.length > 0 && t("mvBgp", { l: l.bgp.join(", ") })].filter(Boolean).join(" ")),
+      p.devices && listLine("check", t("mvDevs"), t("mvDevsNew", { n: p.devices.added, m: p.devices.new })),
+      p.tunnels.map((x) => { const o = opt(T.tunnels[x.id]); return listLine("alert", t("mvTun", { name: x.name }), t("mvTunText", { n: x.rules }), pick("tr-t-" + x.id, t("mvTun", { name: x.name }), [o("", t("rtDestProxy")), tunnels.map((n) => o(n, n))], (v) => { T.tunnels[x.id] = v; }), "is-warn"); }),
+      p.missing_devices.map((x) => { const o = opt(T.devs[x.id]); return listLine("alert", t("mvDev", { name: x.name }), t("mvDevText", { n: x.rules }), pick("tr-d-" + x.id, t("mvDev", { name: x.name }), [o("", t("mvDevOff")), ((S.dev && S.dev.devices) || []).map((d) => o(d.id, d.name))], (v) => { T.devs[x.id] = v; }), "is-warn"); }),
+      p.missing_sources.map((x) => listLine("alert", t("mvSrc", { name: x.name }), t("mvSrcText", { n: x.rules }), null, "is-warn")),
+      l && l.need_password.map((x) => listLine("alert", t("mvPass", { name: x }), t("mvPassText"), null, "is-warn")))),
+    note("info", t("mvNote")),
+    h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", onclick: cancel }, t("rtCancel")), h("button", { class: "btn btn-primary", id: "tr-apply", type: "button", disabled: S.busy, onclick: apply }, icon("check", 16), t("mvApply"))));
 }
 function pageBackup() {
+  if (trState().plan) return transferView(S.tr);
   const B = S.bk || (S.bk = { p1: "", p2: "", me: "", rp: "", rme: "", file: null, info: null }), nd = { "data-nodirty": "" };
   const pw = (id, key, auto) => h("input", { type: "password", id, value: B[key], autocomplete: auto || "new-password", ...nd, oninput: (e) => { B[key] = e.target.value; } });
   const save = () => act(async () => {
@@ -1758,11 +1878,11 @@ function pageBackup() {
   } });
   const restore = () => act(async () => {
     const r = await api("POST", "/api/backup/restore", { password: B.rme, backup_password: B.rp, backup: B.info });
-    S.bk = null; S.pol = S.polEdit = S.dev = S.devEdit = S.grp = S.grpEdit = S.fo = S.foEdit = S.ros = S.rosEdit = S.nt = S.ntEdit = null;
+    forgetAll();
     return r;
   }, t("toolRestored"));
   const i = B.info;
-  return h("div", { class: "stack" }, sectionHead("backup"),
+  return h("div", { class: "stack" }, sectionHead("backup"), copiesPanel(),
     h("form", { ...nd, onsubmit: (e) => { e.preventDefault(); save(); } }, panel({ title: t("bkMake"), hint: t("toolBackupWarn") },
       rows(null, row("bk-p1", t("bkPass"), t("bkPassHint"), pw("bk-p1", "p1")), row("bk-p2", t("bkPass2"), null, pw("bk-p2", "p2")), row("bk-me", t("bkMe"), t("bkMeHint"), pw("bk-me", "me", "current-password"))),
       h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("download", 16), t("toolBackupGet"))))),
@@ -1770,7 +1890,7 @@ function pageBackup() {
       rows(null, row(null, t("toolRestoreFile"), i ? t(i.encrypted ? "bkSealed" : "bkOpen", { at: fmtDate(i.created), v: i.version }) : t("bkAny"),
         h("div", { class: "actions" }, B.file && h("span", { class: "mono bk-name" }, B.file), file, h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => file.click() }, icon("upload", 16), t(B.file ? "bkOther" : "wzFile")))),
         i && i.encrypted && row("bk-rp", t("bkPass"), null, pw("bk-rp", "rp", "off")), i && row("bk-rme", t("bkMe"), null, pw("bk-rme", "rme", "current-password"))),
-      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-danger", type: "submit", disabled: !i || S.busy }, icon("restart", 16), t("toolRestore"))))));
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-danger", type: "submit", disabled: !i || S.busy }, icon("restart", 16), t("toolRestore"))))), transferPanel());
 }
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
 function saveFile(name, text, type) {
@@ -2824,7 +2944,7 @@ async function loadPolicy(quiet) {
   } catch (e) {
     if (!quiet) { say("error", e.message); renderFlash(); }
   }
-  if (onPage("policy", "lists", "start") && !S.dirty && !S.busy && !interacting()) renderMain();
+  if (onPage("policy", "lists", "start", "backup") && !S.dirty && !S.busy && !interacting()) renderMain();
   if (S.pol && S.pol.geo_busy && onPage("policy", "lists")) { clearTimeout(S.geoTimer); S.geoTimer = setTimeout(() => { if (!S.busy && !S.dirty) loadPolicy(true); }, 1500); }
 }
 
@@ -3817,7 +3937,7 @@ function wizardCheck(w) {
 }
 
 /* ---------- уведомления о событиях ---------- */
-const NT_EVENTS = ["tunnel_down", "tunnel_up", "failover_switch", "no_tunnels", "subscription_error", "subscription_traffic", "subscription_expiry", "geo_error", "new_version"];
+const NT_EVENTS = ["tunnel_down", "tunnel_up", "failover_switch", "no_tunnels", "subscription_error", "subscription_traffic", "subscription_expiry", "geo_error", "new_version", "login_new", "login_brute"];
 const ntEditOf = (s) => ({ enabled: !!s.enabled, kind: s.kind || "telegram", chat_id: s.chat_id || "", name: s.name || "", lang: s.lang || lang,
   mute: [...(s.mute || [])], token: "", url: "" });
 
@@ -3910,6 +4030,8 @@ setInterval(() => {
     if (onPage("policy", "lists", "devices") && !S.dirty) loadPolicy(true);
     if (onPage("router", "start")) loadRouter(true);
     if (onPage("start")) loadPolicy(true);
+    if (onPage("access")) loadSessions(true);
+    if (onPage("backup")) loadCopies(true);
     if (S.route && S.route.page === "notify") loadNotify(true);
     if (S.route && S.route.page === "log") loadLog(true);
     loadMonitor(true);

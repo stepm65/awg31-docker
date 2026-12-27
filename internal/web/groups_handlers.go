@@ -106,6 +106,7 @@ func (s *Server) handlePutGroups(w http.ResponseWriter, r *http.Request, _ strin
 		groups[i] = store.Group{Name: g.Name, Mode: g.Mode, Affinity: g.Affinity, Members: append([]store.GroupMember{}, g.Members...)}
 	}
 	prev := s.cfg.Store.Snapshot().Groups
+	s.remember("groups", "")
 	if err := s.cfg.Store.Update(func(st *store.State) error {
 		st.Groups = groups
 		if st.Primary != "" && !containsGroup(groups, st.Primary) && isGroupName(st.Primary, prev) {

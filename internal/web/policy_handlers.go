@@ -197,6 +197,7 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request, _ strin
 			return
 		}
 	}
+	s.remember(policyChange(s.cfg.Store.Snapshot().PolicySettings(), p), "")
 	if err := s.cfg.Store.Update(func(st *store.State) error { st.Policy = &p; return nil }); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

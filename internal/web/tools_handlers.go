@@ -64,7 +64,7 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ string) 
 		return
 	}
 	st := s.cfg.Store.Snapshot()
-	st.User, st.PassHash = "", ""
+	st.User, st.PassHash, st.LoginSeen = "", "", nil
 	b := backupFile{Format: backupFormat, Version: version.Version, Created: time.Now().UTC(), State: st, Profiles: map[string]string{}}
 	names, _ := s.cfg.Store.ListProfiles()
 	for _, n := range names {
@@ -116,6 +116,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 4*time.Minute)
 	defer cancel()
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
+	s.remember("restore", "")
 	if err := s.restore(ctx, b); err != nil {
 		writeErr(w, http.StatusInternalServerError, "восстановление: "+err.Error())
 		return
@@ -226,9 +227,9 @@ func (s *Server) restore(ctx context.Context, b backupFile) error {
 	}
 	// 3. настройки целиком, кроме входа администратора
 	if err := s.cfg.Store.Update(func(st *store.State) error {
-		user, hash := st.User, st.PassHash
+		user, hash, seen := st.User, st.PassHash, st.LoginSeen
 		*st = b.State
-		st.User, st.PassHash = user, hash
+		st.User, st.PassHash, st.LoginSeen = user, hash, seen
 		if st.Policy != nil { // копия могла быть снята до 0.9.18: теги без имени источника
 			st.Policy.Rules = geo.NameTags(st.Policy.Rules, st.Policy.GeoSiteURL, st.Policy.GeoIPURL)
 		}

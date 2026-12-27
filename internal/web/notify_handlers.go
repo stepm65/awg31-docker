@@ -92,6 +92,7 @@ func (s *Server) handlePutNotify(w http.ResponseWriter, r *http.Request, _ strin
 	if !ok {
 		return
 	}
+	s.remember("notify", "")
 	if err := s.cfg.Store.Update(func(st *store.State) error { st.Notify = &c; return nil }); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
