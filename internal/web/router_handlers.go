@@ -22,6 +22,9 @@ func (s *Server) routerView(req *http.Request) map[string]any {
 	v := map[string]any{"settings": routerSettingsView{Router: r, PassSet: r.Pass != ""}}
 	if s.cfg.Router != nil {
 		v["status"] = s.cfg.Router.Status()
+		if ip := s.cfg.Router.RouterIP(req.Context()); ip.IsValid() {
+			v["router_ip"] = ip.String()
+		}
 	}
 	o := s.cfg.Tunnels.Options()
 	v["gateway"] = o.AutoRoute && o.LanIface != ""
@@ -96,6 +99,24 @@ func (s *Server) handlePutRouter(w http.ResponseWriter, r *http.Request, _ strin
 	}
 	s.cfg.Logf("RouterOS: mode %s, address %s", in.Mode, in.URL)
 	writeJSON(w, http.StatusOK, s.routerView(r))
+}
+
+// handleRouterPin узнаёт отпечаток сертификата роутера для мастера настройки.
+func (s *Server) handleRouterPin(w http.ResponseWriter, r *http.Request, _ string) {
+	var in struct {
+		URL string `json:"url"`
+	}
+	if !decode(w, r, &in, 4096) {
+		return
+	}
+	ctx, cancel := timeout(r, 10*time.Second)
+	defer cancel()
+	pin, err := ros.LearnPin(ctx, strings.TrimSpace(in.URL))
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"pin": pin})
 }
 
 func (s *Server) handleTestRouter(w http.ResponseWriter, r *http.Request, _ string) {

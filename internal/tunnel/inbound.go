@@ -13,6 +13,15 @@ import (
 // переключатель на странице туннеля или AWG_TUNNEL_INBOUND=allow. Серверный профиль (к нему подключаются клиенты) не ограничивается.
 const inboundChain = "AWG31IN"
 
+// Открытый доступ — это доступ к дому, а не выход в интернет через домашний адрес: пересылка из
+// туннеля пропускает только частные сети. Без ограничения — AWG_TUNNEL_INBOUND=all.
+const inboundLANChain = "AWG31LAN"
+
+var homeNets = map[string][]string{
+	"iptables":  {"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"},
+	"ip6tables": {"fc00::/7"},
+}
+
 func (m *Manager) filterTools() []string {
 	if m.opts.IPv6 {
 		return []string{"iptables", "ip6tables"}
@@ -70,6 +79,57 @@ func (m *Manager) blockInboundWith(ctx context.Context, tool, name string) error
 		}
 	}
 	return nil
+}
+
+// limitInbound пропускает пересылку из туннеля name только в домашние сети. ok=false — ограничить не
+// удалось, и открывать доступ нельзя; err при ok=true — ограничение неполное (в ядре нет conntrack).
+func (m *Manager) limitInbound(ctx context.Context, name string) (ok bool, err error) {
+	if m.opts.InboundAll || !m.gateway() {
+		m.unlimitInbound(ctx, name)
+		return true, nil
+	}
+	for _, tool := range m.filterTools() {
+		run := func(args ...string) error {
+			_, err := m.r.Run(ctx, tool, append([]string{"-w"}, args...)...)
+			return err
+		}
+		if run("-C", inboundLANChain, "-j", "DROP") != nil {
+			_ = run("-N", inboundLANChain)
+			if e := run("-F", inboundLANChain); e != nil {
+				return false, e
+			}
+			last := []string{"-A", inboundLANChain, "-j", "DROP"}
+			if run("-A", inboundLANChain, "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "RETURN") != nil {
+				// ответы на свои соединения не отличить от новых: закрываем только новые соединения TCP
+				last = []string{"-A", inboundLANChain, "-p", "tcp", "--syn", "-j", "DROP"}
+				err = fmt.Errorf("%s: в ядре нет модуля conntrack, выход в интернет через дом закрыт только для TCP", tool)
+			}
+			for _, n := range homeNets[tool] {
+				if e := run("-A", inboundLANChain, "-d", n, "-j", "RETURN"); e != nil {
+					return false, e
+				}
+			}
+			if e := run(last...); e != nil {
+				return false, e
+			}
+		}
+		if run("-C", "FORWARD", "-i", name, "-j", inboundLANChain) != nil {
+			if e := run("-I", "FORWARD", "1", "-i", name, "-j", inboundLANChain); e != nil {
+				return false, e
+			}
+		}
+	}
+	return true, err
+}
+
+func (m *Manager) unlimitInbound(ctx context.Context, name string) {
+	for _, tool := range m.filterTools() {
+		for i := 0; i < 4; i++ {
+			if _, err := m.r.Run(ctx, tool, "-w", "-D", "FORWARD", "-i", name, "-j", inboundLANChain); err != nil {
+				break
+			}
+		}
+	}
 }
 
 // unblockInbound убирает правила туннеля name (после awg-quick down).
@@ -155,11 +215,17 @@ func (m *Manager) families() []string {
 	return []string{"-4"}
 }
 
-// openInboundNoted — openInbound с записью результата в журнал и для интерфейса.
-func (m *Manager) openInboundNoted(ctx context.Context, name string, table int) error {
-	err := m.openInbound(ctx, name, table)
+// openInboundNoted открывает доступ к дому: сначала ограничение, потом путь для ответов. Результат —
+// в журнал и для интерфейса. open=false — ограничить не удалось, доступ остаётся закрытым.
+func (m *Manager) openInboundNoted(ctx context.Context, name string, table int) (open bool, err error) {
+	open, err = m.limitInbound(ctx, name)
+	if open {
+		if e := m.openInbound(ctx, name, table); e != nil {
+			err = e
+		}
+	}
 	m.noteInbound(err, "WARNING: tunnel %s: access to the LAN through the tunnel may not work: %s", name)
-	return err
+	return open, err
 }
 
 func (m *Manager) noteInbound(err error, format, name string) {
@@ -205,11 +271,14 @@ func (m *Manager) ApplyInbound(ctx context.Context, name string) error {
 		return nil
 	}
 	if m.InboundAllowed(name) {
-		err := m.openInboundNoted(ctx, name, table)
-		m.unblockInbound(ctx, name)
+		open, err := m.openInboundNoted(ctx, name, table)
+		if open {
+			m.unblockInbound(ctx, name)
+		}
 		return err
 	}
 	err := m.blockInboundNoted(ctx, name)
 	m.closeInbound(ctx, name, table)
+	m.unlimitInbound(ctx, name)
 	return err
 }

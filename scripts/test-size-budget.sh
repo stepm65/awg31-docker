@@ -12,7 +12,7 @@ expect() { # expect <ожидаемый код> <название> <команд
 }
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 mk() { head -c "$2" /dev/zero > "$t/awg31-$V-$1.tar"; }
-for p in linux-arm64 linux-arm-v7 linux-amd64; do mk "$p" 7000000; done
+for p in linux-arm64 linux-arm-v7 linux-amd64 linux-arm-v5; do mk "$p" 7000000; done
 chk() { "$here/scripts/check-size-budget.sh" "$t" "$@"; }
 # пределы берутся из настоящего файла бюджета: при его изменении самопроверку править не нужно
 lim() { awk -v p="$1" '$1 == p { print $2 }' "$here/scripts/size-budget.txt"; }

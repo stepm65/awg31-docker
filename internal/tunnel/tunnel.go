@@ -137,6 +137,7 @@ type Options struct {
 	Inbound       func(name string) bool
 	AllowInbound  bool
 	InboundLocked bool
+	InboundAll    bool // не только домашние сети, но и интернет (AWG_TUNNEL_INBOUND=all)
 	Logf          func(format string, args ...any)
 }
 
@@ -284,12 +285,16 @@ func (m *Manager) up(ctx context.Context, name, content string) error {
 	if filter {
 		_ = m.blockInboundNoted(ctx, name)
 	} else if m.opts.AutoRoute && !server {
-		_ = m.openInboundNoted(ctx, name, table)
+		if open, _ := m.openInboundNoted(ctx, name, table); !open {
+			filter = true
+			_ = m.blockInbound(ctx, name)
+		}
 	}
 	if _, err := m.r.Run(ctx, m.opts.AwgQuick, "up", path); err != nil {
 		_ = os.Remove(path)
 		release()
 		m.closeInbound(context.WithoutCancel(ctx), name, table)
+		m.unlimitInbound(context.WithoutCancel(ctx), name)
 		if filter {
 			m.unblockInbound(context.WithoutCancel(ctx), name)
 		}
@@ -331,6 +336,7 @@ func (m *Manager) down(ctx context.Context, name string) error {
 	}
 	if err == nil && m.opts.AutoRoute {
 		m.unblockInbound(ctx, name)
+		m.unlimitInbound(ctx, name)
 		m.mu.Lock()
 		table := m.tables[name]
 		m.mu.Unlock()

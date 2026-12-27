@@ -176,6 +176,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/devices/leases", s.requireAuth(s.handleDeviceLeases))
 	mux.HandleFunc("GET /api/router", s.requireAuth(s.handleGetRouter))
 	mux.HandleFunc("PUT /api/router", s.requireAuth(s.handlePutRouter))
+	mux.HandleFunc("POST /api/router/pin", s.requireAuth(s.handleRouterPin))
 	mux.HandleFunc("POST /api/router/test", s.requireAuth(s.handleTestRouter))
 	mux.HandleFunc("POST /api/router/sync", s.requireAuth(s.handleSyncRouter))
 	mux.HandleFunc("GET /api/notify", s.requireAuth(s.handleGetNotify))

@@ -5,7 +5,7 @@
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.10.5/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.11.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -22,7 +22,7 @@
 #                                    настройки (после перезагрузки образ скачивается снова сам).
 #                                    По умолчанию auto: где контейнер стоит сейчас, иначе первый диск
 #                                    не tmpfs со 100 МиБ свободного места, иначе встроенная память
-#    :global AWG31TAR "awg31-0.10.5-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#    :global AWG31TAR "awg31-0.11.0-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
 #                                    уже лежащий на роутере (скачайте его на компьютере со страницы
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
@@ -30,6 +30,7 @@
 #    :global AWG31IMAGE "<имя:тег>"  другой образ из реестра (своё зеркало, другая версия)
 #    :global AWG31UPGRADE true       обновить существующий контейнер образом из реестра
 #    :global AWG31KEEPTAR true       не удалять .tar после распаковки (нужно, если root-dir на tmpfs)
+#    :global AWG31ARMV5 true     образ для EN7562CT (hEX refresh, hEX S 2025); обычно определяется сам
 #    :global AWG31PRIVILEGED false   не включать привилегированный режим (по умолчанию включён на 7.24+)
 #    :global AWG31NAME "awg31"       имя контейнера (до 10 знаков); veth — veth-<имя>
 #    :global AWG31NET "10.99.0.0/30" подсеть контейнера: роутер .1, контейнер .2
@@ -114,12 +115,12 @@
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.10.5"
+:local ver "0.11.0"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.10.5"
+:local image "ghcr.io/stepm65/awg31-docker:0.11.0"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
@@ -362,6 +363,26 @@
 :local atag "amd64"
 :if ($arch = "arm64") do={ :set atag "arm64" }
 :if ($arch = "arm") do={ :set atag "arm-v7" }
+# EN7562CT (hEX refresh, hEX S 2025) принимает только образы arm32v5: у них свой тег и свой архив.
+# Процессор виден по типу встроенного коммутатора; :global AWG31ARMV5 true|false решает вручную.
+# Меню коммутатора есть не на всех роутерах, поэтому команда лежит в строке для :parse.
+:global AWG31ARMV5
+:local v5 false
+:if ($arch = "arm") do={
+  :do {
+    :local swp [:parse ":return [/interface/ethernet/switch/print as-value]"]
+    :if ([:typeof [:find [:tostr [$swp]] "EN7562"]] = "num") do={ :set v5 true }
+  } on-error={}
+  :if ([:typeof $AWG31ARMV5] = "bool") do={ :set v5 $AWG31ARMV5 }
+}
+:if ($v5) do={
+  :set atag "arm-v5"
+  :global AWG31IMAGE
+  :local own ""
+  :if ([:typeof $AWG31IMAGE] = "str") do={ :set own $AWG31IMAGE }
+  :if ([:len $own] = 0) do={ :set image ($image . "-armv5") }
+  :put "EN7562CT: using the separate ARMv5 image. It has not been tested on a real router yet"
+}
 :local reltar ("awg31-" . $ver . "-linux-" . $atag . ".tar")
 
 # Место на выбранном диске. При новой установке нужно 35 МиБ (распакованный образ, данные и запас);

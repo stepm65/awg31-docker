@@ -7,12 +7,15 @@ package ros
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -108,6 +111,34 @@ func NewClient(c Conn) (*Client, error) {
 		// редиректы не нужны и могли бы увести пароль
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
+}
+
+// LearnPin узнаёт отпечаток открытого ключа сертификата роутера, не отправляя ни логина, ни пароля.
+// Дальше соединение проверяется по этому отпечатку: подмена сертификата будет замечена.
+func LearnPin(ctx context.Context, rawURL string) (string, error) {
+	u, err := ValidateURL(rawURL)
+	if err != nil {
+		return "", err
+	}
+	if u.Scheme != "https" {
+		return "", errors.New("отпечаток есть только у https://")
+	}
+	host := u.Host
+	if u.Port() == "" {
+		host = net.JoinHostPort(u.Hostname(), "443")
+	}
+	d := tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second}, Config: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}}
+	c, err := d.DialContext(ctx, "tcp", host)
+	if err != nil {
+		return "", err
+	}
+	defer c.Close()
+	certs := c.(*tls.Conn).ConnectionState().PeerCertificates
+	if len(certs) == 0 {
+		return "", errors.New("роутер не прислал сертификат")
+	}
+	sum := sha256.Sum256(certs[0].RawSubjectPublicKeyInfo)
+	return "sha256//" + base64.StdEncoding.EncodeToString(sum[:]), nil
 }
 
 // Error — ответ RouterOS с ошибкой.

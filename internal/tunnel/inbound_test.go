@@ -243,3 +243,41 @@ func TestInboundOpenRoutesRepliesBack(t *testing.T) {
 		t.Error("правило маршрута осталось после остановки")
 	}
 }
+
+// Открытый доступ ведёт в домашние сети, но не в интернет через дом.
+func TestInboundIsLimitedToHome(t *testing.T) {
+	ctx := context.Background()
+	up := func(o Options, f *filterRunner) *Manager {
+		o.LanIface, o.IPv6, o.Inbound = "eth0", true, func(string) bool { return true }
+		m := inboundMgr(t, f, o)
+		if err := m.Up(ctx, "wg0", goodConf); err != nil {
+			t.Fatal(err)
+		}
+		f.interfaces = "wg0"
+		return m
+	}
+	f := &filterRunner{}
+	m := up(Options{}, f)
+	if got := strings.Join(f.rules["iptables|AWG31LAN"], ";"); got != "-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN;-d 10.0.0.0/8 -j RETURN;-d 172.16.0.0/12 -j RETURN;-d 192.168.0.0/16 -j RETURN;-j DROP" {
+		t.Errorf("цепочка: %s", got)
+	}
+	if got := strings.Join(f.rules["ip6tables|AWG31LAN"], ";"); !strings.Contains(got, "-d fc00::/7 -j RETURN;-j DROP") {
+		t.Errorf("IPv6: %s", got)
+	}
+	if got := strings.Join(f.rules["iptables|FORWARD"], ";"); got != "-i wg0 -j AWG31LAN" || len(f.rules["iptables|INPUT"]) != 0 {
+		t.Errorf("правила: %v", f.rules)
+	}
+	if err := m.Down(ctx, "wg0"); err != nil || len(f.rules["iptables|FORWARD"]) != 0 {
+		t.Errorf("после остановки: %v %v", err, f.rules["iptables|FORWARD"])
+	}
+	f = &filterRunner{}
+	up(Options{InboundAll: true}, f)
+	if len(f.rules["iptables|FORWARD"]) != 0 {
+		t.Errorf("all: ограничения быть не должно: %v", f.rules)
+	}
+	// ограничить нечем — доступ не открывается
+	f = &filterRunner{broken: true}
+	if m = up(Options{}, f); m.InboundError("wg0") == "" {
+		t.Error("ошибка должна быть видна")
+	}
+}

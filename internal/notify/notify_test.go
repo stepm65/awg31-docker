@@ -112,6 +112,7 @@ func TestValidate(t *testing.T) {
 }
 
 func TestFormat(t *testing.T) {
+	day := time.Date(2026, 12, 31, 12, 0, 0, 0, time.Local)
 	ru := store.Notify{Lang: "ru"}
 	en := store.Notify{Lang: "en", Name: "NSK-RT-01"}
 	cases := []struct {
@@ -125,6 +126,10 @@ func TestFormat(t *testing.T) {
 		{ru, Event{Type: FailoverSwitch, From: "LV", To: "DE", Detail: "нет рукопожатия"}, "🔀 Основной туннель: LV → DE (нет рукопожатия)"},
 		{ru, Event{Type: FailoverSwitch, To: "DE"}, "🔀 Основной туннель: — → DE"},
 		{ru, Event{Type: NoTunnels, Detail: "DE, LV"}, "🛑 Нет исправных туннелей: DE, LV"},
+		{ru, Event{Type: SubscriptionTraffic, Subject: "LV", Left: 3 << 29, Total: 100 << 30}, "📉 Подписка LV: осталось 1,5 ГиБ из 100 ГиБ"},
+		{ru, Event{Type: SubscriptionTraffic, Subject: "LV", Total: 100 << 30}, "🛑 Подписка LV: трафик закончился (лимит 100 ГиБ)"},
+		{ru, Event{Type: SubscriptionExpiry, Subject: "LV", Until: day, Time: day.Add(-time.Hour)}, "📅 Подписка LV заканчивается 31.12.2026"},
+		{en, Event{Type: SubscriptionExpiry, Subject: "LV", Until: day, Time: day.Add(time.Hour)}, "[NSK-RT-01] 🛑 Subscription LV expired on 2026-12-31"},
 		{ru, Event{Type: SubscriptionError, Subject: "LV", Detail: "HTTP 404"}, "⚠ Подписка LV: HTTP 404"},
 		{ru, Event{Type: GeoError, Detail: "таймаут"}, "⚠ Базы geo не обновились: таймаут"},
 		{ru, Event{Type: Test}, "Проверка уведомлений: всё работает"},
