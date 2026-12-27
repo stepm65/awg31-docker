@@ -109,11 +109,10 @@ const I18N = {
     toolExtraEmpty: "Наборов нет.", toolExtraAdd: "Добавить набор", 
     toolExtraHint: "В правилах категория пишется с тегом: {ex}:{tag}:категория.", toolKind: "Тип", toolTag: "тег", toolCats: "{n} кат.", toolNotLoaded: "не скачан",
     toolDevice: "Устройство", toolAnyDevice: "Любое устройство", toolPort: "Порт",
-    toolByRule: "по правилу «{name}» ({by})",
     toolExport: "Экспорт правил", toolImport: "Импорт правил", toolImported: "Правила из файла загружены в редактор. Проверьте и сохраните.", toolTooBig: "Файл больше 64 КБ.",
-    toolBackupWarn: "В копии закрытые ключи профилей, ссылки подписок, пароль роутера и токен или адрес уведомлений. Храните её как пароль.",
+    toolBackupWarn: "В файле ключи туннелей и пароли, поэтому он шифруется. Открыть его можно только паролем копии: забытый пароль восстановить нельзя.",
     toolBackupGet: "Скачать копию", toolRestoreTitle: "Восстановление", toolRestoreSub: "Заменяет профили и все настройки копией. Логин и пароль администратора остаются текущими. Туннели перезапускаются.",
-    toolRestoreFile: "Файл копии (.json)", toolRestore: "Восстановить", toolRestored: "Копия восстановлена.", toolPickFile: "Выберите файл копии.", toolNotBackup: "Это не файл резервной копии.", ovTunnels: "Туннели и группы", ovRules: "Правила маршрутизации", ovAllRules: "Все правила", 
+    toolRestoreFile: "Файл копии", toolRestore: "Восстановить", toolRestored: "Копия восстановлена.", toolNotBackup: "Это не файл резервной копии.", ovTunnels: "Туннели и группы", ovRules: "Правила маршрутизации", ovAllRules: "Все правила", 
     ovNoRules: "По правилам сейчас нет соединений.", ovBalance: "балансировка", ovOrdered: "по порядку", 
     monWin15: "15 минут", monWin60: "1 час", monPeak: "пик", 
     ovLoad: "Нагрузка", ovCpu: "CPU", ovMemSys: "ОЗУ системы", ovMemCt: "ОЗУ контейнера", ovLoadHint: "Процессор и память ядра, общего для контейнера и хоста (на MikroTik это роутер).",
@@ -150,7 +149,7 @@ const I18N = {
     foInterval1: "Проверка", foTuneSum: "Проверка раз в {a} с, сбой после {b} неудач, пауза {c} с", grpNameHint: "В правилах пишется как PROXY@{name}.", grpHashNow: "Соединения распределяются {v}.",
     geoCustom: "Свои ссылки", 
     polGeoEvery1: "Обновлять базы",
-    uHours: "ч", traceHint: "Показывает, по какому правилу и через какой выход пойдёт адрес. Трафик не отправляется.", mapHint: "Кто из устройств куда ходит, по какому правилу и через какой туннель.", mapVpn: "Через VPN",
+    uHours: "ч", traceHint: "Введите сайт или IP: контейнер пройдёт весь путь, обратится к сайту и назовёт место, где путь обрывается.", mapHint: "Кто из устройств куда ходит, по какому правилу и через какой туннель.", mapVpn: "Через VPN",
     mapIdle: "Показывать без трафика", mapSummary: "Сейчас", mapPick: "Нажмите на карточку, чтобы увидеть её путь и соединения.", mapLegend: "Толщина линии — число соединений, цвет — выход: янтарный через VPN, зелёный напрямую, красный заблокировано.",
     mapGroup: "группа туннелей", mapFiltered: "Только: {name}", mapName: "Дать имя устройству",
     rosNotLinked: "Роутер не подключён", rosNotLinkedHint: "Контейнер не передаёт роутеру списки адресов. Укажите доступ к REST API и способ синхронизации.", rosGoConnect: "Подключить роутер", rosConnect: "Подключение",
@@ -316,7 +315,7 @@ const I18N = {
     dnsLocalLabel: "Спрашивать у роутера", dnsLocalNote: "Домены через запятую. Пусто — роутер не спрашивать.",
     polProxyDNS: "DNS через VPN", polDirectDNS: "DNS мимо VPN",
     polSaved: "Правила сохранены.", polSavedWarn: "Правила сохранены, но:",
-    polTestLabel: "Домен или IP-адрес", polTestBtn: "Проверить", polBy: "правило",
+    polTestLabel: "Сайт или IP", polTestBtn: "Проверить", 
     // редактор маршрутов
     rtAdd: "Добавить сервис", rtSearch: "Поиск по правилам", rtFltAll: "Все", rtFltProxy: "Через VPN", rtFltDirect: "Напрямую", rtFltDrop: "Блок", rtFltOff: "Выключены", rtFltDevs: "С устройствами", rtFltExtra: "С портами", rtHits: "Соединений по этому правилу сейчас: {n}",
     rtColDevices: "Устройства", rtAllDevices: "Все устройства", rtNDevices: "{n} устр.", rtDevicesOf: "Устройства правила «{name}»",
@@ -404,7 +403,8 @@ const I18N = {
     grpMakePrimary: "Сделать основной", grpDeleteGroup: "Удалить группу",
     foNoteGroup: "Основной — группа «{name}»: переключение по списку приоритета не выполняется, участников группа проверяет и выводит из маршрута сама.",
     netTitle: "Сеть", netGateway: "Режим шлюза", netLan: "LAN-интерфейс", netKill: "Kill switch", netIPv6: "IPv6 в туннеле", netTable: "Таблица маршрутов",
-    toolBackupDone: "Копия сохранена", netInbound: "Доступ к домашней сети", netInHint: "Включите, если заходите через этот VPN на устройства и подсети дома. Они увидят адрес контейнера, а сервер VPN сможет открывать их и эту консоль. Выключено: из туннеля проходят только ответы на ваши соединения.", netInLocked: "Задано для всех туннелей переменной AWG_TUNNEL_INBOUND.", netInOn: "{name}: доступ к домашней сети открыт.", netInOff: "{name}: доступ к домашней сети закрыт.", netInet: "Интернет через мой дом", netInetHint: "Клиенты этого VPN смогут выходить в интернет с вашего домашнего адреса. Выключено: им доступны только домашние сети.", netInetOn: "{name}: выход в интернет через дом открыт.", netInetOff: "{name}: выход в интернет через дом закрыт.", netInetToo: "(и интернет)", netInTitle: "Доступ через туннель", netInNone: "закрыт для всех туннелей", netInAll: "открыт для всех туннелей", sumInbound: "Соединения из туннеля не закрыты", sumInFail: "Доступ через туннель может не работать",
+    toolBackupDone: "Копия сохранена", netInbound: "Домашняя сеть", netInHint: "Устройства и подсети дома. Они увидят адрес контейнера.", netInLocked: "Задано для всех туннелей переменной AWG_TUNNEL_INBOUND.", netInOn: "{name}: доступ открыт.", netInOff: "{name}: доступ закрыт.", netInet: "Интернет через мой дом", netInetHint: "Клиенты этого VPN смогут выходить в интернет с вашего домашнего адреса. Нужна «Домашняя сеть».", netInetToo: "(и интернет)", bkPass: "Пароль копии", bkPassHint: "Не короче 10 символов. Понадобится при восстановлении.", bkPass2: "Пароль копии ещё раз", bkMe: "Пароль от консоли", bkMeHint: "Подтверждает, что копию скачиваете вы.", bkShort: "Пароль копии короче 10 символов", bkSealed: "Копия зашифрована, создана {at}, версия {v}.", bkOpen: "Копия без шифрования, создана {at}, версия {v}.", bkAny: "Старые копии без шифрования тоже подходят.", bkOther: "Другой файл", netInLead: "Что открыто тем, кто приходит из этого VPN: серверу и его клиентам. Когда всё выключено, проходят только ответы на ваши соединения.", netCon: "Эта консоль и DNS контейнера", netConHint: "Выключено: по адресу контейнера из туннеля ничего не открывается. Если вы сейчас вошли через этот туннель, связь прервётся.", whyBusy: "Проверяю путь: DNS, правила, список на роутере, туннель, сайт. До минуты.", whyT_dns: "DNS", whyT_rule: "Правило", whyT_list: "Список на роутере", whyT_tunnel: "Туннель", whyT_site: "Сайт", whyT_device: "Устройство", whyOk: "{q}: сайт отвечает, путь в порядке. Если на устройстве он не открывается, причина в самом устройстве или его DNS.", whyPart: "{q}: ошибок на пути не найдено, но сайт проверить не удалось.", whySoft: "Путь есть, но с оговоркой, она отмечена ниже.", whyBad_dns: "Обрывается на DNS: контейнер не узнал адрес сайта.", whyBad_rule: "Обрывается на правилах.", whyBad_list: "Обрывается на роутере: он не отправит этот адрес в контейнер.", whyBad_tunnel: "Обрывается на туннеле: он не работает.", whyBad_site: "Туннель работает, но сайт через него не открывается. Попробуйте другой сервер.", whyBad_direct: "Сайт идёт мимо VPN и напрямую не открывается. Возможно, его блокирует провайдер: добавьте правило.", why_dnsIP: "Проверяется адрес, имя узнавать не нужно.", why_dnsOff: "DNS контейнера выключен: адрес сайта узнать нечем, проверены только правила.", why_dnsErr: "Серверы DNS не ответили: {err}.", why_dnsNone: "Такого имени нет или у него нет адресов.", why_dnsOk: "Адрес найден: {ip} (всего {n}).", why_ruleDrop: "Заблокирован правилом {rule}.", why_ruleDirect: "Мимо VPN: {rule}.", why_ruleOff: "Правила выключены: через VPN идёт всё.", why_ruleProxy: "Через VPN: {rule}.", why_ruleNoIP: "Имя подходит под правило {rule}, но адреса {ip} контейнер ещё не знает и пропустит мимо VPN. Помогает список с IP-адресами или DNS через контейнер.", why_listOff: "Контейнер не ведёт список на роутере: туда приходит весь трафик или список задан вручную.", why_listErr: "Роутер не ответил: {err}", why_listOk: "{ip} есть в списке {list}.", why_listPart: "В списке {list} только часть адресов сайта: {n} из {all}. Иногда он будет открываться мимо VPN.", why_listFill: "{ip} ещё нет в списке {list}: он загружается, {a} из {b}.", why_listLimit: "{ip} нет в списке {list}: {dropped} сетей не вошли в предел {limit}.", why_listNo: "{ip} нет в списке {list}. Нажмите «Синхронизировать» на странице RouterOS.", why_listBGP: "BGP работает, роутеру передано сетей: {n}.", why_listBGPDown: "Соединения BGP с роутером нет.", why_tunOk: "{name} работает{hsago}.", whyHs: ", сервер ответил {s} с назад", why_tunBlocked: "{name} не работает, kill switch не выпускает трафик мимо VPN.", why_tunNone: "{name} не работает, трафик пойдёт мимо VPN.", why_tunErr: "{name} не отвечает: {err}.", why_tunUnknown: "{name} поднят, но ещё не проверен.", whyVia: "Через {name}", whyDirect: "Напрямую", why_siteUDP: "По UDP проверить нельзя: сайт не обязан отвечать.", why_siteFail: "{via}: {ip}, порт {port}, не отвечает.", why_siteRefused: "{via}: {ip} отвечает, но порт {port} закрыт.", why_siteOpen: "{via}: порт {port} открыт, {ms} мс.", why_siteCert: "{via}: отвечает чужой сертификат. Соединение подменяют или сайт настроен неверно.", why_siteCut: "{via}: соединение есть, но обрывается при включении шифрования. Так обычно выглядит блокировка.", why_siteOk: "{via}: отвечает за {ms} мс, сертификат верный.", why_devYes: "Сейчас соединений с сайтом: {n} ({who}).", why_devNo: "Соединений с этим сайтом через контейнер сейчас нет. Откройте его на устройстве и повторите.", whyFixDns: "Настроить DNS", whyFixRules: "Открыть правила", whyFixRouter: "Открыть RouterOS", whyFixTun: "Открыть туннели", whyRules: "Как выбрано правило", whyRulesH: "Порядок проверки правил, для тех, кому нужны подробности", repTitle: "Отчёт для разбора", repHint: "Один текстовый файл вместо десятка снимков. Собирается в вашем браузере, контейнер его никуда не отправляет.", repShow: "Посмотреть", repClose: "Скрыть", repGet: "Скачать", repDone: "Отчёт сохранён", repHide: "Скрыть адреса и сайты", repHideHint: "Адреса серверов, домашние подсети и сайты из правил заменяются метками: сервер-1, сеть-1, сайт-1. Названия туннелей и правил остаются.", repIn: "Войдёт", repInV: "Версии, туннели, правила, роутер", repLog: "Журнал", repLogV: "Последние 300 строк", repNever: "Не войдёт", repNeverV: "Ключи, пароли, токены, ссылки", rep_server: "сервер", rep_net: "сеть", rep_addr: "адрес", rep_site: "сайт", repS_net: "сеть", repS_tun: "туннели", repS_rules: "правила", repS_ros: "роутер", repS_log: "журнал", repFail: "не получено", repUp: "запущен", repDown: "остановлен", repServer: "профиль-сервер", repNoHs: "нет рукопожатия",
+    netInTitle: "Доступ через туннель", netInNone: "закрыт для всех туннелей", netInAll: "открыт для всех туннелей", sumInbound: "Соединения из туннеля не закрыты", sumInFail: "Доступ через туннель может не работать",
     netKillErr: "не включён", netOn: "включён", netOff: "выключен", netHint: "Задаётся переменными AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH и AWG_ENABLE_IPV6. При kill switch трафик LAN без туннеля отбрасывается.",
     aboutTitle: "О контейнере", aboutUser: "Администратор",
     aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
@@ -426,11 +426,10 @@ const I18N = {
     toolExtraEmpty: "No sets.", toolExtraAdd: "Add set", 
     toolExtraHint: "In rules write the category with the tag: {ex}:{tag}:category.", toolKind: "Type", toolTag: "tag", toolCats: "{n} cat.", toolNotLoaded: "not downloaded",
     toolDevice: "Device", toolAnyDevice: "Any device", toolPort: "Port",
-    toolByRule: "by rule \"{name}\" ({by})",
     toolExport: "Export rules", toolImport: "Import rules", toolImported: "Rules from the file are loaded into the editor. Check and save them.", toolTooBig: "The file is larger than 64 KB.",
-    toolBackupWarn: "The backup holds profile private keys, subscription links, the router password and the notification token or address. Keep it like a password.",
+    toolBackupWarn: "The file holds tunnel keys and passwords, so it is encrypted. Only the backup password opens it: a forgotten one cannot be recovered.",
     toolBackupGet: "Download backup", toolRestoreTitle: "Restore", toolRestoreSub: "Replaces profiles and all settings with the backup. The administrator login and password stay as they are. Tunnels restart.",
-    toolRestoreFile: "Backup file (.json)", toolRestore: "Restore", toolRestored: "Backup restored.", toolPickFile: "Choose a backup file.", toolNotBackup: "This is not a backup file.", ovTunnels: "Tunnels and groups", ovRules: "Routing rules", ovAllRules: "All rules", 
+    toolRestoreFile: "Backup file", toolRestore: "Restore", toolRestored: "Backup restored.", toolNotBackup: "This is not a backup file.", ovTunnels: "Tunnels and groups", ovRules: "Routing rules", ovAllRules: "All rules", 
     ovNoRules: "No connections by rules right now.", ovBalance: "balance", ovOrdered: "ordered", 
     monWin15: "15 minutes", monWin60: "1 hour", monPeak: "peak", 
     ovLoad: "Load", ovCpu: "CPU", ovMemSys: "System RAM", ovMemCt: "Container RAM", ovLoadHint: "CPU and memory of the kernel shared by the container and the host (on MikroTik, the router).",
@@ -467,7 +466,7 @@ const I18N = {
     foInterval1: "Check", foTuneSum: "Check every {a} s, failure after {b} misses, pause {c} s", grpNameHint: "Used in rules as PROXY@{name}.", grpHashNow: "Connections are distributed {v}.",
     geoCustom: "Custom links", 
     polGeoEvery1: "Update the databases",
-    uHours: "h", traceHint: "Shows which rule and which exit an address takes. No traffic is sent.", mapHint: "Which device goes where, by which rule and through which tunnel.", mapVpn: "Through VPN",
+    uHours: "h", traceHint: "Enter a site or an IP: the container walks the whole path, contacts the site and names the place where it breaks.", mapHint: "Which device goes where, by which rule and through which tunnel.", mapVpn: "Through VPN",
     mapIdle: "Show idle", mapSummary: "Now", mapPick: "Select a card to see its path and connections.", mapLegend: "Line width is the number of connections; colour is the exit: amber through the VPN, green direct, red blocked.",
     mapGroup: "tunnel group", mapFiltered: "Only: {name}", mapName: "Name this device",
     rosNotLinked: "The router is not connected", rosNotLinkedHint: "The container does not send address lists to the router. Set the REST API access and the sync mode.", rosGoConnect: "Connect the router", rosConnect: "Connection",
@@ -625,7 +624,7 @@ const I18N = {
     dnsLocalLabel: "Ask the router", dnsLocalNote: "Domains separated by commas. Empty: the router is not asked.",
     polProxyDNS: "DNS through VPN", polDirectDNS: "DNS bypassing VPN",
     polSaved: "Rules saved.", polSavedWarn: "Rules saved, but:",
-    polTestLabel: "Domain or IP address", polTestBtn: "Test", polBy: "rule",
+    polTestLabel: "Site or IP", polTestBtn: "Test", 
     // routing editor
     rtAdd: "Add service", rtSearch: "Search rules", rtFltAll: "All", rtFltProxy: "Via VPN", rtFltDirect: "Direct", rtFltDrop: "Blocked", rtFltOff: "Off", rtFltDevs: "With devices", rtFltExtra: "With ports", rtHits: "Connections by this rule right now: {n}",
     rtColDevices: "Devices", rtAllDevices: "All devices", rtNDevices: "{n} dev.", rtDevicesOf: "Devices of rule \"{name}\"",
@@ -713,7 +712,8 @@ const I18N = {
     grpMakePrimary: "Make primary", grpDeleteGroup: "Delete group",
     foNoteGroup: "The primary is the group \"{name}\": the priority list is not used for switching, the group checks its members and drops failed ones from the route itself.",
     netTitle: "Network", netGateway: "Gateway mode", netLan: "LAN interface", netKill: "Kill switch", netIPv6: "IPv6 in the tunnel", netTable: "Routing table",
-    toolBackupDone: "Backup saved", netInbound: "Access to the home network", netInHint: "Turn on if you reach devices and subnets at home through this VPN. They will see the container address, and the VPN server can open them and this console too. Off: only replies to your own connections pass.", netInLocked: "Set for all tunnels by the AWG_TUNNEL_INBOUND variable.", netInOn: "{name}: access to the home network is open.", netInOff: "{name}: access to the home network is closed.", netInet: "Internet through my home", netInetHint: "Clients of this VPN can go online from your home address. Off: only home networks are open to them.", netInetOn: "{name}: internet through home is open.", netInetOff: "{name}: internet through home is closed.", netInetToo: "(and internet)", netInTitle: "Access through the tunnel", netInNone: "closed for all tunnels", netInAll: "open for all tunnels", sumInbound: "Connections from the tunnel are not blocked", sumInFail: "Access through the tunnel may not work",
+    toolBackupDone: "Backup saved", netInbound: "Home network", netInHint: "Devices and subnets at home. They will see the container address.", netInLocked: "Set for all tunnels by the AWG_TUNNEL_INBOUND variable.", netInOn: "{name}: access is open.", netInOff: "{name}: access is closed.", netInet: "Internet through my home", netInetHint: "Clients of this VPN can go online from your home address. Needs “Home network”.", netInetToo: "(and internet)", bkPass: "Backup password", bkPassHint: "At least 10 characters. You will need it to restore.", bkPass2: "Backup password again", bkMe: "Console password", bkMeHint: "Confirms that it is you.", bkShort: "The backup password is shorter than 10 characters", bkSealed: "The backup is encrypted, made {at}, version {v}.", bkOpen: "The backup is not encrypted, made {at}, version {v}.", bkAny: "Older backups without encryption also work.", bkOther: "Another file", netInLead: "What is open to those who come from this VPN: the server and its clients. With everything off, only replies to your own connections pass.", netCon: "This console and the container DNS", netConHint: "Off: nothing opens at the container address from the tunnel. If you are signed in through this tunnel now, you will lose the connection.", whyBusy: "Checking the path: DNS, rules, the router list, the tunnel, the site. Up to a minute.", whyT_dns: "DNS", whyT_rule: "Rule", whyT_list: "Router list", whyT_tunnel: "Tunnel", whyT_site: "Site", whyT_device: "Device", whyOk: "{q}: the site answers and the path is fine. If it does not open on a device, the cause is the device or its DNS.", whyPart: "{q}: no errors on the path, but the site itself could not be checked.", whySoft: "The path exists, with a reservation marked below.", whyBad_dns: "It breaks at DNS: the container could not find the site address.", whyBad_rule: "It breaks at the rules.", whyBad_list: "It breaks at the router: it will not send this address to the container.", whyBad_tunnel: "It breaks at the tunnel: it is not working.", whyBad_site: "The tunnel works, but the site does not open through it. Try another server.", whyBad_direct: "The site bypasses the VPN and does not open directly. Your provider may be blocking it: add a rule.", why_dnsIP: "An address is checked, no name lookup is needed.", why_dnsOff: "The container DNS is off: there is no way to find the address, only the rules are checked.", why_dnsErr: "DNS servers did not answer: {err}.", why_dnsNone: "No such name, or it has no addresses.", why_dnsOk: "Address found: {ip} ({n} in total).", why_ruleDrop: "Blocked by rule {rule}.", why_ruleDirect: "Bypasses the VPN: {rule}.", why_ruleOff: "Rules are off: everything goes through the VPN.", why_ruleProxy: "Through the VPN: {rule}.", why_ruleNoIP: "The name matches rule {rule}, but the container does not know address {ip} yet and will let it bypass the VPN. A list with IP addresses or DNS through the container helps.", why_listOff: "The container does not keep a list on the router: all traffic comes in, or the list is kept by hand.", why_listErr: "The router did not answer: {err}", why_listOk: "{ip} is in list {list}.", why_listPart: "List {list} has only some of the site addresses: {n} of {all}. Sometimes it will open without the VPN.", why_listFill: "{ip} is not in list {list} yet: it is loading, {a} of {b}.", why_listLimit: "{ip} is not in list {list}: {dropped} networks are over the limit of {limit}.", why_listNo: "{ip} is not in list {list}. Press “Sync now” on the RouterOS page.", why_listBGP: "BGP is up, networks announced to the router: {n}.", why_listBGPDown: "There is no BGP session with the router.", why_tunOk: "{name} works{hsago}.", whyHs: ", the server answered {s}s ago", why_tunBlocked: "{name} is not working, the kill switch keeps traffic from bypassing the VPN.", why_tunNone: "{name} is not working, traffic will bypass the VPN.", why_tunErr: "{name} does not answer: {err}.", why_tunUnknown: "{name} is up but not checked yet.", whyVia: "Through {name}", whyDirect: "Directly", why_siteUDP: "UDP cannot be checked: a site does not have to answer.", why_siteFail: "{via}: {ip}, port {port}, does not answer.", why_siteRefused: "{via}: {ip} answers, but port {port} is closed.", why_siteOpen: "{via}: port {port} is open, {ms} ms.", why_siteCert: "{via}: a foreign certificate answers. The connection is intercepted or the site is misconfigured.", why_siteCut: "{via}: it connects, but breaks when encryption starts. This is what blocking usually looks like.", why_siteOk: "{via}: answers in {ms} ms, the certificate is valid.", why_devYes: "Connections to the site now: {n} ({who}).", why_devNo: "No connections to this site through the container now. Open it on the device and try again.", whyFixDns: "DNS settings", whyFixRules: "Open the rules", whyFixRouter: "Open RouterOS", whyFixTun: "Open the tunnels", whyRules: "How the rule was chosen", whyRulesH: "The order of rule checks, for those who need details", repTitle: "Troubleshooting report", repHint: "One text file instead of a dozen screenshots. It is built in your browser, the container does not send it anywhere.", repShow: "View", repClose: "Hide", repGet: "Download", repDone: "Report saved", repHide: "Hide addresses and sites", repHideHint: "Server addresses, home subnets and sites from the rules become labels: server-1, net-1, site-1. Tunnel and rule names stay.", repIn: "Included", repInV: "Versions, tunnels, rules, router", repLog: "Log", repLogV: "The last 300 lines", repNever: "Left out", repNeverV: "Keys, passwords, tokens, links", rep_server: "server", rep_net: "net", rep_addr: "addr", rep_site: "site", repS_net: "network", repS_tun: "tunnels", repS_rules: "rules", repS_ros: "router", repS_log: "log", repFail: "not received", repUp: "up", repDown: "stopped", repServer: "server profile", repNoHs: "no handshake",
+    netInTitle: "Access through the tunnel", netInNone: "closed for all tunnels", netInAll: "open for all tunnels", sumInbound: "Connections from the tunnel are not blocked", sumInFail: "Access through the tunnel may not work",
     netKillErr: "not active", netOn: "on", netOff: "off", netHint: "Set by AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH and AWG_ENABLE_IPV6. With the kill switch on, LAN traffic is dropped while no tunnel is up.",
     aboutTitle: "About the container", aboutUser: "Administrator",
     aboutTls: "Connection", tlsOk: "protected by TLS", tlsNo: "no TLS: do not expose this port to a network", 
@@ -1558,15 +1558,22 @@ function tabOverview(p) {
         h("td", { class: "mono", "data-label": t("peerAllowed") }, (x.allowed_ips || []).join(", ") || "—"))))))) : null);
 }
 
-// Доступ из туннеля к домашней сети: у каждого клиентского туннеля свой.
+// Что открыто тем, кто приходит из туннеля: у каждого клиентского туннеля своё.
 function inboundPanel(p) {
   const n = (S.data && S.data.network) || {};
   if (!n.gateway || p.server || !p.summary) return null;
-  const hint = p.inbound_error ? t(p.inbound ? "sumInFail" : "sumInbound") + ": " + p.inbound_error : n.inbound_locked ? t("netInLocked") : t("netInHint");
-  const put = (allowed, internet, msg) => act(() => api("PUT", "/api/profiles/" + encodeURIComponent(p.name) + "/inbound", { allowed, internet }), t(msg, { name: p.name }));
+  // Пока запрос идёт, переключатели закрыты: второй щелчок подряд потерялся бы.
+  const put = (what, on) => {
+    const done = act(() => api("PUT", "/api/profiles/" + encodeURIComponent(p.name) + "/inbound", { allowed: p.inbound, console: p.inbound_console, internet: p.inbound_net, ...what }), t(on ? "netInOn" : "netInOff", { name: p.name }));
+    for (const x of document.querySelectorAll("#pf-in,#pf-con,#pf-inet")) x.disabled = true;
+    done.then(() => { if (onPage("profile")) renderMain(); });
+  };
   const o = { "data-nodirty": "", disabled: n.inbound_locked || S.busy };
-  return panel({ title: t("netInTitle") }, rows(null, row("pf-in", t("netInbound"), hint, sw("pf-in", p.inbound, (on) => put(on, false, on ? "netInOn" : "netInOff"), o)),
-    p.inbound && row("pf-inet", t("netInet"), t("netInetHint"), sw("pf-inet", p.inbound_net, (on) => put(true, on, on ? "netInetOn" : "netInetOff"), o))));
+  return panel({ title: t("netInTitle"), hint: t("netInLead") },
+    p.inbound_error && note("warn", t("sumInFail") + ": " + p.inbound_error), n.inbound_locked && note("info", t("netInLocked")),
+    rows(null, row("pf-in", t("netInbound"), t("netInHint"), sw("pf-in", p.inbound, (on) => put(on ? { allowed: true } : { allowed: false, internet: false }, on), o)),
+      row("pf-con", t("netCon"), t("netConHint"), sw("pf-con", p.inbound_console, (on) => put({ console: on }, on), o)),
+      row("pf-inet", t("netInet"), t("netInetHint"), sw("pf-inet", p.inbound_net, (on) => put({ internet: on }, on), { ...o, disabled: o.disabled || !p.inbound }))));
 }
 
 function tabConfig(p) {
@@ -1648,6 +1655,63 @@ function pageNew() {
       h("div", { class: "actions form-actions" }, h("a", { class: "btn btn-secondary", href: "#/profiles" }, t("rtCancel")), h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("plus", 16), t("create"))))));
 }
 
+/* Отчёт для разбора собирается в браузере из того, что консоль и так показывает: ключей и паролей в этих
+   ответах нет. Поверх этого вырезается всё, что похоже на секрет, а при включённом «Скрыть» — адреса и сайты. */
+const REP_KEEP = /(^|\.)(github\.com|githubusercontent\.com|ghcr\.io|opencck\.org|antifilter\.(download|network)|antifilter-download|cloudflare-dns\.com|dns\.google|quad9\.net|adguard-dns\.com|dot\.dns\.yandex\.net)$/;
+const REP_FILE = /\.(rsc|dat|cats|cache|conf|json|js|css|go|log|txt|tmp|key|npk|tar|yaml)$/;
+function reportClean(text, servers, hide) {
+  text = text.replace(/\b\d{5,}:[A-Za-z0-9_-]{20,}/g, "[token]").replace(/sha256(\/\/|:)[A-Za-z0-9+\/=]{20,}/g, "[fingerprint]")
+    .replace(/(https?:\/\/)([^\s"'<>\/?#]+)[^\s"'<>]*/g, (_, p, host) => p + host.replace(/^.*@/, "") + "/…")
+    .replace(/[A-Za-z0-9+\/]{42,}={0,2}/g, "[key]").replace(/\b[0-9a-f]{32,}\b/gi, "[hex]").replace(/((?:password|token|pass|secret)["']?\s*[=:]\s*)("[^"]*"|\S+)/gi, "$1[hidden]");
+  if (!hide) return text;
+  const seen = {}, count = {};
+  const label = (kind, v) => seen[kind + v] || (seen[kind + v] = t("rep_" + kind) + "-" + (count[kind] = (count[kind] || 0) + 1));
+  const isServer = (v) => servers.includes(v.toLowerCase());
+  const local = (v) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd])/i.test(v);
+  return text.replace(/(?<![\w.:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:%\w+)?(?:\/\d{1,3})?(?![\w:])/gi, (v) => (/^\d{1,2}:\d\d:\d\d$/.test(v) || !/::|(:.*){5}/.test(v) || /^::1?(\/\d+)?$/.test(v) ? v : isServer(v) ? label("server", v) : label(local(v) ? "net" : "addr", v)))
+    .replace(/(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3})(\/\d{1,2})?(?![\w.]*\w)/g, (v, ip) => (/^(0\.0\.0\.0|127\.)/.test(ip) ? v : isServer(ip) ? label("server", ip) : label(local(ip) ? "net" : "addr", v)))
+    .replace(/(?<![\w.-])(?:[a-zа-я0-9_](?:[a-zа-я0-9_-]*[a-zа-я0-9_])?\.)+[a-zа-я][a-zа-я0-9-]*[a-zа-я0-9](?![\w-])/gi, (v) => { const x = v.toLowerCase(); return REP_KEEP.test(x) || REP_FILE.test(x) ? v : isServer(x) ? label("server", x) : label("site", x); });
+}
+async function reportText(hide) {
+  const get = (u) => api("GET", u).catch((e) => ({ failed: e.message }));
+  const [st, pol, ros, mon, log, fo] = await Promise.all(["/api/status", "/api/policy", "/api/router", "/api/monitor?window=300", "/api/log?limit=5000", "/api/failover"].map(get));
+  const out = [], sec = (k) => out.push("", "[" + t("repS_" + k) + "]"), line = (...x) => out.push(x.filter((v) => v != null && v !== "" && v !== false).join("    ")), servers = [];
+  const host = mon.host || {}, rt = host.router, net = st.network || {}, yes = (v) => t(v ? "netOn" : "netOff"), bad = (x) => x && x.failed && line(t("repFail") + ": " + x.failed);
+  line("awg31 " + (st.version || "?") + ", " + (host.goarch || "?") + (rt ? ", RouterOS " + rt.version + ", " + (rt.model || "") : ""), new Date().toISOString());
+  line((navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/\d+/) || [""])[0], lang);
+  sec("net"); bad(st); line(t("netGateway") + ": " + yes(net.gateway), "LAN: " + (net.lan_iface || "—"), "kill switch: " + yes(net.kill_switch), "IPv6: " + yes(net.ipv6), net.error);
+  sec("tun");
+  for (const p of st.profiles || []) {
+    const a = agg(p), h1 = ((fo.tunnels || (fo.status || {}).tunnels || []).find((x) => x.name === p.name)) || {}, eps = (p.summary && p.summary.endpoints) || [];
+    for (const e of eps.concat(a.peers.map((x) => x.endpoint || ""))) { const m = /^\[?(.+?)\]?:\d+$/.exec(e); if (m) servers.push(m[1].toLowerCase()); }
+    line(p.name, t(p.up ? "repUp" : "repDown"), p.primary && t("primary"), p.server && t("repServer"), eps.join(", "), p.up && (a.hs ? t("peerHandshake") + ": " + fmtAgo(a.hs) : t("repNoHs")), p.ping_ms ? p.ping_ms + " ms" : null, h1.state && h1.state !== "healthy" && h1.state + " " + (h1.reason || ""), p.error, p.inbound_error,
+      "in: " + (["inbound", "inbound_console", "inbound_net"].filter((k) => p[k]).map((k) => k.slice(8) || "home").join("+").replace(/_/g, "") || "—"), p.subscription && (p.subscription.last_error || "sub ok"));
+  }
+  sec("rules"); bad(pol);
+  if (pol.settings) {
+    const s = pol.settings, x = pol.stats || {};
+    line(yes(s.enabled), t("polDefault") + ": " + s.default_action, t("ovRulesT") + ": " + (x.rules || 0), t("cnRoutes") + ": " + (x.routes || 0), t("polLearned") + ": " + (x.learned || 0), "DNS: " + yes(pol.dns), x.last_error);
+    out.push(...(s.rules || "").trim().split("\n"));
+    line("DNS VPN: " + s.proxy_dns, "DNS direct: " + s.direct_dns);
+    for (const k of ["proxy", "direct"]) for (const u of (pol.dns_status || {})[k] || []) line("  " + k, u.server, u.ok ? u.ms + " ms" : u.error || "—");
+    for (const g of pol.geo_sources || []) if (g.used || g.error) line(geoName(g.tag), t("geoUsed") + ": " + (g.used || 0), g.busy && "busy", g.error);
+  }
+  sec("ros"); bad(ros);
+  if (ros.settings) { const s = ros.settings, x = ros.status || {}; line(t("rosMode_" + s.mode), "list=" + s.address_list, "limit=" + s.static_limit, "static=" + (x.static || 0), "dynamic=" + (x.dynamic || 0), "dropped=" + (x.dropped || 0), x.fill && "fill=" + x.fill.done + "/" + x.fill.total, "BGP=" + ((x.bgp || {}).state || "—"), x.last_error); }
+  sec("log"); bad(log);
+  out.push(...(log.entries || []).slice(-300).map((e) => new Date(e.t || e.time || 0).toISOString().slice(5, 19) + " " + (e.level || "") + " " + e.text));
+  return reportClean(out.join("\n"), servers, hide) + "\n";
+}
+function reportPanel() {
+  const R = S.rep || (S.rep = { hide: true, text: "", open: false });
+  const make = async () => { S.busy = true; try { R.text = await reportText(R.hide); } finally { S.busy = false; } };
+  const show = async () => { if (R.open) R.open = false; else { await make(); R.open = true; } renderMain(); };
+  const get = async () => { await make(); saveFile("awg31-report-" + stamp() + ".txt", R.text, "text/plain"); say("ok", t("repDone")); renderMain(); };
+  return panel({ id: "report", title: t("repTitle"), hint: t("repHint"), actions: [h("button", { class: "btn btn-secondary", type: "button", id: "rep-show", disabled: S.busy, onclick: show }, icon("file", 16), t(R.open ? "repClose" : "repShow")), h("button", { class: "btn btn-primary", type: "button", id: "rep-get", disabled: S.busy, onclick: get }, icon("download", 16), t("repGet"))] },
+    rows(null, row("rep-hide", t("repHide"), t("repHideHint"), sw("rep-hide", R.hide, async (on) => { R.hide = on; if (R.open) { await make(); renderMain(); } }, { "data-nodirty": "" }))),
+    defs([t("repIn"), t("repInV")], [t("repLog"), t("repLogV")], [t("repNever"), t("repNeverV")]),
+    R.open && h("pre", { class: "code rep-text", id: "rep-text", tabindex: "0" }, R.text));
+}
 function pageMaintenance() {
   const n = (S.data && S.data.network) || {}, u = S.data && S.data.update, hs = (S.mon && S.mon.host) || {}, rt = hs.router;
   const onOff = (v) => (v ? t("netOn") : t("netOff"));
@@ -1660,7 +1724,7 @@ function pageMaintenance() {
       u && rows(null, row("up-on", t("upToggle"), u.locked ? t("upLocked") : t("upToggleHint"), sw("up-on", u.enabled, (on) => act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")), { "data-nodirty": "", disabled: u.locked || S.busy })))),
     panel({ title: t("netTitle"), hint: t("netHint"), actions: h("a", { class: "btn btn-secondary", href: "#/start" }, icon("wrench", 16), t("wzOpen")) }, defs([t("netGateway"), onOff(n.gateway)], [t("netLan"), n.lan_iface || "—"], [t("netKill"), n.error ? t("netKillErr") + ": " + n.error : onOff(n.kill_switch)],
       n.gateway && [t("netInbound"), ((x) => n.inbound_locked ? t(!x.length ? "netInNone" : n.inbound_all ? "netInFree" : "netInAll") : x.join(", ") || t("netInNone"))(profiles().filter((p) => p.inbound && !p.server).map((p) => p.name + (p.inbound_net && !n.inbound_locked ? " " + t("netInetToo") : "")))],
-      [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"])));
+      [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"])), reportPanel());
 }
 function pageAccess() {
   const cur = h("input", { id: "pw-cur", type: "password", autocomplete: "current-password" });
@@ -1676,30 +1740,43 @@ function pageAccess() {
       h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("key", 16), t("pwChange"))))));
 }
 function pageBackup() {
-  const file = h("input", { type: "file", accept: ".json,application/json", id: "bk-file", "data-nodirty": "", onchange: (e) => { S.restoreFile = e.target.files[0] || null; btn.disabled = !S.restoreFile; } });
-  const savePw = h("input", { type: "password", id: "bk-save-pw", autocomplete: "current-password", required: true, "data-nodirty": "" });
+  const B = S.bk || (S.bk = { p1: "", p2: "", me: "", rp: "", rme: "", file: null, info: null }), nd = { "data-nodirty": "" };
+  const pw = (id, key, auto) => h("input", { type: "password", id, value: B[key], autocomplete: auto || "new-password", ...nd, oninput: (e) => { B[key] = e.target.value; } });
   const save = () => act(async () => {
-    const data = await api("POST", "/api/backup", { password: savePw.value });
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
-    const a = h("a", { href: url, download: "awg31-backup-" + new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-") + ".json" });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    savePw.value = "";
+    if (B.p1.length < 10) throw new Error(t("bkShort"));
+    if (B.p1 !== B.p2) throw new Error(t("passwordsDiffer"));
+    const data = await api("POST", "/api/backup", { password: B.me, backup_password: B.p1 });
+    saveFile("awg31-backup-" + stamp() + ".json", JSON.stringify(data, null, 1), "application/json");
+    B.p1 = B.p2 = B.me = "";
   }, t("toolBackupDone"));
-  const pw = h("input", { type: "password", id: "bk-pw", autocomplete: "current-password", "data-nodirty": "" });
+  const file = h("input", { type: "file", accept: ".json,application/json", id: "bk-file", hidden: true, ...nd, onchange: async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    B.file = f.name; B.info = null;
+    try { const b = JSON.parse(await f.text()); if (b.format === "awg31-backup") B.info = b; } catch (_) { /* не JSON: скажем ниже */ }
+    if (!B.info) { B.file = null; say("error", t("toolNotBackup")); }
+    renderMain();
+  } });
   const restore = () => act(async () => {
-    if (!S.restoreFile) throw new Error(t("toolPickFile"));
-    let backup;
-    try { backup = JSON.parse(await S.restoreFile.text()); } catch (_) { throw new Error(t("toolNotBackup")); }
-    const r = await api("POST", "/api/backup/restore", { password: pw.value, backup });
-    S.restoreFile = null; S.pol = S.polEdit = S.dev = S.devEdit = S.grp = S.grpEdit = S.fo = S.foEdit = S.ros = S.rosEdit = S.nt = S.ntEdit = null;
+    const r = await api("POST", "/api/backup/restore", { password: B.rme, backup_password: B.rp, backup: B.info });
+    S.bk = null; S.pol = S.polEdit = S.dev = S.devEdit = S.grp = S.grpEdit = S.fo = S.foEdit = S.ros = S.rosEdit = S.nt = S.ntEdit = null;
     return r;
   }, t("toolRestored"));
-  const btn = h("button", { class: "btn btn-danger", type: "button", disabled: !S.restoreFile, onclick: restore }, icon("restart", 16), t("toolRestore"));
+  const i = B.info;
   return h("div", { class: "stack" }, sectionHead("backup"),
-    h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, panel({ title: t("bkMake"), hint: t("toolBackupWarn") }, rows(null, row("bk-save-pw", t("pwCurrent"), null, savePw)),
+    h("form", { ...nd, onsubmit: (e) => { e.preventDefault(); save(); } }, panel({ title: t("bkMake"), hint: t("toolBackupWarn") },
+      rows(null, row("bk-p1", t("bkPass"), t("bkPassHint"), pw("bk-p1", "p1")), row("bk-p2", t("bkPass2"), null, pw("bk-p2", "p2")), row("bk-me", t("bkMe"), t("bkMeHint"), pw("bk-me", "me", "current-password"))),
       h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("download", 16), t("toolBackupGet"))))),
-    panel({ title: t("toolRestoreTitle"), hint: t("toolRestoreSub") }, rows(null, row("bk-file", t("toolRestoreFile"), null, file), row("bk-pw", t("pwCurrent"), null, pw)), h("div", { class: "actions form-actions" }, btn)));
+    h("form", { ...nd, onsubmit: (e) => { e.preventDefault(); restore(); } }, panel({ title: t("toolRestoreTitle"), hint: t("toolRestoreSub") },
+      rows(null, row(null, t("toolRestoreFile"), i ? t(i.encrypted ? "bkSealed" : "bkOpen", { at: fmtDate(i.created), v: i.version }) : t("bkAny"),
+        h("div", { class: "actions" }, B.file && h("span", { class: "mono bk-name" }, B.file), file, h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => file.click() }, icon("upload", 16), t(B.file ? "bkOther" : "wzFile")))),
+        i && i.encrypted && row("bk-rp", t("bkPass"), null, pw("bk-rp", "rp", "off")), i && row("bk-rme", t("bkMe"), null, pw("bk-rme", "rme", "current-password"))),
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-danger", type: "submit", disabled: !i || S.busy }, icon("restart", 16), t("toolRestore"))))));
+}
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+function saveFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type })), a = h("a", { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 /* ---------- резервирование (Multi-Tunnel + failover) ---------- */
@@ -3038,28 +3115,48 @@ function listsExtra(ex, v, dirty) {
 }
 
 /* ---------- проверка маршрута ---------- */
+// «Почему не открывается»: контейнер проходит путь до сайта и называет место, где он обрывается.
+const WHY_FIX = { dnsErr: ["#/lists/dns", "whyFixDns"], ruleDrop: ["#/policy", "whyFixRules"], ruleNoIP: ["#/policy", "whyFixRules"], listLimit: ["#/router/sync", "rosOverBtn"], listNo: ["#/router/state", "whyFixRouter"], listErr: ["#/router/connect", "whyFixRouter"], listBGPDown: ["#/router/state", "whyFixRouter"],
+  tunBlocked: ["#/profiles", "whyFixTun"], tunNone: ["#/profiles", "whyFixTun"], tunErr: ["#/profiles", "whyFixTun"] };
+function whyView(r) {
+  const cs = r.checks || [], bad = cs.find((c) => c.state === "bad"), soft = cs.find((c) => c.state === "warn"), siteOk = cs.some((c) => c.id === "site" && c.state === "ok"), first = bad || soft;
+  const text = (c) => {
+    const a = { ...(c.args || {}) };
+    for (const k of ["dropped", "limit", "a", "b"]) if (a[k] != null) a[k] = fmtNum(a[k]);
+    a.name = a.name || t("exNone"); a.rule = a.rule ? "«" + a.rule + "»" : a.by === "default" ? t("monDefault") : a.by || "";
+    a.hsago = a.hs >= 0 ? t("whyHs", { s: a.hs }) : ""; a.via = a.via ? t("whyVia", { name: a.via }) : t("whyDirect");
+    return t("why_" + c.key, a);
+  };
+  const fix = (c) => { const f = c.state === "bad" && WHY_FIX[c.key]; return f && h("a", { class: "btn btn-secondary btn-small", href: f[0], onclick: () => { if (c.key === "listLimit") S.open = Object.assign(S.open || {}, { "ros-lim": true }); } }, t(f[1])); };
+  // сайт, пущенный мимо VPN, не отвечает: возможно, его режет провайдер
+  const direct = bad && bad.id === "site" && r.action === "DIRECT";
+  return h("div", { class: "why" },
+    note(bad ? "warn" : soft ? "info" : "ok", bad ? t("whyBad_" + (direct ? "direct" : bad.id)) : soft ? t("whySoft") : siteOk ? t("whyOk", { q: r.query }) : t("whyPart", { q: r.query })),
+    h("ul", { class: "wz-checks" }, cs.map((c) => h("li", { class: "is-" + c.state }, h("span", { class: "wz-ico" }, icon(c.state === "ok" ? "check" : c.state === "skip" ? "info" : "alert", 16)),
+      h("div", {}, h("b", {}, t("whyT_" + c.id)), h("p", { class: "hint" }, text(c))), c === first && direct ? h("a", { class: "btn btn-secondary btn-small", href: "#/policy" }, t("whyFixRules")) : fix(c)))),
+    more("why", t("whyRules"), t("whyRulesH"), traceView(r)));
+}
 function pageTrace() {
   if (!S.pol) loadPolicy(true);
   if (!S.dev) loadDevices(true);
   const devs = (S.dev && S.dev.devices) || [], inp = S.toolTestIn || (S.toolTestIn = { q: "", dev: "", port: "", proto: "tcp" }), tt = S.toolTest;
   const keep = (k) => (e) => { inp[k] = e.target.value; };
   const run = async () => {
-    const body = { query: inp.q };
-    if (inp.dev || inp.port) { body.src = inp.dev; body.port = parseInt(inp.port, 10) || 0; body.proto = inp.proto; }
-    try { S.toolTest = await api("POST", "/api/policy/test", body); } catch (e) { S.toolTest = { error: e.message }; }
+    if (S.whyBusy || !inp.q.trim()) return;
+    S.whyBusy = true; S.toolTest = null; renderMain();
+    try { S.toolTest = await api("POST", "/api/policy/why", { query: inp.q, src: inp.dev, port: parseInt(inp.port, 10) || 443, proto: inp.proto }); } catch (e) { S.toolTest = { error: e.message }; }
+    S.whyBusy = false;
     if (onPage("trace")) renderMain();
   };
-  const actLabel = (a) => (a ? t("polAct_" + String(a).toLowerCase()) : "—");
   return h("div", { class: "stack" }, sectionHead("trace"),
     panel({ hint: t("traceHint") }, h("form", { class: "trace-form", "data-nodirty": "", onsubmit: (e) => { e.preventDefault(); run(); } },
       h("div", { class: "field" }, h("label", { for: "tt-q" }, t("polTestLabel")), h("input", { id: "tt-q", type: "text", class: "mono", placeholder: "www.youtube.com / 77.88.8.8", spellcheck: "false", "data-nodirty": "", value: inp.q, oninput: keep("q") })),
       h("div", { class: "field" }, h("label", { for: "tt-dev" }, t("toolDevice")), h("select", { id: "tt-dev", "data-nodirty": "", onchange: keep("dev") }, h("option", { value: "" }, t("toolAnyDevice")), devs.map((d) => h("option", { value: "@" + d.id, selected: inp.dev === "@" + d.id }, d.name + " · " + d.addr)))),
       h("div", { class: "field" }, h("label", { for: "tt-port" }, t("toolPort")), h("input", { id: "tt-port", type: "number", min: "0", max: "65535", placeholder: "443", "data-nodirty": "", value: inp.port, oninput: keep("port") })),
       h("div", { class: "field" }, h("label", { for: "tt-proto" }, t("rtNet")), h("select", { id: "tt-proto", "data-nodirty": "", onchange: keep("proto") }, ["tcp", "udp"].map((x) => h("option", { value: x, selected: inp.proto === x }, x.toUpperCase())))),
-      h("button", { class: "btn btn-primary", type: "submit" }, icon("arrow", 16), t("polTestBtn"))),
-      tt && (tt.error ? note("error", tt.error)
-        : h("div", { class: "tool-result d-" + String(tt.action || "").toLowerCase() }, h("b", {}, tt.query), " → ", h("b", {}, actLabel(tt.action) + (tt.target ? " (" + tt.target + ")" : "")),
-          h("div", { class: "hint" }, tt.rule ? t("toolByRule", { name: tt.rule, by: tt.matched_by }) : t("polBy") + " " + (tt.matched_by === "default" ? t("monDefault") : tt.matched_by)), traceView(tt)))));
+      h("button", { class: "btn btn-primary", type: "submit", disabled: S.whyBusy }, icon("arrow", 16), t(S.whyBusy ? "wzWait" : "polTestBtn"))),
+      S.whyBusy && h("p", { class: "info-line", role: "status" }, h("i", { class: "wz-spin" }), h("span", {}, t("whyBusy"))),
+      tt && (tt.error ? note("error", tt.error) : whyView(tt))));
 }
 
 /* ---------- мониторинг ---------- */

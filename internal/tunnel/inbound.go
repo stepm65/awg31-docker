@@ -33,17 +33,17 @@ func (m *Manager) filterTools() []string {
 // blockInbound закрывает входящие соединения из туннеля name. Вызывается до awg-quick up: правило по
 // имени интерфейса действует с первого пакета. Туннель поднимается и при ошибке, но она видна в
 // журнале и в интерфейсе.
-func (m *Manager) blockInbound(ctx context.Context, name string) error {
+func (m *Manager) blockInbound(ctx context.Context, name string, chains ...string) error {
 	var first error
 	for _, tool := range m.filterTools() {
-		if err := m.blockInboundWith(ctx, tool, name); err != nil && first == nil {
+		if err := m.blockInboundWith(ctx, tool, name, chains); err != nil && first == nil {
 			first = err // второй протокол закрывается в любом случае
 		}
 	}
 	return first
 }
 
-func (m *Manager) blockInboundWith(ctx context.Context, tool, name string) error {
+func (m *Manager) blockInboundWith(ctx context.Context, tool, name string, chains []string) error {
 	run := func(args ...string) error {
 		_, err := m.r.Run(ctx, tool, append([]string{"-w"}, args...)...)
 		return err
@@ -58,7 +58,7 @@ func (m *Manager) blockInboundWith(ctx context.Context, tool, name string) error
 			if err := run("-A", inboundChain, "-p", "tcp", "--syn", "-j", "DROP"); err != nil {
 				return err
 			}
-			for _, chain := range []string{"INPUT", "FORWARD"} {
+			for _, chain := range chains {
 				if run("-C", chain, "-i", name, "-j", inboundChain) != nil {
 					if err := run("-I", chain, "1", "-i", name, "-j", inboundChain); err != nil {
 						return err
@@ -71,7 +71,7 @@ func (m *Manager) blockInboundWith(ctx context.Context, tool, name string) error
 			return err
 		}
 	}
-	for _, chain := range []string{"INPUT", "FORWARD"} {
+	for _, chain := range chains {
 		if run("-C", chain, "-i", name, "-j", inboundChain) == nil {
 			continue
 		}
@@ -134,9 +134,9 @@ func (m *Manager) unlimitInbound(ctx context.Context, name string) {
 }
 
 // unblockInbound убирает правила туннеля name (после awg-quick down).
-func (m *Manager) unblockInbound(ctx context.Context, name string) {
+func (m *Manager) unblockInbound(ctx context.Context, name string, chains ...string) {
 	for _, tool := range m.filterTools() {
-		for _, chain := range []string{"INPUT", "FORWARD"} {
+		for _, chain := range chains {
 			for i := 0; i < 4; i++ { // правило могло остаться и от прошлого запуска
 				if _, err := m.r.Run(ctx, tool, "-w", "-D", chain, "-i", name, "-j", inboundChain); err != nil {
 					break
@@ -216,17 +216,42 @@ func (m *Manager) families() []string {
 	return []string{"-4"}
 }
 
-// openInboundNoted открывает доступ к дому: сначала ограничение, потом путь для ответов. Результат —
-// в журнал и для интерфейса. open=false — ограничить не удалось, доступ остаётся закрытым.
-func (m *Manager) openInboundNoted(ctx context.Context, name string, table int) (open bool, err error) {
-	open, err = m.limitInbound(ctx, name)
-	if open {
-		if e := m.openInbound(ctx, name, table); e != nil {
-			err = e
+// applyInbound приводит правила туннеля name к настройке. INPUT — консоль и DNS контейнера, FORWARD —
+// домашняя сеть. Лишнее закрывается раньше, чем открывается разрешённое. Результат — в журнал и для
+// интерфейса.
+func (m *Manager) applyInbound(ctx context.Context, name string, table int) error {
+	home, console := m.InboundAllowed(name), m.InboundConsole(name)
+	var first error
+	keep := func(err error) {
+		if err != nil && first == nil {
+			first = err
 		}
 	}
-	m.noteInbound(err, "WARNING: tunnel %s: access to the LAN through the tunnel may not work: %s", name)
-	return open, err
+	if !console {
+		keep(m.blockInbound(ctx, name, "INPUT"))
+	}
+	if home { // без ограничения домашними сетями доступ не открывается
+		ok, err := m.limitInbound(ctx, name)
+		keep(err)
+		home = ok
+	}
+	if !home {
+		keep(m.blockInbound(ctx, name, "FORWARD"))
+		m.unlimitInbound(ctx, name)
+	}
+	if home || console {
+		keep(m.openInbound(ctx, name, table))
+	} else {
+		m.closeInbound(ctx, name, table)
+	}
+	if console {
+		m.unblockInbound(ctx, name, "INPUT")
+	}
+	if home {
+		m.unblockInbound(ctx, name, "FORWARD")
+	}
+	m.noteInbound(first, "WARNING: tunnel %s: access from the tunnel is not as configured: %s", name)
+	return first
 }
 
 func (m *Manager) noteInbound(err error, format, name string) {
@@ -244,20 +269,21 @@ func (m *Manager) noteInbound(err error, format, name string) {
 	}
 }
 
-// blockInboundNoted — blockInbound с записью результата в журнал и для интерфейса.
-func (m *Manager) blockInboundNoted(ctx context.Context, name string) error {
-	err := m.blockInbound(ctx, name)
-	m.noteInbound(err, "WARNING: tunnel %s: incoming connections from the tunnel are not blocked: %s", name)
-	return err
-}
-
-// InboundAllowed — из туннеля name разрешены новые соединения. Переменная окружения решает за все
+// InboundAllowed — из туннеля name открыта домашняя сеть. Переменная окружения решает за все
 // туннели сразу, иначе настройка у каждого своя.
 func (m *Manager) InboundAllowed(name string) bool {
 	if m.opts.InboundLocked || m.opts.Inbound == nil {
 		return m.opts.AllowInbound
 	}
 	return m.opts.Inbound(name)
+}
+
+// InboundConsole — из туннеля name открыты консоль и DNS контейнера.
+func (m *Manager) InboundConsole(name string) bool {
+	if m.opts.InboundLocked || m.opts.InboundCon == nil {
+		return m.InboundAllowed(name)
+	}
+	return m.opts.InboundCon(name)
 }
 
 // InboundInternet — из открытого туннеля name разрешён и выход в интернет через дом.
@@ -279,15 +305,5 @@ func (m *Manager) ApplyInbound(ctx context.Context, name string) error {
 	if !client || !m.opts.AutoRoute {
 		return nil
 	}
-	if m.InboundAllowed(name) {
-		open, err := m.openInboundNoted(ctx, name, table)
-		if open {
-			m.unblockInbound(ctx, name)
-		}
-		return err
-	}
-	err := m.blockInboundNoted(ctx, name)
-	m.closeInbound(ctx, name, table)
-	m.unlimitInbound(ctx, name)
-	return err
+	return m.applyInbound(ctx, name, table)
 }

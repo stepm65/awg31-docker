@@ -31,7 +31,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Disposition"), "awg31-backup-") || strings.Contains(string(raw), "pass_hash") {
+	if resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Disposition"), "awg31-backup-") || strings.Contains(string(openCopy(t, raw)), "pass_hash") {
 		t.Fatalf("%d %s\n%s", resp.StatusCode, resp.Header.Get("Content-Disposition"), raw)
 	}
 	// всё поменялось после копии
@@ -40,13 +40,13 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	_ = e.st.Update(func(s *store.State) error { s.Devices = nil; s.Policy = nil; return nil })
 
 	var backup json.RawMessage = raw
-	if code, _, _ := e.do("POST", "/api/backup/restore", map[string]any{"password": "wrong password!!", "backup": backup}, nil); code != http.StatusForbidden {
+	if code, _, _ := e.do("POST", "/api/backup/restore", map[string]any{"password": "wrong password!!", "backup_password": copyPassword, "backup": backup}, nil); code != http.StatusForbidden {
 		t.Fatalf("без пароля: %d", code)
 	}
-	if code, _, raw := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(`{"format":"x"}`)}, nil); code != http.StatusBadRequest {
+	if code, _, raw := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup_password": copyPassword, "backup": json.RawMessage(`{"format":"x"}`)}, nil); code != http.StatusBadRequest {
 		t.Fatalf("не копия: %d %s", code, raw)
 	}
-	code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": backup}, nil)
+	code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup_password": copyPassword, "backup": backup}, nil)
 	if code != 200 {
 		t.Fatalf("%d %s", code, body)
 	}
@@ -109,10 +109,10 @@ func TestBackupDoesNotCarryDeviceID(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != 200 || strings.Contains(string(raw), id) || strings.Contains(string(raw), "device") {
+	if resp.StatusCode != 200 || strings.Contains(string(openCopy(t, raw)), id) || strings.Contains(string(openCopy(t, raw)), `"device_id"`) {
 		t.Fatalf("в резервной копии не должно быть идентификатора устройства: %d %s", resp.StatusCode, raw)
 	}
-	code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(raw)}, nil)
+	code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup_password": copyPassword, "backup": json.RawMessage(raw)}, nil)
 	if code != 200 {
 		t.Fatalf("восстановление: %d %s", code, body)
 	}
@@ -122,7 +122,7 @@ func TestBackupDoesNotCarryDeviceID(t *testing.T) {
 }
 
 // Секреты на диске зашифрованы, ключ лежит отдельным файлом. Резервная копия
-// переносима: в ней секреты открытые (как и закрытые ключи туннелей), ключа в ней нет,
+// переносима: её защищает пароль копии, ключа контейнера в ней нет,
 // а после восстановления на диск они снова ложатся зашифрованными.
 func TestBackupCarriesSecretsButNotTheirKey(t *testing.T) {
 	e := policyEnv(t, true)
@@ -145,14 +145,17 @@ func TestBackupCarriesSecretsButNotTheirKey(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(raw), "router-secret-pass") || strings.Contains(string(raw), "enc:v1:") || strings.Contains(string(raw), strings.TrimSpace(string(key))) {
+	if strings.Contains(string(raw), "router-secret-pass") {
+		t.Fatalf("секрет в файле копии открытым текстом: %s", raw)
+	}
+	if in := string(openCopy(t, raw)); !strings.Contains(in, "router-secret-pass") || strings.Contains(in, "enc:v1:") || strings.Contains(in, strings.TrimSpace(string(key))) {
 		t.Fatalf("в копии секреты открытые и без ключа: %s", raw)
 	}
 	// на другом контейнере будет другой ключ: после восстановления секрет читается и лежит зашифрованным
 	if err := os.Remove(filepath.Join(e.st.Dir(), "secret.key")); err != nil {
 		t.Fatal(err)
 	}
-	code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup": json.RawMessage(raw)}, nil)
+	code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": "correct horse battery", "backup_password": copyPassword, "backup": json.RawMessage(raw)}, nil)
 	if code != 200 {
 		t.Fatalf("восстановление: %d %s", code, body)
 	}
@@ -162,5 +165,64 @@ func TestBackupCarriesSecretsButNotTheirKey(t *testing.T) {
 	disk, _ := os.ReadFile(filepath.Join(e.st.Dir(), "state.json"))
 	if strings.Contains(string(disk), "router-secret-pass") || !strings.Contains(string(disk), "enc:v1:") {
 		t.Fatalf("на диске после восстановления секрет зашифрован: %s", disk)
+	}
+}
+
+// Копия без пароля бесполезна, подмена видна, а прежние открытые копии восстанавливаются.
+func TestBackupIsSealed(t *testing.T) {
+	e := policyEnv(t, true)
+	e.setup()
+	_ = e.st.WriteProfile("main", goodConf())
+	const admin = "correct horse battery"
+	if code, _, _ := e.do("POST", "/api/backup", map[string]any{"password": admin, "backup_password": "short"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("короткий пароль копии: %d", code)
+	}
+	resp, err := e.backup(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if strings.Contains(string(raw), "PrivateKey") || !strings.Contains(string(raw), `"encrypted"`) {
+		t.Fatalf("копия открыта: %s", raw)
+	}
+	restore := func(raw []byte, pw string) (int, string) {
+		code, _, body := e.do("POST", "/api/backup/restore", map[string]any{"password": admin, "backup_password": pw, "backup": json.RawMessage(raw)}, nil)
+		return code, body
+	}
+	var s sealedBackup
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	change := func(fn func(*sealedBackup)) []byte {
+		c := s
+		x := *s.Sealed
+		c.Sealed = &x
+		fn(&c)
+		out, _ := json.Marshal(c)
+		return out
+	}
+	for name, c := range map[string]struct {
+		raw []byte
+		pw  string
+	}{
+		"без пароля":      {raw, ""},
+		"не тот пароль":   {raw, "another password"},
+		"другая версия":   {change(func(b *sealedBackup) { b.Version = "9.9.9" }), copyPassword},
+		"слабый ключ":     {change(func(b *sealedBackup) { b.Sealed.Iterations = 1 }), copyPassword},
+		"долгий ключ":     {change(func(b *sealedBackup) { b.Sealed.Iterations = 1 << 30 }), copyPassword},
+		"обрезана":        {change(func(b *sealedBackup) { b.Sealed.Data = b.Sealed.Data[:20] }), copyPassword},
+		"короткий nonce":  {change(func(b *sealedBackup) { b.Sealed.Nonce = []byte{1} }), copyPassword},
+		"неизвестный KDF": {change(func(b *sealedBackup) { b.Sealed.KDF = "md5" }), copyPassword},
+	} {
+		if code, body := restore(c.raw, c.pw); code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", name, code, body)
+		}
+	}
+	if code, body := restore(raw, copyPassword); code != 200 {
+		t.Fatalf("верный пароль: %d %s", code, body)
+	}
+	if code, body := restore(openCopy(t, raw), ""); code != 200 {
+		t.Fatalf("прежняя открытая копия: %d %s", code, body)
 	}
 }

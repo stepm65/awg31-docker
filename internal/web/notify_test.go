@@ -227,7 +227,8 @@ func TestNotifyBackupRoundTripAndValidation(t *testing.T) {
 	e := notifyEnv(t, &ntReceiver{})
 	e.setup()
 	_ = e.st.Update(func(s *store.State) error { s.Notify = good.State.Notify; return nil })
-	_, _, raw := e.do("POST", "/api/backup", map[string]any{"password": "correct horse battery"}, nil)
+	_, _, raw := e.do("POST", "/api/backup", map[string]any{"password": "correct horse battery", "backup_password": copyPassword}, nil)
+	raw = string(openCopy(t, []byte(raw)))
 	if !strings.Contains(raw, `"notify"`) || !strings.Contains(raw, "AAEhBP") {
 		t.Errorf("в резервной копии нет настроек уведомлений")
 	}

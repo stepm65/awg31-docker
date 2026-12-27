@@ -219,9 +219,13 @@ func (c *Client) do(ctx context.Context, method, path string, body any) ([]byte,
 	return data, nil
 }
 
-// Print читает записи: path вида /ip/firewall/address-list, query — фильтр «ключ=значение».
-func (c *Client) Print(ctx context.Context, path string, query map[string]string) ([]Row, error) {
+// Print читает записи: path вида /ip/firewall/address-list, query — фильтр «ключ=значение», only —
+// нужные поля (без них — все).
+func (c *Client) Print(ctx context.Context, path string, query map[string]string, only ...string) ([]Row, error) {
 	body := map[string]any{}
+	if len(only) > 0 {
+		body[".proplist"] = only
+	}
 	if len(query) > 0 {
 		// несколько условий RouterOS объединяет по «и»
 		var q []string

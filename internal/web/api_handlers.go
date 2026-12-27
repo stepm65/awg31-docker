@@ -43,7 +43,8 @@ type ProfileView struct {
 	// Inbound — из туннеля разрешены новые соединения к домашней сети; Server — профиль-сервер,
 	// к нему подключаются свои клиенты, и настройка к нему не относится.
 	Inbound      bool   `json:"inbound"`
-	InboundNet   bool   `json:"inbound_net"` // и интернет через дом
+	InboundCon   bool   `json:"inbound_console"` // консоль и DNS контейнера
+	InboundNet   bool   `json:"inbound_net"`     // и интернет через дом
 	InboundError string `json:"inbound_error,omitempty"`
 	Server       bool   `json:"server,omitempty"`
 	// PingMs — время ответа через туннель до PingVia (0 — замера нет).
@@ -110,7 +111,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 	}
 	for _, n := range names {
 		pv := ProfileView{Name: n, Autostart: st.Up[n], Primary: n == primary,
-			Inbound: s.cfg.Tunnels.InboundAllowed(n), InboundNet: s.cfg.Tunnels.InboundAllowed(n) && s.cfg.Tunnels.InboundInternet(n), InboundError: s.cfg.Tunnels.InboundError(n)}
+			Inbound: s.cfg.Tunnels.InboundAllowed(n), InboundCon: s.cfg.Tunnels.InboundConsole(n), InboundNet: s.cfg.Tunnels.InboundAllowed(n) && s.cfg.Tunnels.InboundInternet(n), InboundError: s.cfg.Tunnels.InboundError(n)}
 		if text, err := s.cfg.Store.ReadProfile(n); err == nil {
 			if cfg, err := conf.Parse(text); err == nil {
 				sum := cfg.Summary()
@@ -335,6 +336,8 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 	name := r.PathValue("name")
 	var body struct {
 		Allowed *bool `json:"allowed"`
+		// Console — открыть консоль и DNS контейнера; без поля остаётся как было
+		Console *bool `json:"console"`
 		// Internet — разрешить и выход в интернет через дом; без поля остаётся закрытым
 		Internet bool `json:"internet"`
 	}
@@ -364,7 +367,15 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 		return
 	}
 	allow, inet := *body.Allowed, *body.Allowed && body.Internet
+	console := s.cfg.Tunnels.InboundConsole(name)
+	if body.Console != nil {
+		console = *body.Console
+	}
 	if err := s.cfg.Store.Update(func(st *store.State) error {
+		if st.InboundCon == nil {
+			st.InboundCon = map[string]bool{}
+		}
+		st.InboundCon[name] = console
 		delete(st.InboundNet, name)
 		if !allow {
 			delete(st.Inbound, name)
@@ -385,7 +396,7 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.cfg.Logf("tunnel %s: new connections from the tunnel allowed=%v, internet through home=%v", name, allow, inet)
+	s.cfg.Logf("tunnel %s: new connections from the tunnel: home=%v, console=%v, internet through home=%v", name, allow, console, inet)
 	// Запрос мог прийти через сам туннель: начатое доводится до конца и при обрыве соединения.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 	defer cancel()
@@ -393,5 +404,5 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusInternalServerError, "настройка сохранена, но правила поставить не удалось: "+tunnel.Redact(err.Error()))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"allowed": allow, "internet": inet})
+	writeJSON(w, http.StatusOK, map[string]bool{"allowed": allow, "console": console, "internet": inet})
 }
