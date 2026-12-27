@@ -275,6 +275,15 @@ func TestInboundIsLimitedToHome(t *testing.T) {
 	if len(f.rules["iptables|FORWARD"]) != 0 {
 		t.Errorf("all: ограничения быть не должно: %v", f.rules)
 	}
+	// переключатель у туннеля действует сразу, в обе стороны
+	f, free := &filterRunner{}, false
+	m = up(Options{InboundNet: func(string) bool { return free }}, f)
+	for _, want := range []int{0, 1, 0} {
+		free = want == 0
+		if err := m.ApplyInbound(ctx, "wg0"); err != nil || len(f.rules["iptables|FORWARD"]) != want || len(f.rules["ip6tables|FORWARD"]) != want {
+			t.Errorf("интернет=%v: %v %v", free, err, f.rules["iptables|FORWARD"])
+		}
+	}
 	// ограничить нечем — доступ не открывается
 	f = &filterRunner{broken: true}
 	if m = up(Options{}, f); m.InboundError("wg0") == "" {

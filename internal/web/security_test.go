@@ -132,7 +132,8 @@ func TestRestoreValidatesAllSettings(t *testing.T) {
 func TestProfileInboundAPI(t *testing.T) {
 	var e *env
 	e = newEnvOpts(t, tunnel.Options{RunDir: t.TempDir(), AutoRoute: true, LanIface: "eth0",
-		Inbound: func(n string) bool { return e.st.Snapshot().Inbound[n] }})
+		Inbound:    func(n string) bool { return e.st.Snapshot().Inbound[n] },
+		InboundNet: func(n string) bool { return e.st.Snapshot().InboundNet[n] }})
 	put := func(name string, body map[string]any) int {
 		code, _, _ := e.do("PUT", "/api/profiles/"+name+"/inbound", body, nil)
 		return code
@@ -173,6 +174,18 @@ func TestProfileInboundAPI(t *testing.T) {
 		if code := put(c.p, c.b); code != c.code {
 			t.Errorf("%s: %d", name, code)
 		}
+	}
+	// интернет через дом — отдельно, и без доступа к дому его не бывает
+	inet := func() bool { s := e.st.Snapshot(); return s.InboundNet["home"] }
+	if code := put("home", map[string]any{"allowed": true, "internet": true}); code != 200 || !inet() {
+		t.Fatalf("интернет через дом: %d %v", code, inet())
+	}
+	if code := put("home", map[string]any{"allowed": false, "internet": true}); code != 200 || inet() || state() != "" {
+		t.Fatalf("закрытый туннель без интернета: %d %v", code, inet())
+	}
+	put("home", on)
+	if inet() {
+		t.Fatal("снова открытый туннель начинает без интернета")
 	}
 	// настройка входит в копию и возвращается вместе с ней
 	resp, err := e.backup("correct horse battery")

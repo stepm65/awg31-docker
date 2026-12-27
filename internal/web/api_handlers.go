@@ -43,6 +43,7 @@ type ProfileView struct {
 	// Inbound — из туннеля разрешены новые соединения к домашней сети; Server — профиль-сервер,
 	// к нему подключаются свои клиенты, и настройка к нему не относится.
 	Inbound      bool   `json:"inbound"`
+	InboundNet   bool   `json:"inbound_net"` // и интернет через дом
 	InboundError string `json:"inbound_error,omitempty"`
 	Server       bool   `json:"server,omitempty"`
 	// PingMs — время ответа через туннель до PingVia (0 — замера нет).
@@ -109,7 +110,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 	}
 	for _, n := range names {
 		pv := ProfileView{Name: n, Autostart: st.Up[n], Primary: n == primary,
-			Inbound: s.cfg.Tunnels.InboundAllowed(n), InboundError: s.cfg.Tunnels.InboundError(n)}
+			Inbound: s.cfg.Tunnels.InboundAllowed(n), InboundNet: s.cfg.Tunnels.InboundAllowed(n) && s.cfg.Tunnels.InboundInternet(n), InboundError: s.cfg.Tunnels.InboundError(n)}
 		if text, err := s.cfg.Store.ReadProfile(n); err == nil {
 			if cfg, err := conf.Parse(text); err == nil {
 				sum := cfg.Summary()
@@ -334,6 +335,8 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 	name := r.PathValue("name")
 	var body struct {
 		Allowed *bool `json:"allowed"`
+		// Internet — разрешить и выход в интернет через дом; без поля остаётся закрытым
+		Internet bool `json:"internet"`
 	}
 	if !decode(w, r, &body, 256) {
 		return
@@ -360,11 +363,18 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusConflict, "настройка действует только в режиме шлюза")
 		return
 	}
-	allow := *body.Allowed
+	allow, inet := *body.Allowed, *body.Allowed && body.Internet
 	if err := s.cfg.Store.Update(func(st *store.State) error {
+		delete(st.InboundNet, name)
 		if !allow {
 			delete(st.Inbound, name)
 			return nil
+		}
+		if inet {
+			if st.InboundNet == nil {
+				st.InboundNet = map[string]bool{}
+			}
+			st.InboundNet[name] = true
 		}
 		if st.Inbound == nil {
 			st.Inbound = map[string]bool{}
@@ -375,7 +385,7 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.cfg.Logf("tunnel %s: new connections from the tunnel allowed=%v", name, allow)
+	s.cfg.Logf("tunnel %s: new connections from the tunnel allowed=%v, internet through home=%v", name, allow, inet)
 	// Запрос мог прийти через сам туннель: начатое доводится до конца и при обрыве соединения.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 	defer cancel()
@@ -383,5 +393,5 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request, _ stri
 		writeErr(w, http.StatusInternalServerError, "настройка сохранена, но правила поставить не удалось: "+tunnel.Redact(err.Error()))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"allowed": allow})
+	writeJSON(w, http.StatusOK, map[string]bool{"allowed": allow, "internet": inet})
 }

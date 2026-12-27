@@ -404,7 +404,7 @@ const I18N = {
     grpMakePrimary: "Сделать основной", grpDeleteGroup: "Удалить группу",
     foNoteGroup: "Основной — группа «{name}»: переключение по списку приоритета не выполняется, участников группа проверяет и выводит из маршрута сама.",
     netTitle: "Сеть", netGateway: "Режим шлюза", netLan: "LAN-интерфейс", netKill: "Kill switch", netIPv6: "IPv6 в туннеле", netTable: "Таблица маршрутов",
-    toolBackupDone: "Копия сохранена", netInbound: "Доступ к домашней сети", netInHint: "Включите, если заходите через этот VPN на устройства и подсети дома. Они увидят адрес контейнера, а сервер VPN сможет открывать их и эту консоль, но не выйдет в интернет через ваш дом. Выключено: из туннеля проходят только ответы на ваши соединения.", netInLocked: "Задано для всех туннелей переменной AWG_TUNNEL_INBOUND.", netInOn: "{name}: доступ к домашней сети открыт.", netInOff: "{name}: доступ к домашней сети закрыт.", netInTitle: "Доступ через туннель", netInNone: "закрыт для всех туннелей", netInAll: "открыт для всех туннелей", sumInbound: "Соединения из туннеля не закрыты", sumInFail: "Доступ через туннель может не работать",
+    toolBackupDone: "Копия сохранена", netInbound: "Доступ к домашней сети", netInHint: "Включите, если заходите через этот VPN на устройства и подсети дома. Они увидят адрес контейнера, а сервер VPN сможет открывать их и эту консоль. Выключено: из туннеля проходят только ответы на ваши соединения.", netInLocked: "Задано для всех туннелей переменной AWG_TUNNEL_INBOUND.", netInOn: "{name}: доступ к домашней сети открыт.", netInOff: "{name}: доступ к домашней сети закрыт.", netInet: "Интернет через мой дом", netInetHint: "Клиенты этого VPN смогут выходить в интернет с вашего домашнего адреса. Выключено: им доступны только домашние сети.", netInetOn: "{name}: выход в интернет через дом открыт.", netInetOff: "{name}: выход в интернет через дом закрыт.", netInetToo: "(и интернет)", netInTitle: "Доступ через туннель", netInNone: "закрыт для всех туннелей", netInAll: "открыт для всех туннелей", sumInbound: "Соединения из туннеля не закрыты", sumInFail: "Доступ через туннель может не работать",
     netKillErr: "не включён", netOn: "включён", netOff: "выключен", netHint: "Задаётся переменными AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH и AWG_ENABLE_IPV6. При kill switch трафик LAN без туннеля отбрасывается.",
     aboutTitle: "О контейнере", aboutUser: "Администратор",
     aboutTls: "Соединение", tlsOk: "защищено TLS", tlsNo: "без TLS: не публикуйте порт в сети", 
@@ -713,7 +713,7 @@ const I18N = {
     grpMakePrimary: "Make primary", grpDeleteGroup: "Delete group",
     foNoteGroup: "The primary is the group \"{name}\": the priority list is not used for switching, the group checks its members and drops failed ones from the route itself.",
     netTitle: "Network", netGateway: "Gateway mode", netLan: "LAN interface", netKill: "Kill switch", netIPv6: "IPv6 in the tunnel", netTable: "Routing table",
-    toolBackupDone: "Backup saved", netInbound: "Access to the home network", netInHint: "Turn on if you reach devices and subnets at home through this VPN. They will see the container address, and the VPN server can open them and this console too, but cannot reach the internet through your home. Off: only replies to your own connections pass.", netInLocked: "Set for all tunnels by the AWG_TUNNEL_INBOUND variable.", netInOn: "{name}: access to the home network is open.", netInOff: "{name}: access to the home network is closed.", netInTitle: "Access through the tunnel", netInNone: "closed for all tunnels", netInAll: "open for all tunnels", sumInbound: "Connections from the tunnel are not blocked", sumInFail: "Access through the tunnel may not work",
+    toolBackupDone: "Backup saved", netInbound: "Access to the home network", netInHint: "Turn on if you reach devices and subnets at home through this VPN. They will see the container address, and the VPN server can open them and this console too. Off: only replies to your own connections pass.", netInLocked: "Set for all tunnels by the AWG_TUNNEL_INBOUND variable.", netInOn: "{name}: access to the home network is open.", netInOff: "{name}: access to the home network is closed.", netInet: "Internet through my home", netInetHint: "Clients of this VPN can go online from your home address. Off: only home networks are open to them.", netInetOn: "{name}: internet through home is open.", netInetOff: "{name}: internet through home is closed.", netInetToo: "(and internet)", netInTitle: "Access through the tunnel", netInNone: "closed for all tunnels", netInAll: "open for all tunnels", sumInbound: "Connections from the tunnel are not blocked", sumInFail: "Access through the tunnel may not work",
     netKillErr: "not active", netOn: "on", netOff: "off", netHint: "Set by AWG_AUTO_ROUTE, AWG_LAN_IFACE, AWG_KILLSWITCH and AWG_ENABLE_IPV6. With the kill switch on, LAN traffic is dropped while no tunnel is up.",
     aboutTitle: "About the container", aboutUser: "Administrator",
     aboutTls: "Connection", tlsOk: "protected by TLS", tlsNo: "no TLS: do not expose this port to a network", 
@@ -1563,9 +1563,10 @@ function inboundPanel(p) {
   const n = (S.data && S.data.network) || {};
   if (!n.gateway || p.server || !p.summary) return null;
   const hint = p.inbound_error ? t(p.inbound ? "sumInFail" : "sumInbound") + ": " + p.inbound_error : n.inbound_locked ? t("netInLocked") : t("netInHint");
-  return panel({ title: t("netInTitle") }, rows(null, row("pf-in", t("netInbound"), hint,
-    sw("pf-in", p.inbound, (on) => act(() => api("PUT", "/api/profiles/" + encodeURIComponent(p.name) + "/inbound", { allowed: on }), t(on ? "netInOn" : "netInOff", { name: p.name })),
-      { "data-nodirty": "", disabled: n.inbound_locked || S.busy }))));
+  const put = (allowed, internet, msg) => act(() => api("PUT", "/api/profiles/" + encodeURIComponent(p.name) + "/inbound", { allowed, internet }), t(msg, { name: p.name }));
+  const o = { "data-nodirty": "", disabled: n.inbound_locked || S.busy };
+  return panel({ title: t("netInTitle") }, rows(null, row("pf-in", t("netInbound"), hint, sw("pf-in", p.inbound, (on) => put(on, false, on ? "netInOn" : "netInOff"), o)),
+    p.inbound && row("pf-inet", t("netInet"), t("netInetHint"), sw("pf-inet", p.inbound_net, (on) => put(true, on, on ? "netInetOn" : "netInetOff"), o))));
 }
 
 function tabConfig(p) {
@@ -1658,7 +1659,7 @@ function pageMaintenance() {
         rt && rt.ct_size ? [t("ovCtSize"), fmtBytes(rt.ct_size)] : null, hs.disk_total ? [t("ovDisk"), t("ovDiskFree", { free: fmtBytes(hs.disk_free), total: fmtBytes(hs.disk_total) })] : null),
       u && rows(null, row("up-on", t("upToggle"), u.locked ? t("upLocked") : t("upToggleHint"), sw("up-on", u.enabled, (on) => act(() => api("PUT", "/api/update", { enabled: on }), t("upSaved")), { "data-nodirty": "", disabled: u.locked || S.busy })))),
     panel({ title: t("netTitle"), hint: t("netHint"), actions: h("a", { class: "btn btn-secondary", href: "#/start" }, icon("wrench", 16), t("wzOpen")) }, defs([t("netGateway"), onOff(n.gateway)], [t("netLan"), n.lan_iface || "—"], [t("netKill"), n.error ? t("netKillErr") + ": " + n.error : onOff(n.kill_switch)],
-      n.gateway && [t("netInbound"), ((x) => n.inbound_locked ? t(!x.length ? "netInNone" : n.inbound_all ? "netInFree" : "netInAll") : x.join(", ") || t("netInNone"))(profiles().filter((p) => p.inbound && !p.server).map((p) => p.name))],
+      n.gateway && [t("netInbound"), ((x) => n.inbound_locked ? t(!x.length ? "netInNone" : n.inbound_all ? "netInFree" : "netInAll") : x.join(", ") || t("netInNone"))(profiles().filter((p) => p.inbound && !p.server).map((p) => p.name + (p.inbound_net && !n.inbound_locked ? " " + t("netInetToo") : "")))],
       [t("netIPv6"), onOff(n.ipv6)], [t("netTable"), n.gateway && n.lan_iface ? String(n.table) : "—"])));
 }
 function pageAccess() {

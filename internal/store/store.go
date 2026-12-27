@@ -346,6 +346,8 @@ type State struct {
 	Update *UpdateState `json:"update,omitempty"`
 	// Inbound — профили, из туннелей которых разрешены новые соединения к домашней сети и консоли.
 	Inbound map[string]bool `json:"inbound,omitempty"`
+	// InboundNet — профили, которым вместе с доступом к дому открыт и выход в интернет через него.
+	InboundNet map[string]bool `json:"inbound_net,omitempty"`
 	// BGPFeeds — внешние BGP-серверы со списками сетей.
 	BGPFeeds []BGPFeed `json:"bgp_feeds,omitempty"`
 }
@@ -396,6 +398,9 @@ func (s State) clone() State {
 	}
 	if len(s.Inbound) > 0 {
 		c.Inbound = maps.Clone(s.Inbound)
+	}
+	if len(s.InboundNet) > 0 {
+		c.InboundNet = maps.Clone(s.InboundNet)
 	}
 	return c
 }
@@ -539,6 +544,7 @@ func (s *Store) DeleteProfile(name string) error {
 		delete(st.Subs, name)
 		delete(st.Up, name)
 		delete(st.Inbound, name)
+		delete(st.InboundNet, name)
 		kept := st.Priority[:0]
 		for _, n := range st.Priority {
 			if n != name {

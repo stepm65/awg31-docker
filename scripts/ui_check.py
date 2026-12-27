@@ -51,7 +51,7 @@ GAPS = r"""()=>{
  const boxy=e=>{if(e.closest('svg'))return false;const s=getComputedStyle(e),t=e.tagName;if(/^(BUTTON|INPUT|SELECT|TEXTAREA|IMG)$/.test(t)||e.matches('.btn,.pill,.flash'))return true;
    const b=[s.borderTopWidth,s.borderBottomWidth,s.borderLeftWidth].every(x=>parseFloat(x)>0)&&s.borderTopStyle!='none'; return b;};
  const text=e=>[...e.childNodes].some(n=>n.nodeType==3&&n.data.trim())&&!e.closest('button,a.btn,select,.pill');
- const SKIP='.sr-only,thead,tr,.period,.tc-ch,.filter-chips,.tabs,.rail,.tc-seg,.pk-sec,.svc-tile,.ov-conn,.ov-list,.tm-board,.win-seg,.seg,.tchart-seg,.dev-kind-sel,.svc-tile,.log-list,.sidebar,.search,.sub-bar,.kpi-spark,.hero-dots';
+ const SKIP='.sr-only,.toast,thead,tr,.period,.tc-ch,.filter-chips,.tabs,.rail,.tc-seg,.pk-sec,.svc-tile,.ov-conn,.ov-list,.tm-board,.win-seg,.seg,.tchart-seg,.dev-kind-sel,.svc-tile,.log-list,.sidebar,.search,.sub-bar,.kpi-spark,.hero-dots';
  const all=[...root.querySelectorAll('*')].filter(e=>vis(e)&&!e.closest('option')&&(boxy(e)||text(e)));
  const R=new Map(all.map(e=>{let r=e.getBoundingClientRect();if(!boxy(e)){const g=document.createRange();g.selectNodeContents(e);r=g.getBoundingClientRect()}const c=e.closest('.pk-form,.pk-list,.pk-nav,.table-scroll,.tm-pan,.tm-side');if(c&&c!==e){const q=c.getBoundingClientRect();const T=Math.max(r.top,q.top),B=Math.min(r.bottom,q.bottom),L=Math.max(r.left,q.left),G=Math.min(r.right,q.right);r={top:T,bottom:B,left:L,right:G,width:G-L,height:B-T}}return[e,r]}));
  const res={};const nm=e=>e.tagName.toLowerCase()+(e.className&&e.className.baseVal===undefined&&e.className?'.'+[...e.classList].join('.'):'')+' "'+(e.textContent||e.placeholder||'').trim().slice(0,22)+'"';
@@ -272,6 +272,22 @@ def wizard(page, check, stand, router_port):
     until(page, "location.hash === '#/'")
 
 
+def inbound(page, check):
+    """Доступ через туннель: второй переключатель есть только у открытого туннеля."""
+    state = "api('GET','/api/status').then(x => x.profiles.map(p => [p.inbound, p.inbound_net]))"
+    page.evaluate("location.hash = '/p/" + LONG + "'")
+    page.wait_for_selector("#pf-in")
+    expect(page.locator("#pf-inet").count() == 0, "интернет через дом предложен закрытому туннелю")
+    page.click("#pf-in")
+    page.click("#pf-inet")
+    until(page, "document.querySelector('#pf-inet').checked && !document.querySelector('#pf-inet').disabled")
+    expect(page.evaluate(state) == [[True, True]], "интернет через дом не включился")
+    check.look(page, "туннель доступ открыт", 1300)
+    page.click("#pf-inet")
+    until(page, "!document.querySelector('#pf-inet').checked && !document.querySelector('#pf-inet').disabled")
+    expect(page.evaluate(state) == [[True, False]], "интернет через дом не выключился")
+
+
 def wizard_again(page, check, where, width):
     """Мастер у настроенного контейнера: те же шаги, ничего не сохраняя."""
     skip = ".wz .form-actions button:nth-last-child(2)"
@@ -330,6 +346,7 @@ def main():
             page = first.new_page()
             check.watch(page)
             wizard(page, check, stand, router_port)
+            inbound(page, check)
             state = first.storage_state()
             for width, lang, theme in VIEWS:
                 if only and width not in only:

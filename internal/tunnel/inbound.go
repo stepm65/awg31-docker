@@ -14,7 +14,8 @@ import (
 const inboundChain = "AWG31IN"
 
 // Открытый доступ — это доступ к дому, а не выход в интернет через домашний адрес: пересылка из
-// туннеля пропускает только частные сети. Без ограничения — AWG_TUNNEL_INBOUND=all.
+// туннеля пропускает только частные сети. Интернет через дом открывают отдельно: переключатель на
+// странице туннеля или AWG_TUNNEL_INBOUND=all.
 const inboundLANChain = "AWG31LAN"
 
 var homeNets = map[string][]string{
@@ -84,7 +85,7 @@ func (m *Manager) blockInboundWith(ctx context.Context, tool, name string) error
 // limitInbound пропускает пересылку из туннеля name только в домашние сети. ok=false — ограничить не
 // удалось, и открывать доступ нельзя; err при ok=true — ограничение неполное (в ядре нет conntrack).
 func (m *Manager) limitInbound(ctx context.Context, name string) (ok bool, err error) {
-	if m.opts.InboundAll || !m.gateway() {
+	if m.InboundInternet(name) || !m.gateway() {
 		m.unlimitInbound(ctx, name)
 		return true, nil
 	}
@@ -257,6 +258,14 @@ func (m *Manager) InboundAllowed(name string) bool {
 		return m.opts.AllowInbound
 	}
 	return m.opts.Inbound(name)
+}
+
+// InboundInternet — из открытого туннеля name разрешён и выход в интернет через дом.
+func (m *Manager) InboundInternet(name string) bool {
+	if m.opts.InboundLocked || m.opts.InboundNet == nil {
+		return m.opts.InboundAll
+	}
+	return m.opts.InboundNet(name)
 }
 
 // ApplyInbound приводит правила поднятого туннеля name к его настройке, не перезапуская туннель.
