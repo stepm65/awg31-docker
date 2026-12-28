@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Действия в консоли контейнера из сетевого пространства клиента (scripts/test-traffic-on-chr.sh)."""
+import datetime
 import http.cookiejar
 import json
+import os
 import ssl
 import sys
 import time
 import urllib.request
 
+WAIT = int(os.environ.get("AWG31_WAIT", "60"))
 BASE, JAR = "https://192.168.253.2:8443", "/tmp/chr-cookies.txt"
 ctx = ssl.create_default_context()
 ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
@@ -21,7 +24,7 @@ op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), urlli
 def api(method, path, body=None):
     req = urllib.request.Request(BASE + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"} if body is not None else {})
     try:
-        raw = op.open(req, timeout=60).read()
+        raw = op.open(req, timeout=WAIT).read()
     except urllib.error.HTTPError as e:
         sys.exit(f"{method} {path}: {e.code} {e.read().decode()[:400]}")
     jar.save(ignore_discard=True)
@@ -38,8 +41,36 @@ elif cmd == "rules":
     p["rules"] = a[0] + "\n" + p["rules"] if a[0] else "\n".join(x for x in p["rules"].split("\n") if "11.22.33" not in x)
     api("PUT", "/api/policy", p)
 elif cmd == "profile":
-    api("PUT", "/api/profiles/vps", {"content": open(a[0]).read()})
-    api("POST", "/api/profiles/vps/up")
+    api("PUT", "/api/profiles/" + a[0], {"content": open(a[1]).read()})
+    api("POST", f"/api/profiles/{a[0]}/up")
+elif cmd == "wait":  # консоль ответила
+    end = time.time() + 3 * WAIT
+    while True:
+        try:
+            op.open(BASE + "/", timeout=5).read()
+            break
+        except OSError:
+            if time.time() > end:
+                sys.exit("консоль не ответила")
+            time.sleep(1)
+elif cmd == "schedule":  # строка с ближайшей минуты (не раньше чем через 25 с) на a[1] минут
+    now = api("PUT", "/api/schedule", {"schedule": []})
+    if a[0] != "off":
+        t = datetime.datetime.fromisoformat(now["clock"])
+        t0 = (t + datetime.timedelta(seconds=25)).replace(second=0, microsecond=0) + datetime.timedelta(minutes=1)
+        t1 = t0 + datetime.timedelta(minutes=int(a[1]))
+        api("PUT", "/api/schedule", {"schedule": [{"days": "all", "from": t0.strftime("%H:%M"), "to": t1.strftime("%H:%M"), "what": a[0]}]})
+        print(f"     часы {t:%H:%M:%S}, пояс {now['zone']}, строка {t0:%H:%M}–{t1:%H:%M}")
+elif cmd == "group":
+    api("PUT", "/api/groups", {"groups": [{"name": "fast", "mode": "fastest", "hold": 1, "members": [{"name": n} for n in a]}]})
+    api("POST", "/api/groups/fast/primary")
+elif cmd == "nogroup":
+    api("POST", "/api/profiles/vps/primary")
+    api("PUT", "/api/groups", {"groups": []})
+    api("POST", "/api/profiles/vps2/down")
+    api("DELETE", "/api/profiles/vps2")
+elif cmd == "pings":
+    print("    ", json.dumps(api("GET", "/api/groups"), ensure_ascii=False)[:600])
 elif cmd == "router":
     pin = api("POST", "/api/router/pin", {"url": "https://192.168.253.1"})["pin"]
     api("PUT", "/api/router", {"mode": "address_list", "url": "https://192.168.253.1", "user": "awg31", "pass": a[0], "pin_sha256": pin, "address_list": "awg31",

@@ -25,7 +25,7 @@ def enter(line):
         time.sleep(0.03)
 
 
-while time.time() - start < 240:
+while time.time() - start < 4 * int(os.environ.get("AWG31_WAIT", "60")):
     if select.select([master], [], [], 0.5)[0]:
         try:
             buf += os.read(master, 65536).decode(errors="replace")

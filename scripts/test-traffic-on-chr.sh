@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Трафик клиента через настоящий RouterOS: клиент — CHR (контейнер awg31 из этой версии) — «интернет» с сервером
 # AmneziaWG и сайтом, который отвечает адресом посетителя. Напрямую сайт видит 11.22.33.1, через VPN — 11.22.33.20.
-# usage: scripts/test-traffic-on-chr.sh <awg31-….tar> [рабочая папка]   (root, docker, /dev/kvm)
+# Для группы «самый быстрый» — второй сервер (11.22.33.21) и задержка в сети (netem).
+# usage: scripts/test-traffic-on-chr.sh <awg31-….tar> [рабочая папка]   (root, docker; amd64 — /dev/kvm)
+# Архитектура берётся из имени архива. arm64 идёт на раннере ARM без ускорения: сроки там больше в SLOW раз.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TAR=$(readlink -f "$1"); W=${2:-$(mktemp -d)}; ROS=${ROS:-7.25.3}; PORT=2222; mkdir -p "$W"
-DIRECT=11.22.33.1 VPN=11.22.33.20
+DIRECT=11.22.33.1 VPN=11.22.33.20 VPN2=11.22.33.21
+case "$TAR" in *-linux-arm64.tar) arch=arm64 CHR=chr-$ROS-arm64.img PK=arm64 SLOW=${SLOW:-4} ;; *) arch=amd64 CHR=chr-$ROS.img PK=x86 SLOW=${SLOW:-1} ;; esac
+nap() { sleep $(($1 * SLOW)); }
+export AWG31_WAIT=$((60 * SLOW))
 base=https://download.mikrotik.com/routeros/$ROS
-for f in "chr-$ROS.img.zip" "all_packages-x86-$ROS.zip"; do [ -s "$W/$f" ] || curl -fsSL --retry 4 -o "$W/$f" "$base/$f"; done
-unzip -qo "$W/chr-$ROS.img.zip" -d "$W"; unzip -qo "$W/all_packages-x86-$ROS.zip" "container-$ROS*.npk" -d "$W"
-qemu-img resize -q -f raw "$W/chr-$ROS.img" 2G
+for f in "$CHR.zip" "all_packages-$PK-$ROS.zip"; do [ -s "$W/$f" ] || curl -fsSL --retry 4 -o "$W/$f" "$base/$f"; done
+(cd "$W" && sha256sum "$CHR.zip" "all_packages-$PK-$ROS.zip")
+unzip -qo "$W/$CHR.zip" -d "$W"; unzip -qo "$W/all_packages-$PK-$ROS.zip" "container-$ROS*.npk" -d "$W"
+qemu-img resize -q -f raw "$W/$CHR" 2G
 
 # --- «интернет»: сайт и сервер VPN ---
 docker load -q -i "$TAR"; IMG="awg31:$(tr -d ' \n' < VERSION)"
@@ -24,12 +30,18 @@ http.server.ThreadingHTTPServer(("", 80), H).serve_forever()
 P
 docker run -d --name site --network inet --ip 11.22.33.10 -v "$W/site.py:/s.py" python:3-alpine python /s.py >/dev/null
 gen() { docker run --rm --entrypoint sh "$IMG" -c 'k=$(awg genkey); echo "$k $(echo "$k" | awg pubkey)"'; }
-read -r SK SP <<<"$(gen)"; read -r CK CP <<<"$(gen)"
 J=$'Jc = 4\nJmin = 40\nJmax = 70\nS1 = 20\nS2 = 30\nH1 = 11\nH2 = 12\nH3 = 13\nH4 = 14'
-printf '[Interface]\nPrivateKey = %s\nAddress = 10.66.0.1/24\nListenPort = 51820\nTable = off\n%s\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.66.0.2/32\n' "$SK" "$J" "$CP" >"$W/srv.conf"
-printf '[Interface]\nPrivateKey = %s\nAddress = 10.66.0.2/32\n%s\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = 10.0.2.2:51820\nPersistentKeepalive = 5\n' "$CK" "$J" "$SP" >"$W/cli.conf"
-docker run -d --name vps --privileged --network inet --ip $VPN -p 51820:51820/udp -v "$W/srv.conf:/etc/srv.conf:ro" --entrypoint sh "$IMG" -c \
-    'mkdir -p /run/q; umask 077; cp /etc/srv.conf /run/q/srv.conf; awg-quick up /run/q/srv.conf && iptables -t nat -A POSTROUTING -s 10.66.0.0/24 -o eth0 -j MASQUERADE; echo 1 >/proc/sys/net/ipv4/ip_forward; while :; do sleep 3600; done' >/dev/null
+server() { # имя адрес порт сеть: сервер VPN и профиль клиента для него
+    local SK SP CK CP; read -r SK SP <<<"$(gen)"; read -r CK CP <<<"$(gen)"
+    printf '[Interface]\nPrivateKey = %s\nAddress = %s.1/24\nListenPort = 51820\nTable = off\n%s\n\n[Peer]\nPublicKey = %s\nAllowedIPs = %s.2/32\n' "$SK" "$4" "$J" "$CP" "$4" >"$W/$1-srv.conf"
+    printf '[Interface]\nPrivateKey = %s\nAddress = %s.2/32\n%s\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = 10.0.2.2:%s\nPersistentKeepalive = 5\n' "$CK" "$4" "$J" "$SP" "$3" >"$W/$1.conf"
+    docker run -d --name "$1" --privileged --network inet --ip "$2" -p "$3:51820/udp" -v "$W/$1-srv.conf:/etc/srv.conf:ro" --entrypoint sh "$IMG" -c \
+        "mkdir -p /run/q; umask 077; cp /etc/srv.conf /run/q/srv.conf; awg-quick up /run/q/srv.conf && iptables -t nat -A POSTROUTING -s $4.0/24 -o eth0 -j MASQUERADE; echo 1 >/proc/sys/net/ipv4/ip_forward; while :; do sleep 3600; done" >/dev/null
+}
+server vps $VPN 51820 10.66.0; server vps2 $VPN2 51821 10.67.0
+delay() { # сервер мс: задержка всего, что он отправляет
+    nsenter -t "$(docker inspect -f '{{.State.Pid}}' "$1")" -n tc qdisc replace dev eth0 root netem delay "$2ms"
+}
 
 # --- клиент 192.168.88.10 за ether2 роутера ---
 ip netns add client; ip tuntap add tap0 mode tap; ip link add br0 type bridge; ip link add c0 type veth peer name c1
@@ -38,22 +50,27 @@ sysctl -qw net.bridge.bridge-nf-call-iptables=0 2>/dev/null || true
 ip -n client link set lo up; ip -n client link set c1 up; ip -n client addr add 192.168.88.10/24 dev c1; ip -n client route add default via 192.168.88.1
 
 qemu=""; trap '[ -z "$qemu" ] || kill "$qemu" 2>/dev/null || true' EXIT
-boot() { qemu-system-x86_64 -m 1024 -smp 2 -accel kvm -display none -serial "file:$W/serial.log" -monitor none -drive "file=$W/chr-$ROS.img,format=raw,if=virtio" \
-    -netdev "user,id=n,hostfwd=tcp:127.0.0.1:$PORT-:22" -device virtio-net-pci,netdev=n -netdev tap,id=l,ifname=tap0,script=no,downscript=no -device virtio-net-pci,netdev=l & qemu=$!; }
+boot() {
+    local m=(qemu-system-x86_64 -accel kvm)
+    [ $arch = amd64 ] || m=(qemu-system-aarch64 -M virt -cpu cortex-a72 -accel tcg,thread=multi -bios /usr/share/qemu-efi-aarch64/QEMU_EFI.fd)
+    "${m[@]}" -m 1024 -smp 2 -display none -serial "file:$W/serial.log" -monitor none -drive "file=$W/$CHR,format=raw,if=none,id=d" -device virtio-blk-pci,drive=d \
+        -netdev "user,id=n,hostfwd=tcp:127.0.0.1:$PORT-:22" -device virtio-net-pci,netdev=n -netdev tap,id=l,ifname=tap0,script=no,downscript=no -device virtio-net-pci,netdev=l & qemu=$!
+}
 O=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o PubkeyAuthentication=no)
 PW='' # пароль admin; у нового CHR пустой
-ros() { timeout "${T:-120}" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
-put() { timeout 120 sshpass -p "$PW" scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
-wait_up() { for _ in $(seq 60); do ros ':put up' 2>/dev/null | grep -q up && return 0; sleep 3; done; echo "RouterOS не ответил" >&2; exit 1; }
-boot; wait_up; put "$(ls "$W"/container-*.npk | head -1)" container.npk; ros '/system/reboot' || true; sleep 15; wait_up
-T=8 ros '/system/device-mode/update container=yes' >/dev/null || true; kill -9 "$qemu"; sleep 1; boot; wait_up
+ros() { timeout "$((${T:-120} * SLOW))" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
+put() { timeout $((120 * SLOW)) sshpass -p "$PW" scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
+wait_up() { for _ in $(seq $((60 * SLOW))); do ros ':put up' 2>/dev/null | grep -q up && return 0; sleep 3; done; echo "RouterOS не ответил" >&2; tail -c 2000 "$W/serial.log" >&2 || true; exit 1; }
+boot; wait_up; put "$(ls "$W"/container-*.npk | head -1)" container.npk; ros '/system/reboot' || true; nap 15; wait_up
+T=$((SLOW > 1 ? 5 : 8)) ros '/system/device-mode/update container=yes' >/dev/null || true; kill -9 "$qemu"; sleep 1; boot; wait_up
+ros '/system/clock/set time-zone-autodetect=no time-zone-name=Asia/Novosibirsk'
 ros '/ipv6/settings/set disable-ipv6=yes; /ip/address/add address=192.168.88.1/24 interface=ether2; /interface/list/add name=LAN; /interface/list/add name=WAN; /interface/list/member/add list=LAN interface=ether2; /interface/list/member/add list=WAN interface=ether1; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface-list=WAN'
 
 fail=0
 get() { ip netns exec client curl -s -m "${M:-4}" http://11.22.33.10/ || echo нет; }
-see() { # название ожидаемый-адрес: ждём до 40 с, пока сайт увидит нужный адрес
-    local got=""; for _ in $(seq 20); do got=$(get); [ "$got" = "$2" ] && break; sleep 2; done
-    if [ "$got" = "$2" ]; then echo "OK   $1: $got"; else echo "FAIL $1: $got вместо $2"; fail=1; fi
+see() { # название ожидаемый-адрес [секунд, по умолчанию 40]: ждём, пока сайт увидит нужный адрес
+    local got="" t0=$SECONDS; while :; do got=$(get); [ "$got" = "$2" ] && break; [ $((SECONDS - t0)) -lt $((${3:-40} * SLOW)) ] || break; sleep 2; done
+    if [ "$got" = "$2" ]; then echo "OK   $1: $got ($((SECONDS - t0)) с)"; else echo "FAIL $1: $got вместо $2"; fail=1; fi
 }
 con() { ip netns exec client python3 scripts/traffic-api.py "$@"; }
 # Настройки роутера и всё, чего нет в export: пользователи, сертификаты, файлы, диски, списки, переменные
@@ -75,7 +92,7 @@ see "до установки" $DIRECT
 # стандартное правило, которому установка добавляет условие
 ros '/ip/firewall/filter/add chain=forward action=fasttrack-connection connection-state=established,related comment="defconf: fasttrack"'
 snap "$W/clean"
-V=$(tr -d ' \n' < VERSION); put "$TAR" "awg31-$V-linux-amd64.tar"; for f in install-container check; do put routeros/$f.rsc $f.rsc; done
+V=$(tr -d ' \n' < VERSION); put "$TAR" "awg31-$V-linux-$arch.tar"; for f in install-container check; do put routeros/$f.rsc $f.rsc; done
 # образа с таким тегом в реестре нет: установка останавливается, ничего не изменив
 sed "s/$V/9.9.9/g" routeros/install-container.rsc >"$W/ic.rsc"; put "$W/ic.rsc" ic.rsc
 ros '/import ic.rsc' >"$W/no.txt" 2>&1 || true
@@ -86,14 +103,14 @@ T=600 ros '/import ic.rsc' | tail -4 || true
 echo "--- обновление на $V из архива"
 # испорченная контрольная сумма: скрипт от контейнера не выполняется
 sed 's/:local rsum "./:local rsum "x/' routeros/install-container.rsc >"$W/bad.rsc"; put "$W/bad.rsc" bad.rsc
-T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; :global AWG31KEEPTAR true; /import bad.rsc" >"$W/bad.txt" 2>&1 || true
+T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; :global AWG31KEEPTAR true; /import bad.rsc" >"$W/bad.txt" 2>&1 || true
 if grep -q 'was NOT applied' "$W/bad.txt" && ! grep -q '^applying' "$W/bad.txt"; then echo "OK   чужой router-setup.rsc не выполнен"; else echo "FAIL чужой router-setup.rsc"; tail -20 "$W/bad.txt"; fail=1; fi
-T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; /import install-container.rsc" | tee "$W/inst.txt" | tail -12 || true
+T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; /import install-container.rsc" | tee "$W/inst.txt" | tail -12 || true
 if grep -q 'checksum is correct' "$W/inst.txt"; then echo "OK   контрольная сумма router-setup.rsc сошлась"; else echo "FAIL контрольная сумма"; fail=1; fi
-TOKEN=$(grep -oE '[0-9a-f]{32}' "$W/inst.txt" | tail -1); sleep 12
-con setup "$TOKEN"; con profile "$W/cli.conf"
+TOKEN=$(grep -oE '[0-9a-f]{32}' "$W/inst.txt" | tail -1); con wait
+con setup "$TOKEN"; con profile vps "$W/vps.conf"
 ros '/user/group/add name=awg31 policy=read,write,api,rest-api; /user/add name=awg31 group=awg31 address=192.168.253.2/32 password="chr-test-rest"; /certificate/add name=awg31-www common-name=router days-valid=3650; /certificate/sign awg31-www; :if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=awg31-www address=192.168.253.2/32 disabled=no }' || true
-sleep 3; con router chr-test-rest; con device; sleep 5
+nap 3; con router chr-test-rest; con device; nap 5
 con status
 see "контейнер стоит, ничего не выбрано" $DIRECT
 con device vpn; see "устройство: всё через VPN" $VPN
@@ -110,6 +127,20 @@ con rules "PROXY 11.22.33.0/24"; see "правило PROXY: адрес попа�
 con rules ""; see "правило убрано: адрес ушёл из списка" $DIRECT
 con scenario all; see "снова весь трафик" $VPN
 
+echo "--- расписание по часам роутера (Новосибирск, UTC+7)"
+con schedule pick 2 | tee "$W/sch.txt"; grep -q 'пояс 25200' "$W/sch.txt" || { echo "FAIL часовой пояс контейнера"; fail=1; }
+see "до начала строки — весь трафик" $VPN 5
+see "строка началась: только выбранное" $DIRECT 110
+see "строка закончилась: снова весь трафик" $VPN 150
+con schedule off >/dev/null
+
+echo "--- группа «самый быстрый»"
+con profile vps2 "$W/vps2.conf"; delay vps 1; delay vps2 200; con group vps vps2
+nap 45; con pings; see "быстрее первый сервер" $VPN
+delay vps 200; delay vps2 1; see "первый стал медленным: переход на второй" $VPN2 300; con pings
+docker pause vps2 >/dev/null; see "второй пропал: возврат на первый" $VPN 150; docker unpause vps2 >/dev/null; delay vps 1
+con nogroup; see "группы нет, основной — первый" $VPN
+
 echo "--- туннель пропал: наружу напрямую не должно уйти ничего"
 leak() { # название: 25 с запросов; сайт не должен увидеть прямой адрес
     local n0 n1; n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true)
@@ -120,13 +151,13 @@ leak() { # название: 25 с запросов; сайт не должен 
 docker pause vps >/dev/null; leak "сервер VPN не отвечает"; docker unpause vps >/dev/null; see "сервер вернулся" $VPN
 con down; leak "туннель выключен"; con up; see "туннель включён" $VPN
 # расход считается раз в минуту: ждём, пока появится
-for _ in $(seq 40); do get >/dev/null; con traffic >"$W/u0.txt"; grep -q '^0 ' "$W/u0.txt" || break; sleep 3; done
-T=300 ros '/container/stop [find name="awg31"]'; sleep 12
+for _ in $(seq $((40 * SLOW))); do get >/dev/null; con traffic >"$W/u0.txt"; grep -q '^0 ' "$W/u0.txt" || break; sleep 3; done
+T=300 ros '/container/stop [find name="awg31"]'; nap 12
 # только последняя остановка: раньше в журнале есть и остановка 0.14.1, где PID 1 сигнал не ловил
 ros '/log/print where topics~"container"' | tac | sed '/\*\*\* stop/q' >"$W/stop.txt" || true
 if grep -q 'shutdown signal received' "$W/stop.txt" && grep -qE 'awg31: .* stopped' "$W/stop.txt" && ! grep -q 'not caught' "$W/stop.txt"; then echo "OK   контейнер остановился сам"; else echo "FAIL остановка контейнера"; tail -12 "$W/stop.txt" | cut -c1-180; fail=1; fi
  leak "контейнер остановлен"
-ros '/container/start [find name="awg31"]'
+ros '/container/start [find name="awg31"]'; [ "$SLOW" = 1 ] || con wait
 n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); see "контейнер запущен снова" $VPN; con login; con traffic >"$W/u1.txt"
 echo "     расход до остановки: $(cat "$W/u0.txt"), после запуска: $(cat "$W/u1.txt")"
 if [ "$(cut -d' ' -f1 "$W/u1.txt")" -ge "$(cut -d' ' -f1 "$W/u0.txt")" ] && [ "$(cut -d' ' -f1 "$W/u0.txt")" -gt 0 ]; then echo "OK   расход пережил остановку"; else echo "FAIL расход потерян"; fail=1; fi
@@ -147,8 +178,8 @@ traces "полное удаление" "$W/clean"
 ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN]; /interface/list/remove [find name=LAN]; /ip/firewall/nat/remove [find]; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface=ether1' || true
 # с пустым паролем RouterOS в терминале первым делом просит его сменить, а меню нужен терминал
 ros '/user/set admin password=chr-test-only' || true; PW=chr-test-only
-snap "$W/clean2"; put "$TAR" "awg31-$V-linux-amd64.tar"; put routeros/install-container.rsc install-container.rsc
-T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
+snap "$W/clean2"; put "$TAR" "awg31-$V-linux-$arch.tar"; put routeros/install-container.rsc install-container.rsc
+T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
 if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление через меню, со списками WAN и LAN" "$W/clean2" menu; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi
 [ "$fail" = 0 ] || { tail -40 "$W/log.txt" | cut -c1-200; exit 1; }
 echo "все проверки трафика пройдены"
