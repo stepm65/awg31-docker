@@ -76,7 +76,7 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           GOARM: ${{ matrix.goarm }}
           QEMU_CPU: ${{ matrix.cpu || 'max' }}
-        run: go test -count=1 -exec ${{ matrix.qemu }} ./...
+        run: go test -count=1 -timeout 25m -exec ${{ matrix.qemu }} ./...
 
   govulncheck:
     # Известные уязвимости Go и библиотек: в awgd (только stdlib, значит в версии Go)
