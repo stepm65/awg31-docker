@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Статическая проверка скриптов RouterOS (routeros/*.rsc).
 
-Интерпретатора RouterOS в CI нет, поэтому ловим то, что ломает импорт заранее:
+Быстрая проверка без роутера; настоящий RouterOS разбирает скрипты в scripts/test-on-chr.sh:
   * баланс {} [] () и закрытые строки (без этого RouterOS отвечает «syntax error» на весь файл);
   * переменные: каждая $имя должна где-то объявляться (:local, :global, :foreach, параметр
     функции $1/$2) — опечатка в имени иначе молча даёт пустое значение;
   * кириллицы нет в строках, которые попадают на экран или в комментарии объектов роутера
     (терминалы RouterOS часто её не показывают); комментарии скрипта (# ...) могут быть русскими;
   * версия в install-container.rsc совпадает с файлом VERSION;
+  * нет записей, которых RouterOS не разбирает (проверено на 7.25.3): «!свойство» у veth и
+    кавычки \\" внутри строки-аргумента своей функции ($f "a \\"b\\""); нет поиска по
+    disabled=yes/no: он всегда пуст;
   * предпроверки install-container.rsc стоят до первого изменения на роутере.
 
 usage: scripts/check-rsc.py [файл.rsc ...]   (без аргументов — все routeros/*.rsc)
@@ -91,6 +94,29 @@ def variables(text, name):
     return errs
 
 
+def syntax(text, name):
+    """Записи, на которых RouterOS отвечает «syntax error» и не выполняет ничего из блока."""
+    errs = []
+    code = re.sub(r"\\\n\s*", "\x00", "\n".join(code_lines(text)))
+    ln = 1
+    for line in code.split("\n"):
+        bare = re.sub(r'"(?:\\.|[^"\\])*"', lambda m: '"\\"' if '\\"' in m[0] else '""', line)
+        if re.search(r"/interface/veth/(?:set|add)\b[^};]*\s![a-z]", bare):
+            errs.append(f"{name}:{ln}: RouterOS не разбирает «!свойство» у veth")
+        if re.search(r"/(?:find|print)\b[^\]]*\bdisabled=(?:yes|no|true|false)", line):
+            errs.append(f"{name}:{ln}: по disabled=yes/no RouterOS ничего не находит, нужно disabled или !disabled")
+        # вызов своей функции: $имя в начале команды или после [
+        for m in re.finditer(r"(?:^|[;{\[])\s*\$[A-Za-z_]\w*(?=\s)([^;\]}]*)", bare):
+            depth = 0
+            for i, c in enumerate(m[1]):
+                depth += {"(": 1, ")": -1}.get(c, 0)
+                if depth == 0 and m[1].startswith('"\\"', i):
+                    errs.append(f"{name}:{ln}: кавычки внутри строки-аргумента функции: возьмите строку в скобки")
+                    break
+        ln += 1 + line.count("\x00")
+    return errs
+
+
 def ascii_strings(strings, name):
     errs = []
     for ln, s in strings:
@@ -136,6 +162,7 @@ def main(argv):
         text = open(path, encoding="utf-8").read()
         errs, strings = scan(text, name)
         errs += variables(text, name)
+        errs += syntax(text, name)
         # на экран идёт всё, что в :put и в comment=; проверяем все литералы целиком: русский
         # текст в строках скриптов не нужен (комментарии # исключены выше)
         errs += ascii_strings(strings, name)

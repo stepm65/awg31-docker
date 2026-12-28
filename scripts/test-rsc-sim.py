@@ -186,6 +186,19 @@ def test_change_net_in_place():
     eq(r.rows("/ip/firewall/nat", comment="awg31_nat")[0]["src-address"], "10.50.0.2")
 
 
+def test_veth_gateway6():
+    """IPv6 выключен: шлюз прежней установки снимается любым из двух способов, а «!gateway6» — ошибка разбора."""
+    for keeps in (False, True):
+        r = router()
+        r.run(RUN["install"], ["", ""])
+        assert text(r.t["/interface/veth"][0]["gateway6"])
+        r.veth_keeps_gw6 = keeps
+        r.run(RUN["install"], ["2", "3", "", ""])
+        assert "gateway6" not in r.t["/interface/veth"][0]
+        assert "WARNING: IPv6 gateway" not in "\n".join(r.out)
+    fails(router(), ':put "a"; /interface/veth/set [find name="x"] !gateway6', "syntax error")
+
+
 def test_ram():
     """Образ в оперативной памяти: после перезагрузки возвращается сам, данные на флеше."""
     r = router(hdd=20, flash=True)

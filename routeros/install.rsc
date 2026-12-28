@@ -48,7 +48,7 @@
   :local sl [:find $1 "/"]
   :local nl [:tonum [:pick $1 ($sl + 1) [:len $1]]]
   :local na [:toip [:pick $1 0 $sl]]
-  :foreach a in=[/ip/address/find where disabled=no] do={
+  :foreach a in=[/ip/address/find where !disabled] do={
     :do {
       :local aif [:tostr [/ip/address/get $a interface]]
       :local adr [:tostr [/ip/address/get $a address]]

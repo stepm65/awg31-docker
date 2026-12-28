@@ -405,7 +405,7 @@
 # контейнеру не туда. Считаем по маске: адрес контейнера попадает в чужую сеть или чужой адрес лежит
 # в нашей подсети. Отключённые адреса не мешают. Строку, которую не удалось разобрать, пропускаем.
 :local clash ""
-:foreach a in=[/ip/address/find where disabled=no] do={
+:foreach a in=[/ip/address/find where !disabled] do={
   :do {
     :local aif [:tostr [/ip/address/get $a interface]]
     :local adr [:tostr [/ip/address/get $a address]]
@@ -463,8 +463,23 @@
     :set have ($have . [:tostr $e])
   }
   :if ($have != $vaddr) do={
-    /interface/veth/set [find name=$vname] address=$vaddr gateway=$rip
-    :if ($v6) do={ :do { /interface/veth/set [find name=$vname] gateway6=$rip6 } on-error={} } else={ :do { /interface/veth/set [find name=$vname] !gateway6 } on-error={} }
+    # Шлюз обязан быть достижим с нового адреса, иначе RouterOS отвечает «gateway6 not reachable»:
+    # меняем их одной командой, а при выключенном IPv6 сначала убираем шлюз прежней установки.
+    :if ($v6) do={
+      /interface/veth/set [find name=$vname] address=$vaddr gateway=$rip gateway6=$rip6
+    } else={
+      # «!gateway6» RouterOS для veth не разбирает
+      :local gw6 ""
+      :do { :set gw6 [:tostr [/interface/veth/get [find name=$vname] gateway6]] } on-error={}
+      :if ([:len $gw6] > 0) do={
+        :do { /interface/veth/set [find name=$vname] gateway6="" } on-error={}
+        :do { :set gw6 [:tostr [/interface/veth/get [find name=$vname] gateway6]] } on-error={ :set gw6 "" }
+        :if ([:len $gw6] > 0) do={ :do { /interface/veth/unset [find name=$vname] gateway6 } on-error={} }
+        :do { :set gw6 [:tostr [/interface/veth/get [find name=$vname] gateway6]] } on-error={ :set gw6 "" }
+        :if ([:len $gw6] > 0) do={ :put ("WARNING: IPv6 gateway " . $gw6 . " is still set on " . $vname . ": clear gateway6 there by hand") }
+      }
+      /interface/veth/set [find name=$vname] address=$vaddr gateway=$rip
+    }
     :put ("+ " . $vname . " is now " . $vaddr)
   }
 }
@@ -562,10 +577,10 @@
   # Ошибка /container/add (имя параметра, диск, образ) останавливает скрипт с сообщением RouterOS.
   :if ($useTar) do={
     /container/add name=$cname file=$tarfile interface=$vname root-dir=($base . "/root") \
-      envlist=$cname mountlists=($cname . "-data") hostname=$cname dns=$dns start-on-boot=$onboot logging=yes
+      envlists=$cname mountlists=($cname . "-data") hostname=$cname dns=$dns start-on-boot=$onboot logging=yes
   } else={
     /container/add name=$cname remote-image=$image interface=$vname root-dir=($base . "/root") \
-      envlist=$cname mountlists=($cname . "-data") hostname=$cname dns=$dns start-on-boot=$onboot logging=yes
+      envlists=$cname mountlists=($cname . "-data") hostname=$cname dns=$dns start-on-boot=$onboot logging=yes
   }
   :put ("+ container " . $cname . " added (downloading and unpacking the image can take a few minutes)")
 

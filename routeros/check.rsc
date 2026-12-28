@@ -65,7 +65,8 @@
       :if ([:typeof ($r->$k)] != "nil") do={ :if ([:tostr ($r->$k)] = "true") do={ :set running false } }
     }
     :if ([:typeof ($r->"tag")] != "nil") do={ :set tag [:tostr ($r->"tag")] }
-    :if ([:typeof ($r->"privileged")] != "nil") do={ :if (([:tostr ($r->"privileged")] = "true") || ([:tostr ($r->"privileged")] = "yes")) do={ :set priv "yes" } }
+    # в print этого свойства нет, есть только в get
+    :do { :if ([:tostr [/container/get [find name=$cname] privileged]] = "true") do={ :set priv "yes" } } on-error={ :set priv "unknown" }
     :if ($running) do={
       :put ("[ OK ]  container " . $cname . " is running, privileged: " . $priv)
     } else={
@@ -103,7 +104,15 @@
 } else={ :put ("[ OK ]  " . $vname . ", container address " . $ip) }
 :if ($running) do={
   :do {
-    :if ([/ping address=$ip count=2] > 0) do={ :put "[ OK ]  the container answers ping" } else={
+    # первые секунд десять после запуска контейнер ещё не отвечает
+    :local pong 0
+    :local tries 0
+    :while (($pong = 0) && ($tries < 10)) do={
+      :if ($tries > 0) do={ :delay 1s }
+      :set pong [/ping address=$ip count=1]
+      :set tries ($tries + 1)
+    }
+    :if ($pong > 0) do={ :put "[ OK ]  the container answers ping" } else={
       :put "[FAIL]  the container does not answer ping -> /container/print, /log/print"
       :set fail ($fail + 1)
     }
@@ -209,9 +218,9 @@
 } on-error={ :put "[ ?? ]  fasttrack"; :set skip ($skip + 1) }
 :do {
   :local missing ""
-  :if ([:len [/ip/firewall/nat/find where comment=($pfx . "nat") and disabled=no]] = 0) do={ :set missing ($missing . " nat") }
+  :if ([:len [/ip/firewall/nat/find where comment=($pfx . "nat") and !disabled]] = 0) do={ :set missing ($missing . " nat") }
   :foreach c in={"icmp"; "out"; "api"; "no_wan"} do={
-    :if ([:len [/ip/firewall/filter/find where comment=($pfx . $c) and disabled=no]] = 0) do={ :set missing ($missing . " " . $c) }
+    :if ([:len [/ip/firewall/filter/find where comment=($pfx . $c) and !disabled]] = 0) do={ :set missing ($missing . " " . $c) }
   }
   :if ([:len $missing] > 0) do={
     :put ("[FAIL]  firewall rules missing or disabled:" . $missing . " -> run router-setup.rsc")
@@ -240,7 +249,7 @@
 # --- DNS дома (только если выбран) ---
 :if ($home = "router") do={
   :do {
-    :local n [:len [/ip/firewall/nat/find where comment~("^" . $pfx . "dns_") and disabled=no]]
+    :local n [:len [/ip/firewall/nat/find where comment~("^" . $pfx . "dns_") and !disabled]]
     :if ([:len [/tool/netwatch/find comment=($pfx . "homedns")]] = 0) do={
       :put "[FAIL]  home DNS: no netwatch probe -> run router-setup.rsc"
       :set fail ($fail + 1)

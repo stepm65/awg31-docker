@@ -118,8 +118,18 @@ jobs:
       - run: pip install --quiet playwright
       - run: python3 scripts/ui_check.py
 
+  chr:
+    # Скрипты routeros/*.rsc разбирает настоящий RouterOS (CHR в QEMU), без изменений на нём
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - run: sudo apt-get update -q && sudo apt-get install -y -q qemu-system-x86 sshpass unzip
+      - run: sudo chmod 666 /dev/kvm
+      - run: bash scripts/test-on-chr.sh
+
   image:
-    needs: [test, test-arm, govulncheck, ui]
+    needs: [test, test-arm, govulncheck, ui, chr]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -283,7 +293,7 @@ jobs:
 
   armv5:
     # Отдельный образ для EN7562CT (hEX refresh, hEX S 2025): тег «<версия>-armv5»
-    needs: [test, test-arm, govulncheck, ui]
+    needs: [test, test-arm, govulncheck, ui, chr]
     runs-on: ubuntu-latest
     permissions:
       contents: read
