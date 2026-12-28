@@ -69,7 +69,7 @@ flowchart LR
 
 | | |
 |---|---|
-| Docker | Docker Engine с Compose v2 на Linux; `/dev/net/tun` и право `NET_ADMIN` |
+| Docker | Docker Engine с Compose v2 на Linux; `/dev/net/tun` и права `NET_ADMIN`, `NET_RAW`, `NET_BIND_SERVICE` (уже заданы в `docker-compose.yml`) |
 | Архитектура | amd64, arm64, arm/v7 (multi-arch образ из CI) |
 | MikroTik | RouterOS 7.20+ (7.22+ для `/app`), пакет `container`, arm64 или arm (ARMv7), внешний диск |
 | Сеть | исходящий HTTPS к панели; UDP-доступ к вашему AmneziaWG-серверу |

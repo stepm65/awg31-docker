@@ -184,6 +184,9 @@ func (c *Client) do(ctx context.Context, method, path string, body any) ([]byte,
 	}
 	u := *c.base
 	u.Path = "/rest" + path
+	// Звёздочка в .id уходит как есть: %2A RouterOS не раскодирует и отвечает 400, поэтому до 0.15.0 ни одна
+	// запись на роутере не менялась и не удалялась. Других особых знаков в путях нет (reID).
+	u.RawPath = u.Path
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), rd)
 	if err != nil {
 		return nil, err

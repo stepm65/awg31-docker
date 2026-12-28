@@ -168,6 +168,7 @@ var pairs = [...]struct{ ru, en string }{
 	{"неверный пароль администратора", "wrong administrator password"},
 	{"неверный текущий пароль", "wrong current password"},
 	{"неверный токен первичной настройки (он выведен в журнале контейнера)", "wrong first-run setup token (it is printed in the container log)"},
+	{"ответы на соединения мимо VPN могут теряться: ", "replies to connections past the VPN may get lost: "},
 	{"правила маршрутизации контейнера не на месте: DNS через VPN недоступен", "the routing rules of the container are not in place: DNS through the VPN is unavailable"},
 	{"правило для DNS через VPN не применилось (IPv%s): %w", "the rule for DNS through the VPN was not applied (IPv%s): %w"},
 	{"правило не удержалось: %s", "the rule did not stay in place: %s"},

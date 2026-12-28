@@ -69,7 +69,7 @@ flowchart LR
 
 | | |
 |---|---|
-| Docker | Docker Engine with Compose v2 on Linux; `/dev/net/tun` and the `NET_ADMIN` capability |
+| Docker | Docker Engine with Compose v2 on Linux; `/dev/net/tun` and the capabilities `NET_ADMIN`, `NET_RAW`, `NET_BIND_SERVICE` (already in `docker-compose.yml`) |
 | Architecture | amd64, arm64, arm/v7 (multi-arch image from CI) |
 | MikroTik | RouterOS 7.20+ (7.22+ for `/app`), `container` package, arm64 or arm (ARMv7), external disk |
 | Network | outbound HTTPS to the panel; UDP access to your AmneziaWG server |

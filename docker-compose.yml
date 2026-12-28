@@ -5,7 +5,7 @@ services:
     container_name: awg31
     restart: unless-stopped
 
-    # Минимум привилегий: только NET_ADMIN и доступ к /dev/net/tun.
+    # Минимум привилегий: сняты все права, кроме трёх ниже, и дан доступ к /dev/net/tun.
     cap_drop: [ALL]
     # NET_RAW нужен пробе резервирования (SO_BINDTODEVICE) на ядрах старше 5.7.
     # NET_BIND_SERVICE — DNS-форвардеру на порту 53 (маршрутизация по доменам).

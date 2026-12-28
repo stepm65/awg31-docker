@@ -212,6 +212,16 @@ func TestApplyDiffAndDisable(t *testing.T) {
 	if !strings.Contains(all, "ip -4 rule add priority 250 from all iif eth0 lookup 210") || !strings.Contains(all, "iptables -t nat -C POSTROUTING -o eth0 -j MASQUERADE") {
 		t.Fatalf("правило и MASQUERADE:\n%s", all)
 	}
+	// ответ на соединение DIRECT приходит «из LAN» и должен найти дорогу назад, а не уйти в туннель
+	for _, want := range []string{
+		"iptables -t mangle -C FORWARD -i eth0 -o eth0 -m conntrack --ctdir ORIGINAL -j CONNMARK --set-mark 0x33000001",
+		"iptables -t mangle -C PREROUTING -i eth0 -m connmark --mark 0x33000001 -m conntrack --ctdir REPLY -j MARK --set-mark 0x33000001",
+		"ip -4 rule add priority 240 from all fwmark 0x33000001 iif eth0 lookup main",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("нет команды %q", want)
+		}
+	}
 	// изменение — только разница
 	p := st.Snapshot().PolicySettings()
 	p.Rules = "PROXY 203.0.113.0/24\nDROP 192.0.2.0/24\n"
