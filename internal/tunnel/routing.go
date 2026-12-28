@@ -30,6 +30,9 @@ const (
 	RouteTable     = 103
 	RulePriority   = 300
 	blackholeMetic = 254
+	// backstopPriority — запасное правило сразу за основным: пропади оно, трафик LAN всё равно не дойдёт
+	// до таблицы main, то есть не уйдёт мимо VPN.
+	backstopPriority = 310
 
 	TunnelTableMin = 110
 	TunnelTableMax = 149
@@ -359,6 +362,9 @@ func (m *Manager) ensureRoutingLocked(ctx context.Context) error {
 			if _, e := m.r.Run(ctx, "ip", fam, "rule", "add", "priority", prio, "from", "all", "iif", m.opts.LanIface, "lookup", tbl); e != nil && err == nil {
 				err = e
 			}
+			stop := strconv.Itoa(backstopPriority)
+			_, _ = m.r.Run(ctx, "ip", fam, "rule", "del", "priority", stop)
+			_, _ = m.r.Run(ctx, "ip", fam, "rule", "add", "priority", stop, "from", "all", "iif", m.opts.LanIface, "blackhole")
 			m.guardLocked(ctx, fam, err != nil)
 			if err != nil {
 				err = fmt.Errorf("kill switch не включён (IPv%s): %w", fam[1:], err)

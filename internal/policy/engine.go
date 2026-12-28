@@ -593,6 +593,32 @@ func (e *Engine) detectLAN(ctx context.Context, iface string, ipv6 bool) LAN {
 	return lan
 }
 
+// Метка соединений, которые контейнер вернул роутеру (DIRECT), и приоритет правила для ответов на них.
+const (
+	directMark    = "0x33000001"
+	replyPriority = 240
+)
+
+// directReplies ведёт ответы на соединения DIRECT обратно к устройству. Такое соединение уходит с адреса
+// контейнера, ответ приходит с роутера, то есть тоже «из LAN», и без отдельного правила искал бы дорогу по
+// таблицам политики: адрес устройства там не описан, и пакет ушёл бы в туннель.
+func (e *Engine) directReplies(ctx context.Context, lan string) error {
+	for _, r := range [][]string{
+		{"FORWARD", "-i", lan, "-o", lan, "-m", "conntrack", "--ctdir", "ORIGINAL", "-j", "CONNMARK", "--set-mark", directMark},
+		{"PREROUTING", "-i", lan, "-m", "connmark", "--mark", directMark, "-m", "conntrack", "--ctdir", "REPLY", "-j", "MARK", "--set-mark", directMark},
+	} {
+		if _, err := e.Runner.Run(ctx, "iptables", append([]string{"-t", "mangle", "-C"}, r...)...); err != nil {
+			if _, err := e.Runner.Run(ctx, "iptables", append([]string{"-t", "mangle", "-A"}, r...)...); err != nil {
+				return err
+			}
+		}
+	}
+	prio := fmt.Sprint(replyPriority)
+	_, _ = e.Runner.Run(ctx, "ip", "-4", "rule", "del", "priority", prio)
+	_, err := e.Runner.Run(ctx, "ip", "-4", "rule", "add", "priority", prio, "from", "all", "fwmark", directMark, "iif", lan, "lookup", "main")
+	return err
+}
+
 // Apply приводит таблицу Table и правило RulePriority к желаемому состоянию.
 func (e *Engine) Apply(ctx context.Context) error {
 	e.init()
@@ -619,6 +645,7 @@ func (e *Engine) Apply(ctx context.Context) error {
 			for _, fam := range fams {
 				_, _ = e.Runner.Run(ctx, "ip", fam, "rule", "del", "priority", prio)
 				_, _ = e.Runner.Run(ctx, "ip", fam, "route", "flush", "table", tbl)
+				_, _ = e.Runner.Run(ctx, "ip", fam, "rule", "del", "priority", fmt.Sprint(replyPriority))
 				e.dropScopes(ctx, fam)
 			}
 		}
@@ -781,6 +808,9 @@ func (e *Engine) Apply(ctx context.Context) error {
 		if _, err := e.Runner.Run(ctx, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", o.LanIface, "-j", "MASQUERADE"); err != nil {
 			errs = append(errs, "MASQUERADE: "+err.Error())
 		}
+	}
+	if err := e.directReplies(ctx, o.LanIface); err != nil {
+		notes = append(notes, "ответы на соединения мимо VPN могут теряться: "+err.Error())
 	}
 	errs = append(errs, notes...)
 
