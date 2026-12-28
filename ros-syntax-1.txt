@@ -1,0 +1,423 @@
+/interface/veth/set [find name="x"] gateway6=""
+/interface/veth/set [find name="x"] gateway6=::
+/interface/veth/set [find name="x"] !gateway6
+/interface/veth/unset [find name="x"] gateway6
+/interface/veth/set [find name="x"] no-such-field=1
+:local f do={}; $f 1 "a=\"x\" b"
+:local f do={}; $f "a=\"x\" b"
+:local f do={}; $f 1 "a x b"
+:put "[find name=\"x\"] b"
+:local ver "0.14.0"
+:local ver; :local src ("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/")
+:global AWG31SRC
+:local AWG31SRC; :local src; :if ([:typeof $AWG31SRC] = "str") do={ :if ([:len $AWG31SRC] > 0) do={ :set src $AWG31SRC } }
+:local ask do={}
+:local a [/terminal/ask prompt=$1]
+:local a; :return [:tostr $a]
+:local pad do={}
+:local t [:tostr $1]
+:local t; :while ([:len $t] < $2) do={ :set t ($t . " ") }
+:local t; :return $t
+:local grab do={}
+:local ok false
+:local ok; :do { /tool/fetch url=($1 . $2) dst-path=$3 check-certificate=yes-without-crl; :set ok true } on-error={}
+:delay 1s
+:local ok; :if (!$ok && ([:len [/file/find name=$3]] > 0)) do={ :put ("could not download " . $2 . ", using " . $3 . " from Files"); :set ok true }
+:local ok; :return $ok
+:local busy do={}
+:local hit ""
+:local sl [:find $1 "/"]
+:local sl; :local nl [:tonum [:pick $1 ($sl + 1) [:len $1]]]
+:local sl; :local na [:toip [:pick $1 0 $sl]]
+:foreach a in=[/ip/address/find where disabled=no] do={}
+:do {}
+:local a; :local aif [:tostr [/ip/address/get $a interface]]
+:local a; :local adr [:tostr [/ip/address/get $a address]]
+:local adr; :local asl [:find $adr "/"]
+:local adr; :local asl; :local al [:tonum [:pick $adr ($asl + 1) [:len $adr]]]
+:local aif; :local al; :if (($aif != $2) && ($al > 0)) do={}
+:local al; :local nl; :if ($al > $nl) do={ :set al $nl }
+:local al; :local m (255.255.255.255 << (32 - $al))
+:local adr; :local aif; :local asl; :local hit; :local m; :local na; :if (([:toip [:pick $adr 0 $asl]] & $m) = ($na & $m)) do={ :set hit ($adr . " on " . $aif) }
+:do {} on-error={}
+:local hit; :return $hit
+:put ""
+:local ver; :put (" AWG Console " . $ver . " - setup")
+:local rosv [:tostr [/system/resource/get version]]
+:local arch [:tostr [/system/resource/get architecture-name]]
+:local ramMB ([/system/resource/get free-memory] / 1048576)
+:local hddMB ([/system/resource/get free-hdd-space] / 1048576)
+:local arch; :local ramMB; :local rosv; :put (" " . [:tostr [/system/resource/get board-name]] . ", " . $arch . ", RouterOS " . $rosv . ", free RAM " . $ramMB . " MiB")
+:local arch; :if (!(($arch = "arm64") || ($arch = "arm") || ($arch = "x86_64") || ($arch = "x86"))) do={ :error ("this router (" . $arch . ") cannot run containers: arm64, arm or x86 is required. Nothing was changed") }
+:local rosv; :local d1 [:find $rosv "."]
+:local d1; :local rosv; :local maj [:tonum [:pick $rosv 0 $d1]]
+:local d1; :local rosv; :local rest [:pick $rosv ($d1 + 1) [:len $rosv]]
+:local cutm 0
+:local cutm; :local rest; :while (($cutm < [:len $rest]) && ([:typeof [:find "0123456789" [:pick $rest $cutm ($cutm + 1)]]] = "num")) do={ :set cutm ($cutm + 1) }
+:local cutm; :local rest; :local min [:tonum [:pick $rest 0 $cutm]]
+:local maj; :local min; :local rosv; :if (($maj < 7) || (($maj = 7) && ($min < 20))) do={ :error ("RouterOS " . $rosv . " is too old: 7.20 or newer is required (/system/package/update/install). Nothing was changed") }
+:local maj; :local min; :local privOK (($maj > 7) || ($min >= 24))
+:local pkg false
+:local total [:len [/system/package/find where name="container"]]
+:local avail 0
+:local avail; :do { :set avail [:len [/system/package/find where name="container" available=yes]] } on-error={}
+:local avail; :local pkg; :local total; :set pkg ($total > $avail)
+:local mode false
+:local mode; :do { :set mode ([:tostr [/system/device-mode/get container]] = "true") } on-error={}
+:local pkg; :if ($pkg) do={ :put " container package: ok" } else={ :put " container package: missing, will be installed" }
+:local mode; :if ($mode) do={ :put " container mode: ok" } else={ :put " container mode: off, will be turned on (you will press a button)" }
+:local v6off true
+:local v6off; :do { :set v6off ([:tostr [/ipv6/settings/get disable-ipv6]] = "true") } on-error={}
+:local known ([:len [/system/script/find name="awg31-settings"]] > 0)
+:local known; :if ($known) do={}
+:local saved [:parse [/system/script/get [find name="awg31-settings"] source]]
+:local saved; $saved
+:local known; :do {} on-error={ :set known false }
+:global AWG31NAME
+:global AWG31TABLE
+:global AWG31PREFIX
+:global AWG31LIST
+:global AWG31NET
+:global AWG31V6
+:global AWG31DNS
+:global AWG31PORT
+:global AWG31ALL
+:global AWG31IIFLIST
+:global AWG31HOMEDNS
+:global AWG31MEM
+:global AWG31PRIVILEGED
+:global AWG31TZ
+:global AWG31BOOT
+:global AWG31DISK
+:global AWG31DATADIR
+:local s {"name"="awg31"; "table"="awg31"; "prefix"="awg31_"; "alist"="awg31"; "net"="192.168.253.0/30"; "v6"="on"; "dns"="127.0.0.1"; "port"="8443"; "all"=false; "iif"=""; "home"="off"; "mem"="64"; "priv"=true; "tz"="router"; "boot"="yes"; "place"="auto"; "data"=""}
+:local AWG31NAME; :local s; :if ([:len $AWG31NAME] > 0) do={ :set ($s->"name") $AWG31NAME }
+:local AWG31TABLE; :local s; :if ([:len $AWG31TABLE] > 0) do={ :set ($s->"table") $AWG31TABLE }
+:local AWG31PREFIX; :local s; :if ([:len $AWG31PREFIX] > 0) do={ :set ($s->"prefix") $AWG31PREFIX }
+:local AWG31NET; :local s; :if ([:len $AWG31NET] > 0) do={ :set ($s->"net") $AWG31NET }
+:local AWG31V6; :local s; :if ([:len $AWG31V6] > 0) do={ :set ($s->"v6") $AWG31V6 }
+:local AWG31DNS; :local s; :if ([:len $AWG31DNS] > 0) do={ :set ($s->"dns") $AWG31DNS }
+:local AWG31PORT; :local s; :if ([:len $AWG31PORT] > 0) do={ :set ($s->"port") $AWG31PORT }
+:local AWG31MEM; :local s; :if ([:len $AWG31MEM] > 0) do={ :set ($s->"mem") $AWG31MEM }
+:local AWG31TZ; :local s; :if ([:len $AWG31TZ] > 0) do={ :set ($s->"tz") $AWG31TZ }
+:local AWG31BOOT; :local s; :if ([:len $AWG31BOOT] > 0) do={ :set ($s->"boot") $AWG31BOOT }
+:local AWG31HOMEDNS; :local s; :if ($AWG31HOMEDNS = "router") do={ :set ($s->"home") "router" }
+:local dhSelf false
+:local dhOther ""
+:foreach n in=[/ip/dhcp-server/network/find] do={}
+:local n; :foreach a in=[/ip/dhcp-server/network/get $n dns-server] do={}
+:local a; :local as [:tostr $a]
+:local as; :if ([:len $as] > 0) do={}
+:local as; :local dhOther; :local dhSelf; :if ([:len [/ip/address/find where address~("^" . $as . "/")]] > 0) do={ :set dhSelf true } else={ :set dhOther $as }
+:local AWG31PRIVILEGED; :local s; :if ([:typeof $AWG31PRIVILEGED] = "bool") do={ :set ($s->"priv") $AWG31PRIVILEGED }
+:local AWG31DISK; :local s; :if ([:typeof $AWG31DISK] = "str") do={ :set ($s->"place") $AWG31DISK }
+:local AWG31DATADIR; :local s; :if ([:len $AWG31DATADIR] > 0) do={ :set ($s->"data") $AWG31DATADIR }
+:local inst false
+:local pkg; :if ($pkg) do={}
+:local s; :local f [:parse (":return [:len [/container/find name=\"" . ($s->"name") . "\"]]")]
+:local f; :local inst; :set inst ([$f] > 0)
+:local inst; :if ($inst) do={}
+:local s; :local f [:parse (":return [:tostr [/container/get [find name=\"" . ($s->"name") . "\"] root-dir]]")]
+:local f; :local root [$f]
+:local root; :if ([:pick $root 0 1] = "/") do={ :set root [:pick $root 1 [:len $root]] }
+:local root; :local cut [:find $root "awg31/root"]
+:local s; :if (($s->"place") = "auto") do={}
+:local cut; :if ([:typeof $cut] = "num") do={}
+:local cut; :local root; :local s; :if ($cut = 0) do={ :set ($s->"place") "" } else={ :set ($s->"place") [:pick $root 0 ($cut - 1)] }
+:local s; :if (($s->"place") = "flash") do={ :set ($s->"place") "" }
+:local s; :if (($s->"place") = "awg31ram") do={ :set ($s->"place") "ram" }
+:local m; :local s; :local g [:parse (":local r \"\"; :foreach m in=[/container/mounts/find list=\"" . ($s->"name") . "-data\"] do={ :if ([:tostr [/container/mounts/get \$m dst]] = \"/data\") do={ :set r [:tostr [/container/mounts/get \$m src]] } }; :return \$r")]
+:local g; :local dsrc [$g]
+:local dsrc; :local s; :if ([:len $dsrc] > 0) do={ :set ($s->"data") $dsrc }
+:local AWG31LIST; :local s; :if ([:len $AWG31LIST] > 0) do={ :set ($s->"alist") $AWG31LIST }
+:local AWG31IIFLIST; :local s; :if ([:len $AWG31IIFLIST] > 0) do={ :set ($s->"iif") $AWG31IIFLIST }
+:local AWG31ALL; :local s; :if ([:typeof $AWG31ALL] = "bool") do={ :set ($s->"all") $AWG31ALL }
+:local inst; :local known; :if ($inst && !$known) do={}
+:local AWG31DNS; :if ([:len $AWG31DNS] = 0) do={}
+:local s; :set ($s->"dns") "1.1.1.1"
+:local s; :local f [:parse (":return [/container/get [find name=\"" . ($s->"name") . "\"] dns]")]
+:local od ""
+:local d; :local f; :local od; :foreach d in=[$f] do={ :if ([:len $od] = 0) do={ :set od [:tostr $d] } }
+:local od; :local s; :if ([:len $od] > 0) do={ :set ($s->"dns") $od }
+:local s; :local mk [/ip/firewall/mangle/find comment=(($s->"prefix") . "mark_conn")]
+:local mk; :if ([:len $mk] > 0) do={}
+:local mk; :local dl [:tostr [/ip/firewall/mangle/get [:pick $mk 0] dst-address-list]]
+:local dl; :local s; :if ([:pick $dl 0 1] = "!") do={ :set ($s->"all") true } else={ :if ([:len $dl] > 0) do={ :set ($s->"alist") $dl } }
+:local mk; :local il [:tostr [/ip/firewall/mangle/get [:pick $mk 0] in-interface-list]]
+:local il; :local s; :if (!(($s->"all") && ($il = "LAN"))) do={ :set ($s->"iif") $il }
+:local s; :local ai [/ip/address/find where interface=("veth-" . ($s->"name"))]
+:local ai; :if ([:len $ai] > 0) do={}
+:local ai; :local ad [:tostr [/ip/address/get [:pick $ai 0] address]]
+:local ad; :local asl [:find $ad "/"]
+:local ad; :local asl; :local al [:tonum [:pick $ad ($asl + 1) [:len $ad]]]
+:local ad; :local al; :local asl; :local s; :if ($al <= 30) do={ :set ($s->"net") ([:tostr ([:toip [:pick $ad 0 $asl]] & (255.255.255.255 << (32 - $al)))] . "/" . $al) }
+:local s; :local v6off; :if ($v6off) do={ :set ($s->"v6") "off" }
+:foreach d in=[/disk/find] do={}
+:local d; :local s; :if ((($s->"place") = "auto") && ([:tostr [/disk/get $d type]] != "tmpfs") && ([:tonum [/disk/get $d free]] >= 104857600)) do={ :set ($s->"place") [:tostr [/disk/get $d slot]] }
+:local hddMB; :local ramMB; :local s; :if (($s->"place") = "auto") do={ :if (($hddMB >= 35) || ($ramMB < 200)) do={ :set ($s->"place") "" } else={ :set ($s->"place") "ram" } }
+:local inst; :if (!$inst) do={}
+:local s; :foreach c in={($s->"net"); "172.31.253.0/30"; "10.253.253.0/30"; "192.168.249.0/30"} do={}
+:local busy; :local c; :local s; :if ([:len [$busy ($s->"net") ("veth-" . ($s->"name"))]] > 0) do={ :set ($s->"net") $c }
+:local s; :local was {"name"=($s->"name"); "table"=($s->"table"); "prefix"=($s->"prefix"); "alist"=($s->"alist")}
+:local act "install"
+:local s; :put (" Container " . ($s->"name") . " is already installed. Your settings and profiles are kept.")
+:put "   1  update"
+:put "   2  change settings"
+:put "   3  remove"
+:put "   q  quit"
+:local act; :set act ""
+:local act; :while ([:len $act] = 0) do={}
+:local ask; :local a [$ask " Choice [1]: "]
+:local a; :local act; :if (($a = "") || ($a = "1")) do={ :set act "update" }
+:local a; :local act; :if ($a = "2") do={ :set act "change" }
+:local a; :local act; :if ($a = "3") do={ :set act "remove" }
+:local a; :local act; :if ($a = "q") do={ :set act "quit" }
+:local show true
+:local act; :while (($act = "install") || ($act = "change")) do={}
+:local show; :if ($show) do={}
+:local s; :local pl ("disk " . ($s->"place"))
+:local hddMB; :local pl; :local s; :if (($s->"place") = "") do={ :set pl ("internal, " . $hddMB . " MiB free") }
+:local pl; :local s; :if (($s->"place") = "ram") do={ :set pl "image in RAM, settings on internal storage" }
+:local s; :local v6t ($s->"v6")
+:local v6off; :local v6t; :if ($v6off) do={ :set v6t "off (disabled on this router)" }
+:local th "only the address list"
+:local s; :local th; :if ($s->"all") do={ :set th "all internet traffic" }
+:local s; :local fr ($s->"iif")
+:local fr; :local s; :if ([:len $fr] = 0) do={ :if ($s->"all") do={ :set fr "list LAN" } else={ :set fr "any, except the container" } }
+:local hd "not touched"
+:local s; :if (($s->"home") = "off") do={}
+:local dhOther; :local hd; :if ([:len $dhOther] > 0) do={ :set hd ("not touched; your devices ask " . $dhOther) }
+:local dhSelf; :local hd; :if ($dhSelf) do={ :set hd "not touched; your devices ask the router: see 8" }
+:local hd; :if (true) do={} else={ :set hd "requests to the router go to the container" }
+:local s; :local cd ($s->"dns")
+:local cd; :if ($cd = "127.0.0.1") do={ :set cd "own, encrypted (servers: in the console)" }
+:local pr "no"
+:local pr; :local s; :if ($s->"priv") do={ :set pr "yes" }
+:local pr; :local privOK; :if (!$privOK) do={ :set pr "not available (RouterOS 7.24+)" }
+:local tzt "UTC"
+:local s; :local tzt; :if (($s->"tz") = "router") do={ :set tzt [:tostr [/system/clock/get time-zone-name]] }
+:put " PLACE"
+:local pad; :local pl; :put ("   1  " . [$pad "Storage" 18] . $pl)
+:put " NETWORK"
+:local pad; :local s; :put ("   2  " . [$pad "Subnet" 18] . ($s->"net"))
+:local pad; :local v6t; :put ("   3  " . [$pad "IPv6" 18] . $v6t)
+:local cd; :local pad; :put ("   4  " . [$pad "DNS of container" 18] . $cd)
+:local pad; :local s; :put ("   5  " . [$pad "Console port" 18] . ($s->"port"))
+:put " TRAFFIC"
+:local pad; :local th; :put ("   6  " . [$pad "Through the VPN" 18] . $th)
+:local fr; :local pad; :put ("   7  " . [$pad "From interfaces" 18] . $fr)
+:local hd; :local pad; :put ("   8  " . [$pad "Home DNS" 18] . $hd)
+:put " NAMES ON THE ROUTER"
+:local pad; :local s; :put ("   9  " . [$pad "Container, veth" 18] . ($s->"name") . ", veth-" . ($s->"name"))
+:local pad; :local s; :put ("  10  " . [$pad "Address list" 18] . ($s->"alist"))
+:local pad; :local s; :put ("  11  " . [$pad "Routing table" 18] . ($s->"table"))
+:local pad; :local s; :put ("  12  " . [$pad "Comment prefix" 18] . ($s->"prefix"))
+:put " CONTAINER"
+:local pad; :local s; :put ("  13  " . [$pad "Memory limit" 18] . ($s->"mem") . " MiB")
+:local pad; :local pr; :put ("  14  " . [$pad "Privileged mode" 18] . $pr)
+:local pad; :local tzt; :put ("  15  " . [$pad "Time zone" 18] . $tzt)
+:local pad; :local s; :put ("  16  " . [$pad "Start on boot" 18] . ($s->"boot"))
+:put " Number = change, p = show again, Enter = continue, q = quit"
+:local show; :set show false
+:local ask; :local a [$ask " > "]
+:local seen false
+:local a; :local act; :local seen; :if ($a = "q") do={ :set act "quit"; :set seen true }
+:local a; :local seen; :local show; :if ($a = "p") do={ :set show true; :set seen true }
+:local a; :if ($a = "1") do={}
+:local seen; :set seen true
+:local ids {""}
+:local n 1
+:local note ""
+:local hddMB; :local note; :if ($hddMB < 35) do={ :set note "  (35 MiB needed)" }
+:local hddMB; :local note; :put ("   1  internal storage, " . $hddMB . " MiB free" . $note)
+:put "      no USB needed, survives a reboot"
+:local note; :set note ""
+:local note; :local ramMB; :if ($ramMB < 200) do={ :set note "  (200 MiB needed)" }
+:local note; :local ramMB; :put ("   2  image in RAM, " . $ramMB . " MiB free" . $note)
+:put "      only settings on internal storage; after a reboot the image is downloaded again"
+:local ids; :set ids ($ids , "ram")
+:local n; :set n 2
+:local d; :if (([:tostr [/disk/get $d type]] != "tmpfs") && ([:len [:tostr [/disk/get $d slot]]] > 0)) do={}
+:local d; :local fr ([:tonum [/disk/get $d free]] / 1048576)
+:local n; :set n ($n + 1)
+:local d; :local ids; :set ids ($ids , [:tostr [/disk/get $d slot]])
+:local d; :local fr; :local n; :put ("   " . $n . "  disk " . [:tostr [/disk/get $d slot]] . ", " . $fr . " MiB free")
+:local ask; :local cs [$ask " Where [keep]: "]
+:local cs; :local c [:tonum $cs]
+:local c; :local cs; :if (([:len $cs] > 0) && ([:typeof $c] != "num")) do={ :put " No such line" }
+:local c; :local cs; :if (([:len $cs] > 0) && ([:typeof $c] = "num")) do={}
+:local c; :local n; :if (($c >= 1) && ($c <= $n)) do={}
+:local c; :local ids; :local pick [:pick $ids ($c - 1)]
+:local c; :local hddMB; :local inst; :local ramMB; :if ((($c = 1) && ($hddMB < 35) && !$inst) || (($c = 2) && ($ramMB < 200) && !$inst)) do={}
+:put " Not enough space there"
+:if (true) do={} else={}
+:local pick; :local s; :set ($s->"place") $pick
+:put " ok"
+:local inst; :local s; :if ($inst && ([:len ($s->"data")] > 0)) do={ :put ("     settings and profiles stay in " . ($s->"data")) }
+:if (true) do={} else={ :put " No such line" }
+:local a; :if ($a = "2") do={}
+:local ask; :local s; :local c [$ask (" Private subnet for the container, /30 or larger [" . ($s->"net") . "]: ")]
+:local c; :if ([:len $c] > 0) do={}
+:local bad true
+:local c; :local sl [:find $c "/"]
+:local sl; :if ([:typeof $sl] = "num") do={}
+:local c; :local sl; :local nl [:tonum [:pick $c ($sl + 1) [:len $c]]]
+:local c; :local sl; :local ni [:toip [:pick $c 0 $sl]]
+:local ni; :local nl; :if (([:typeof $ni] = "ip") && ([:typeof $nl] = "num")) do={}
+:local nl; :if (($nl >= 16) && ($nl <= 30)) do={}
+:local ni; :local nl; :local nb ($ni & (255.255.255.255 << (32 - $nl)))
+:local nb; :if ((($nb & 255.0.0.0) = 10.0.0.0) || (($nb & 255.240.0.0) = 172.16.0.0) || (($nb & 255.255.0.0) = 192.168.0.0)) do={}
+:local bad; :set bad false
+:local nb; :local nl; :local nn ([:tostr $nb] . "/" . $nl)
+:local busy; :local nn; :local s; :local h [$busy $nn ("veth-" . ($s->"name"))]
+:local h; :if ([:len $h] > 0) do={}
+:local free ""
+:foreach fc in={"192.168.253.0/30"; "172.31.253.0/30"; "10.253.253.0/30"; "192.168.249.0/30"} do={}
+:local busy; :local fc; :local free; :local s; :if (([:len $free] = 0) && ([:len [$busy $fc ("veth-" . ($s->"name"))]] = 0)) do={ :set free $fc }
+:local free; :local h; :put (" Busy: " . $h . ". Free: " . $free)
+:local nn; :local s; :set ($s->"net") $nn
+:local nb; :put (" ok  router " . [:tostr ($nb + 1)] . ", container " . [:tostr ($nb + 2)])
+:local bad; :if ($bad) do={ :put " Expected a private subnet from /16 to /30, like 10.99.0.0/30" }
+:local a; :if ($a = "3") do={}
+:local v6off; :if ($v6off) do={}
+:put " IPv6 is disabled on this router (/ipv6/settings), so the container does not use it either"
+:local s; :if (($s->"v6") = "on") do={ :set ($s->"v6") "off" } else={ :set ($s->"v6") "on" }
+:local s; :put (" ok  IPv6 " . ($s->"v6"))
+:local a; :if ($a = "4") do={}
+:put "   own = the container finds names itself: static records, then the encrypted server from the console"
+:put "   or an IPv4 address of a plain DNS server"
+:local ask; :local c [$ask " DNS for the container itself [keep]: "]
+:local c; :local s; :if ($c = "own") do={ :set ($s->"dns") "127.0.0.1"; :put " ok" } else={}
+:local c; :local s; :if ([:typeof [:toip $c]] = "ip") do={ :set ($s->"dns") $c; :put " ok" } else={ :put " Expected own or an IPv4 address" }
+:local a; :if ($a = "5") do={}
+:local ask; :local s; :local c [$ask (" Port of the web console [" . ($s->"port") . "]: ")]
+:local c; :local pn [:tonum $c]
+:local good false
+:local good; :local pn; :if ([:typeof $pn] = "num") do={ :if (($pn >= 1) && ($pn <= 65535) && ($pn != 53) && ($pn != 8081) && ($pn != 51820)) do={ :set good true } }
+:local good; :local pn; :local s; :if ($good) do={ :set ($s->"port") [:tostr $pn]; :put " ok" } else={ :put " Expected 1-65535, except 53, 8081 and 51820 (used by the container)" }
+:local a; :if ($a = "6") do={}
+:put "   1  only addresses from the list; the container fills it from your rules"
+:put "   2  all internet traffic of the home network; rules decide what goes directly"
+:local ask; :local c [$ask " Choice [keep]: "]
+:local c; :local s; :if ($c = "1") do={ :set ($s->"all") false; :put " ok" }
+:local c; :local s; :if ($c = "2") do={ :set ($s->"all") true; :put " ok" }
+:local a; :if ($a = "7") do={}
+:local ls ""
+:local l; :local ls; :foreach l in=[/interface/list/find] do={ :set ls ($ls . " " . [:tostr [/interface/list/get $l name]]) }
+:local ls; :put ("   any = every interface except the container; !WAN = all except WAN; or a list:" . $ls)
+:local ask; :local c [$ask " Take traffic from [keep]: "]
+:local c; :local s; :if ($c = "any") do={ :set ($s->"iif") ""; :put " ok" } else={}
+:local c; :local s; :if ($c ~ "^!\?[A-Za-z0-9_.-]+\$") do={ :set ($s->"iif") $c; :put " ok" } else={ :put " Letters, digits and _ . - only" }
+:local a; :if ($a = "8") do={}
+:put " Rules by site name work when the container sees DNS requests of your devices"
+:local dhSelf; :if ($dhSelf) do={ :put "   DHCP gives your devices the address of this router: 2 fits" }
+:local dhOther; :if ([:len $dhOther] > 0) do={ :put ("   DHCP gives your devices " . $dhOther . ": a separate server, 1 fits") }
+:put "   1  do not touch DNS; for a separate server (AdGuard, Pi-hole) you set its upstream yourself"
+:put "   2  devices ask the router: their requests go to the container while the VPN works"
+:put "   DNS servers and DoH of the router (IP - DNS) stay as they are in both cases"
+:local c; :local s; :if ($c = "1") do={ :set ($s->"home") "off"; :put " ok" }
+:local c; :local s; :if ($c = "2") do={ :set ($s->"home") "router"; :put " ok" }
+:local a; :if ($a = "9") do={}
+:local ask; :local s; :local c [$ask (" Container name, up to 10 characters [" . ($s->"name") . "]: ")]
+:local c; :local s; :if (($c ~ "^[A-Za-z][A-Za-z0-9-]*\$") && ([:len $c] <= 10)) do={ :set ($s->"name") $c; :put (" ok  " . $c . ", veth-" . $c) } else={ :put " Letters, digits and -, up to 10 characters" }
+:local a; :if ($a = "10") do={}
+:local ask; :local s; :local c [$ask (" Address list name [" . ($s->"alist") . "]: ")]
+:local c; :if ($c ~ "^[A-Za-z0-9_.-]+\$") do={}
+:local c; :local s; :set ($s->"alist") $c
+:local c; :local k [:len [/ip/firewall/address-list/find where list=$c]]
+:local k; :if ($k > 0) do={ :put (" ok  the list exists, " . $k . " entries: they will be used") } else={ :put " ok  a new list" }
+:if (true) do={} else={ :put " Letters, digits and _ . - only" }
+:local a; :if ($a = "11") do={}
+:local ask; :local s; :local c [$ask (" Routing table name [" . ($s->"table") . "]: ")]
+:local c; :if (($c ~ "^[A-Za-z0-9_.-]+\$") && ($c != "main")) do={}
+:local c; :local was; :if (([:len [/routing/table/find where name=$c]] > 0) && ($c != ($was->"table"))) do={}
+:put " This table already exists on the router: choose another name"
+:local c; :local s; :if (true) do={} else={ :set ($s->"table") $c; :put " ok" }
+:local a; :if ($a = "12") do={}
+:local ask; :local s; :local c [$ask (" Comment prefix, at least 3 characters [" . ($s->"prefix") . "]: ")]
+:local c; :if (($c ~ "^[A-Za-z][A-Za-z0-9_: -]*\$") && ([:len $c] >= 3)) do={}
+:local c; :local k [:len [/ip/firewall/filter/find where comment~("^" . $c)]]
+:local c; :local k; :local was; :if (($k > 0) && ($c != ($was->"prefix"))) do={}
+:local k; :put (" " . $k . " firewall rules of yours already start with it: choose another one")
+:local c; :local s; :if (true) do={} else={ :set ($s->"prefix") $c; :put (" ok  example: \"" . $c . "nat\"") }
+:if (true) do={} else={ :put " Letters, digits, space and _ : - only, the first is a letter" }
+:local a; :if ($a = "13") do={}
+:local ask; :local s; :local c [$ask (" Memory limit in MiB, 48-1024 [" . ($s->"mem") . "]: ")]
+:local c; :local mn [:tonum $c]
+:local good; :local mn; :if ([:typeof $mn] = "num") do={ :if (($mn >= 48) && ($mn <= 1024)) do={ :set good true } }
+:local good; :local mn; :local s; :if ($good) do={ :set ($s->"mem") [:tostr $mn]; :put " ok" } else={ :put " Expected a number from 48 to 1024" }
+:local a; :if ($a = "14") do={}
+:local privOK; :if ($privOK) do={}
+:local s; :set ($s->"priv") (!($s->"priv"))
+:local s; :if ($s->"priv") do={ :put " ok  privileged" } else={ :put " ok  not privileged; if tunnels do not start, turn it back on" }
+:if (true) do={} else={ :put " RouterOS 7.24 or newer is needed" }
+:local a; :if ($a = "15") do={}
+:local s; :if (($s->"tz") = "router") do={ :set ($s->"tz") "UTC" } else={ :set ($s->"tz") "router" }
+:local s; :put (" ok  " . ($s->"tz"))
+:local a; :if ($a = "16") do={}
+:local s; :if (($s->"boot") = "yes") do={ :set ($s->"boot") "no" } else={ :set ($s->"boot") "yes" }
+:local s; :put (" ok  " . ($s->"boot"))
+:local a; :if ($a = "") do={}
+:local s; :local sl [:find ($s->"net") "/"]
+:local s; :local sl; :local nb [:toip [:pick ($s->"net") 0 $sl]]
+:put " On the router:"
+:local nb; :local s; :put ("   veth-" . ($s->"name") . ", address " . [:tostr ($nb + 1)] . "; container " . ($s->"name") . " at " . [:tostr ($nb + 2)])
+:local s; :if (($s->"place") = "") do={ :put "   image on internal storage, about 20 MiB; temporary files in RAM" }
+:local s; :if (($s->"place") = "ram") do={ :put "   image in RAM, about 30 MiB; settings on internal storage; a startup task" }
+:local s; :if ((($s->"place") != "") && (($s->"place") != "ram")) do={ :put ("   image on disk " . ($s->"place") . ", about 20 MiB") }
+:local s; :put ("   routing table " . ($s->"table") . ", mangle, nat and filter rules with comment \"" . ($s->"prefix") . "...\"")
+:local s; :if (($s->"v6") = "on") do={ :put "   the same for IPv6" } else={ :put "   IPv6: nothing is added" }
+:put " Existing rules stay as they are, except fasttrack: it will skip VPN connections"
+:local s; :if (($s->"home") = "router") do={ :put " DNS requests of your devices to the router go to the container while the VPN works" }
+:put " IP - DNS of the router is not changed"
+:local ask; :local c [$ask " Install? [Y/n]: "]
+:local act; :local c; :local show; :if (($c = "") || ($c = "y") || ($c = "Y") || ($c = "yes")) do={ :if ($act = "install") do={ :set act "go" } else={ :set act "rego" } } else={ :set show true }
+:local seen; :if (!$seen) do={ :put " Type a number from 1 to 16, p, q or just Enter" }
+:local act; :if ($act = "remove") do={}
+:local ask; :local c [$ask " Remove the container and its rules from the router? [y/N]: "]
+:local c; :if (($c = "y") || ($c = "Y") || ($c = "yes")) do={}
+:local ask; :local p [$ask " Also delete profiles, settings and the whole address list? [y/N]: "]
+:local grab; :local src; :if (![$grab $src "uninstall.rsc" "awg31-uninstall.rsc"]) do={ :error "could not download uninstall.rsc: check the internet connection or upload it to Files as awg31-uninstall.rsc" }
+:local p; :global AWG31PURGE (($p = "y") || ($p = "Y") || ($p = "yes"))
+:local s; :global AWG31NAME ($s->"name")
+:local s; :global AWG31TABLE ($s->"table")
+:local s; :global AWG31PREFIX ($s->"prefix")
+:local s; :global AWG31LIST ($s->"alist")
+/import file-name="awg31-uninstall.rsc"
+:local act; :set act "quit"
+:local act; :if (($act = "go") || ($act = "rego") || ($act = "update")) do={}
+:local flash ""
+:local flash; :if ([:len [/file/find where name="flash"]] > 0) do={ :set flash "flash/" }
+:local flash; :local self ($flash . "awg31-install.rsc")
+:local s; :local was; :local renamed ((($s->"name") != ($was->"name")) || (($s->"table") != ($was->"table")) || (($s->"prefix") != ($was->"prefix")) || (($s->"alist") != ($was->"alist")))
+:local grab; :local self; :local src; :if (![$grab $src "install-container.rsc" $self]) do={ :error ("could not download install-container.rsc: check the internet connection of the router or upload it to Files as " . $self . ". Nothing was changed") }
+:local inst; :local renamed; :if ($inst && $renamed) do={}
+:local grab; :local src; :if (![$grab $src "uninstall.rsc" "awg31-uninstall.rsc"]) do={ :error "could not download uninstall.rsc. Nothing was changed" }
+:put " Names have changed: removing the old rules first (profiles and settings are kept)"
+:local AWG31NAME; :local was; :set AWG31NAME ($was->"name")
+:local AWG31TABLE; :local was; :set AWG31TABLE ($was->"table")
+:local AWG31PREFIX; :local was; :set AWG31PREFIX ($was->"prefix")
+:local AWG31LIST; :local was; :set AWG31LIST ($was->"alist")
+:global AWG31PURGE false
+:global AWG31KEEPSET true
+:do { /file/remove [find name="awg31-uninstall.rsc"] } on-error={}
+:local txt "# awg31: answers of the installation menu (install.rsc); variables set by hand win\r\n"
+:local s; :foreach k,v in={"AWG31NAME"=($s->"name"); "AWG31TABLE"=($s->"table"); "AWG31PREFIX"=($s->"prefix"); "AWG31NET"=($s->"net"); "AWG31V6"=($s->"v6"); "AWG31DNS"=($s->"dns"); "AWG31PORT"=($s->"port"); "AWG31HOMEDNS"=($s->"home"); "AWG31MEM"=($s->"mem"); "AWG31TZ"=($s->"tz"); "AWG31BOOT"=($s->"boot"); "AWG31DISK"=($s->"place"); "AWG31LIST"=($s->"alist"); "AWG31IIFLIST"=($s->"iif"); "AWG31DATADIR"=($s->"data")} do={}
+:local k; :local cond ("[:typeof \$" . $k . "] != \"str\"")
+:local cond; :local k; :if (($k = "AWG31LIST") || ($k = "AWG31IIFLIST")) do={ :set cond ("[:len \$" . $k . "] = 0") }
+:local cond; :local k; :local txt; :local v; :set txt ($txt . ":global " . $k . "\r\n:if (" . $cond . ") do={ :set " . $k . " \"" . $v . "\" }\r\n")
+:local s; :foreach k,v in={"AWG31ALL"=($s->"all"); "AWG31PRIVILEGED"=($s->"priv")} do={}
+:local k; :local txt; :local v; :set txt ($txt . ":global " . $k . "\r\n:if ([:typeof \$" . $k . "] != \"bool\") do={ :set " . $k . " " . [:tostr $v] . " }\r\n")
+:do { /system/script/remove [find name="awg31-settings"] } on-error={}
+:local txt; /system/script/add name="awg31-settings" source=$txt comment="awg31: answers of the installation menu"
+:do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC" and name!="AWG31ARMV5"] } on-error={}
+:local mode; :local pkg; :if ($pkg && $mode) do={}
+:local inst; :global AWG31UPGRADE $inst
+:local self; /import file-name=$self
+:do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC"] } on-error={}
+:local job "# awg31: finishes the installation after a reboot, then removes itself\r\n"
+:local job; :set job ($job . ":delay 30s\r\n:local total [:len [/system/package/find where name=\"container\"]]\r\n:local avail 0\r\n")
+:local avail; :local job; :set job ($job . ":do { :set avail [:len [/system/package/find where name=\"container\" available=yes]] } on-error={}\r\n")
+:local job; :set job ($job . ":local mode false\r\n:do { :set mode ([:tostr [/system/device-mode/get container]] = \"true\") } on-error={}\r\n")
+:local job; :set job ($job . ":local task [/system/scheduler/find name=\"awg31-continue\"]\r\n")
+:local job; :local mode; :set job ($job . ":if (!\$mode) do={ :log warning \"awg31: container mode is off. Run /system/device-mode/update container=yes and press the button; the installation will go on after the reboot\" } else={\r\n")

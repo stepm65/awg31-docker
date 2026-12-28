@@ -1,0 +1,369 @@
+:local avail; :local job; :local self; :local task; :local total; :set job ($job . "  :if (\$total > \$avail) do={\r\n    /system/scheduler/remove \$task\r\n    :log info \"awg31: installing\"\r\n    /import file-name=" . $self . "\r\n    :log warning \"awg31: installed. The address and the token: /log/print where message~\\\"SETUP TOKEN\\\"\"\r\n  } else={\r\n")
+:local job; :local task; :set job ($job . "    :if ([/system/scheduler/get \$task comment] = \"awg31: package requested\") do={\r\n      /system/scheduler/remove \$task\r\n      :log error \"awg31: the container package did not install. Install it by hand (System - Packages) and run install.rsc again\"\r\n    } else={\r\n")
+:local job; :local task; :set job ($job . "      /system/scheduler/set \$task comment=\"awg31: package requested\"\r\n      :log info \"awg31: installing the container package, the router will reboot\"\r\n      :do { /system/package/update/check-for-updates once } on-error={}\r\n      :delay 15s\r\n      /system/package/enable container\r\n      /system/package/apply-changes\r\n    }\r\n  }\r\n}\r\n")
+:do { /system/scheduler/remove [find name="awg31-continue"] } on-error={}
+:do { /system/script/remove [find name="awg31-continue"] } on-error={}
+:local job; /system/script/add name="awg31-continue" source=$job comment="awg31: finishes the installation after a reboot"
+/system/scheduler/add name="awg31-continue" start-time=startup on-event="/system/script/run awg31-continue" comment="awg31: finishes the installation after a reboot"
+:local mode; :if (!$mode) do={}
+:put " The router asks to confirm container mode. Within 5 minutes press its reset or mode button"
+:put " briefly, or unplug it for a few seconds (CHR: power the VM off and on). It will reboot and the"
+:put " installation will go on by itself; a few minutes later see: /log/print where message~\"awg31\""
+:do { /system/device-mode/update container=yes } on-error={ :put " Not confirmed. Run /system/device-mode/update container=yes later: the rest will follow after the reboot" }
+:local ask; :local c [$ask " The router will install the container package and reboot now. Go? [Y/n]: "]
+:local c; :if (($c = "") || ($c = "y") || ($c = "Y") || ($c = "yes")) do={}
+:put " A few minutes later see: /log/print where message~\"awg31\""
+:execute script="/system/script/run awg31-continue"
+:if (true) do={} else={ :put " It will be done at the next reboot. To cancel: /system/scheduler/remove awg31-continue" }
+:local act; :if ($act = "quit") do={ :put " Bye" }
+:if ([:len [/system/package/find name="container"]] = 0) do={}
+:put "container package is not installed. Download Extra packages for your RouterOS version and architecture from mikrotik.com/download (for CHR: x86), upload container-<version>.npk to Files and reboot. Then check: /interface/veth/print"
+:error "container package is not installed"
+:if ([/system/device-mode/get container] = false) do={}
+:put "container mode is off: /system/device-mode/update container=yes, then press the reset button or power-cycle within 5 minutes (CHR: power the VM off and on from the hypervisor)"
+:error "container mode is off"
+:if ([:len [/system/script/find name="awg31-settings"]] > 0) do={}
+:do {} on-error={ :put "WARNING: /system/script awg31-settings could not be read, using defaults" }
+:local cname "awg31"
+:local AWG31NAME; :local cname; :if ([:typeof $AWG31NAME] = "str") do={ :if ([:len $AWG31NAME] > 0) do={ :set cname $AWG31NAME } }
+:local cname; :local vname ("veth-" . $cname)
+:local pfx "awg31_"
+:local AWG31PREFIX; :local pfx; :if ([:typeof $AWG31PREFIX] = "str") do={ :if ([:len $AWG31PREFIX] > 0) do={ :set pfx $AWG31PREFIX } }
+:local v6 true
+:local AWG31V6; :local v6; :if ([:typeof $AWG31V6] = "str") do={ :if ($AWG31V6 = "off") do={ :set v6 false } }
+:local v6; :do { :if ([:tostr [/ipv6/settings/get disable-ipv6]] = "true") do={ :set v6 false } } on-error={ :set v6 false }
+:local disk "auto"
+:local tarfile ""
+:local datadir ""
+:global AWG31TAR
+:local AWG31DISK; :local disk; :if ([:typeof $AWG31DISK] = "str") do={ :set disk $AWG31DISK }
+:local AWG31TAR; :local tarfile; :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
+:local AWG31DATADIR; :local datadir; :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
+:local image "ghcr.io/stepm65/awg31-docker:0.14.0"
+:global AWG31IMAGE
+:local AWG31IMAGE; :local image; :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
+:local wantPriv true
+:local AWG31PRIVILEGED; :local wantPriv; :if ([:typeof $AWG31PRIVILEGED] = "bool") do={ :set wantPriv $AWG31PRIVILEGED }
+:local rosv [/system/resource/get version]
+:local rmaj 0
+:local rmin 0
+:local rpart 0
+:local rnum ""
+:local rstop false
+:local rosv; :for i from=0 to=([:len $rosv] - 1) do={}
+:local i; :local rosv; :local c [:pick $rosv $i ($i + 1)]
+:local rstop; :if (!$rstop) do={}
+:local c; :if ([:typeof [:find "0123456789" $c]] != "nil") do={}
+:local c; :local rnum; :set rnum ($rnum . $c)
+:local rmaj; :local rnum; :local rpart; :if ($rpart = 0) do={ :set rmaj [:tonum $rnum] }
+:local rmin; :local rnum; :local rpart; :local rstop; :if ($rpart = 1) do={ :set rmin [:tonum $rnum]; :set rstop true }
+:local rpart; :set rpart ($rpart + 1)
+:local rnum; :set rnum ""
+:local c; :local rstop; :if ($c != ".") do={ :set rstop true }
+:local rmin; :local rnum; :local rpart; :local rstop; :if (!$rstop && ($rpart = 1) && ([:len $rnum] > 0)) do={ :set rmin [:tonum $rnum] }
+:local rmaj; :local rmin; :local privOK (($rmaj > 7) || (($rmaj = 7) && ($rmin >= 24)))
+:local net "192.168.253.0/30"
+:local AWG31NET; :local net; :if ([:typeof $AWG31NET] = "str") do={ :if ([:len $AWG31NET] > 0) do={ :set net $AWG31NET } }
+:local net; :local nsl [:find $net "/"]
+:local net; :local nsl; :if ([:typeof $nsl] != "num") do={ :error ("AWG31NET: " . $net . " is not a subnet like 192.168.253.0/30. Nothing was changed") }
+:local net; :local nsl; :local nlen [:tonum [:pick $net ($nsl + 1) [:len $net]]]
+:local net; :local nsl; :local nip [:toip [:pick $net 0 $nsl]]
+:local net; :local nip; :local nlen; :if (([:typeof $nip] != "ip") || ([:typeof $nlen] != "num") || ($nlen < 8) || ($nlen > 30)) do={ :error ("AWG31NET: " . $net . " is not a subnet from /8 to /30. Nothing was changed") }
+:local nip; :local nlen; :local nbase ($nip & (255.255.255.255 << (32 - $nlen)))
+:local nbase; :local rip [:tostr ($nbase + 1)]
+:local nbase; :local cip [:tostr ($nbase + 2)]
+:local ula do={}
+:local a [:find $1 "."]
+:local a; :local b [:find $1 "." ($a + 1)]
+:local b; :local c [:find $1 "." ($b + 1)]
+:local a; :local b; :local c; :return ("fd00:" . [:pick $1 0 $a] . ":" . [:pick $1 ($a + 1) $b] . ":" . [:pick $1 ($b + 1) $c] . "::" . [:pick $1 ($c + 1) [:len $1]])
+:local cip; :local ula; :local cip6 [$ula $cip]
+:local rip; :local ula; :local rip6 [$ula $rip]
+:local dns ""
+:local AWG31DNS; :local dns; :if ([:typeof $AWG31DNS] = "str") do={ :if ([:len $AWG31DNS] > 0) do={ :set dns $AWG31DNS } }
+:local port "8443"
+:local AWG31PORT; :local port; :if ([:typeof $AWG31PORT] = "str") do={ :if ([:len $AWG31PORT] > 0) do={ :set port $AWG31PORT } }
+:local mem "64"
+:local AWG31MEM; :local mem; :if ([:typeof $AWG31MEM] = "str") do={ :if ([:len $AWG31MEM] > 0) do={ :set mem $AWG31MEM } }
+:local tz "UTC"
+:local tzoff "0"
+:local tz; :local tzoff; :do { :set tz [:tostr [/system/clock/get time-zone-name]]; :set tzoff [:tostr [/system/clock/get gmt-offset]] } on-error={}
+:local AWG31TZ; :local tz; :local tzoff; :if ([:typeof $AWG31TZ] = "str") do={ :if (($AWG31TZ = "UTC") || ($AWG31TZ = "utc")) do={ :set tz "UTC"; :set tzoff "0" } }
+:local boot "yes"
+:local AWG31BOOT; :local boot; :if ([:typeof $AWG31BOOT] = "str") do={ :if ($AWG31BOOT = "no") do={ :set boot "no" } }
+:local ramslot "awg31ram"
+:local cstate do={}
+:local cn $1
+:local st "none"
+:local cn; :foreach r in=[/container/print as-value where name=$cn] do={}
+:local st; :set st "running"
+:local s ""
+:local fstop ""
+:local frun ""
+:local fbusy ""
+:local ffail ""
+:local r; :local s; :if ([:typeof ($r->"status")] != "nil") do={ :set s [:tostr ($r->"status")] }
+:local fstop; :local r; :if ([:typeof ($r->"stopped")] != "nil") do={ :set fstop [:tostr ($r->"stopped")] }
+:local frun; :local r; :if ([:typeof ($r->"running")] != "nil") do={ :set frun [:tostr ($r->"running")] }
+:local fbusy; :local r; :if ([:typeof ($r->"downloading/extracting")] != "nil") do={ :set fbusy [:tostr ($r->"downloading/extracting")] }
+:local ffail; :local r; :if ([:typeof ($r->"download/extract failed")] != "nil") do={ :set ffail [:tostr ($r->"download/extract failed")] }
+:local s; :local st; :if ([:len $s] > 0) do={ :set st "other" }
+:local fstop; :local s; :local st; :if (($fstop = "true") || ($s = "stopped")) do={ :set st "stopped" }
+:local frun; :local s; :local st; :if (($frun = "true") || ($s = "running")) do={ :set st "running" }
+:local fbusy; :local s; :local st; :if (($fbusy = "true") || ($s = "extracting") || ($s = "downloading")) do={ :set st "busy" }
+:local ffail; :local s; :local st; :if (($ffail = "true") || ($s = "error")) do={ :set st "failed" }
+:local st; :return $st
+:local cabout do={}
+:local t ""
+:local r; :local t; :if ([:typeof ($r->"about")] != "nil") do={ :set t [:tostr ($r->"about")] }
+:local cdrop do={}
+:local cn $2
+:local cn; :do { /container/stop [find name=$cn] } on-error={}
+:local cn; :do { /container/remove [find name=$cn] } on-error={}
+:local w 0
+:local cn; :local w; :while (([:len [/container/find name=$cn]] > 0) && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+:do { /file/remove [find name=($1 . "/root")] } on-error={}
+:local chasimage do={}
+:local r; :local t; :if ([:typeof ($r->"tag")] != "nil") do={ :set t [:tostr ($r->"tag")] }
+:local ok; :local t; :if ([:len $t] > 0) do={ :set ok true }
+:local rmaj; :local rmin; :if (($rmaj > 0) && (($rmaj < 7) || (($rmaj = 7) && ($rmin < 20)))) do={}
+:local rosv; :error ("RouterOS " . $rosv . " is too old: 7.20 or newer is required (/system/package/update/install). Nothing was changed")
+:local fetchOff false
+:local fetchOff; :do { :if ([:tostr [/system/device-mode/get fetch]] = "false") do={ :set fetchOff true } } on-error={}
+:local fetchOff; :if ($fetchOff) do={}
+:put "WARNING: device-mode fetch is off: the router cannot take router-setup.rsc from the container. Either /system/device-mode/update fetch=yes (confirm with the button or a power cycle), or upload router-setup.rsc from the release to Files"
+:local oldroot ""
+:local olddata ""
+:local cname; :if ([:len [/container/find name=$cname]] > 0) do={}
+:local dns; :if ([:len $dns] = 0) do={}
+:local cname; :local d; :local dns; :do { :foreach d in=[/container/get [find name=$cname] dns] do={ :if ([:len $dns] = 0) do={ :set dns [:tostr $d] } } } on-error={}
+:local dns; :if ([:len $dns] = 0) do={ :set dns "1.1.1.1" }
+:local cname; :local oldroot; :do { :set oldroot [:tostr [/container/get [find name=$cname] root-dir]] } on-error={}
+:local cname; :foreach m in=[/container/mounts/find list=($cname . "-data")] do={}
+:local m; :local olddata; :if ([:tostr [/container/mounts/get $m dst]] = "/data") do={ :set olddata [:tostr [/container/mounts/get $m src]] }
+:local oldroot; :if ([:pick $oldroot 0 1] = "/") do={ :set oldroot [:pick $oldroot 1 [:len $oldroot]] }
+:local oldroot; :local cut [:find $oldroot "awg31/root"]
+:local cut; :local disk; :if (($disk = "auto") && ([:typeof $cut] = "num")) do={}
+:local disk; :set disk ""
+:local cut; :local disk; :local oldroot; :if ($cut > 0) do={ :set disk [:pick $oldroot 0 ($cut - 1)] }
+:local disk; :local ramslot; :if ($disk = $ramslot) do={ :set disk "ram" }
+:put "place: the same as now"
+:local dns; :if ([:len $dns] = 0) do={ :set dns "127.0.0.1" }
+:local disk; :if ($disk = "auto") do={}
+:local picked ""
+:local picked; :if ([:len $picked] = 0) do={}
+:local dt "unknown"
+:local d; :local dt; :do { :set dt [:tostr [/disk/get $d type]] } on-error={}
+:local d; :local dfree [:tonum [/disk/get $d free]]
+:local d; :local dfree; :local dt; :local picked; :if (($dt != "tmpfs") && ([:typeof $dfree] = "num") && ($dfree >= 104857600)) do={ :set picked [/disk/get $d slot] }
+:local picked; :if ([:len $picked] > 0) do={}
+:local disk; :local picked; :set disk $picked
+:local disk; :put ("disk: " . $disk . " (picked automatically; :global AWG31DISK \"\" forces the internal flash)")
+:put "no external disk with 100+ MiB free found: using the internal flash (:global AWG31DISK \"<slot>\" picks a disk, see /disk/print)"
+:local disk; :local ram ($disk = "ram")
+:local disk; :local ram; :local ramslot; :if ($ram) do={ :set disk $ramslot }
+:local cache ""
+:local cache; :local disk; :local ram; :local ramslot; :if ($ram || ([:len $disk] = 0)) do={ :set cache $ramslot }
+:local flash; :local base ($flash . "awg31")
+:local base; :local disk; :if ([:len $disk] > 0) do={ :set base ($disk . "/awg31") }
+:local base; :local datapath ($base . "/data")
+:local datapath; :local flash; :local ram; :if ($ram) do={ :set datapath ($flash . "awg31/data") }
+:local datapath; :local olddata; :if ([:len $olddata] > 0) do={ :set datapath $olddata }
+:local datadir; :local datapath; :if ([:len $datadir] > 0) do={ :set datapath $datadir }
+:local ram; :if ($ram) do={}
+:local fm [/system/resource/get free-memory]
+:local cname; :local fm; :if (($fm < 209715200) && ([:len [/container/find name=$cname]] = 0)) do={ :error ("the image in RAM needs 200 MiB of free memory, the router has " . ($fm / 1048576) . " MiB free. Nothing was changed") }
+:local disk; :local ram; :if (([:len $disk] > 0) && !$ram) do={}
+:local diskOk false
+:local disk; :local diskOk; :do { :if ([:len [/disk/find where slot=$disk]] > 0) do={ :set diskOk true } } on-error={ :set diskOk ([:len [/file/find name=$disk]] > 0) }
+:local disk; :local diskOk; :if (!$diskOk) do={ :error ("disk " . $disk . " not found (see /disk/print). Use :global AWG31DISK \"\" for the internal storage or a slot from /disk/print; \"ram\" keeps the image in RAM") }
+:local disk; :if ([:len $disk] = 0) do={}
+:local free [/system/resource/get free-hdd-space]
+:local free; :put ("internal flash, free MiB: " . ($free / 1048576))
+:local free; :if ($free < 36700160) do={}
+:local cname; :if ([:len [/container/find name=$cname]] = 0) do={ :error "less than 35 MiB free on internal flash: free some space, attach a USB disk (:global AWG31DISK \"<slot>\") or keep the image in RAM (:global AWG31DISK \"ram\")" }
+:put "WARNING: less than 35 MiB free on internal flash: the new image may not fit"
+:local tarfile; :if (([:len $tarfile] > 0) && ([:len [/file/find name=$tarfile]] = 0)) do={ :error ("file " . $tarfile . " not found in /file: upload the archive or fix the path") }
+:if ([:len [/system/package/find name="container"]] = 0) do={ :error "container package is not installed (System -> Packages)" }
+:if ([/system/device-mode/get container] = false) do={ :error "enable container mode: /system/device-mode/update container=yes, then confirm with the button or a power cycle" }
+:local arch [/system/resource/get architecture-name]
+:local arch; :put ("router architecture: " . $arch)
+:local arch; :if (!($arch = "arm64" || $arch = "arm" || $arch = "x86_64" || $arch = "x86")) do={ :error ("architecture " . $arch . " is not supported (need arm64, arm or x86)") }
+:local atag "amd64"
+:local arch; :local atag; :if ($arch = "arm64") do={ :set atag "arm64" }
+:local arch; :local atag; :if ($arch = "arm") do={ :set atag "arm-v7" }
+:global AWG31ARMV5
+:local v5 false
+:local arch; :if ($arch = "arm") do={}
+:local swp [:parse ":return [/interface/ethernet/switch/print as-value]"]
+:local swp; :local v5; :if ([:typeof [:find [:tostr [$swp]] "EN7562"]] = "num") do={ :set v5 true }
+:local AWG31ARMV5; :local v5; :if ([:typeof $AWG31ARMV5] = "bool") do={ :set v5 $AWG31ARMV5 }
+:local v5; :if ($v5) do={}
+:local atag; :set atag "arm-v5"
+:local own ""
+:local AWG31IMAGE; :local own; :if ([:typeof $AWG31IMAGE] = "str") do={ :set own $AWG31IMAGE }
+:local image; :local own; :if ([:len $own] = 0) do={ :set image ($image . "-armv5") }
+:put "EN7562CT: using the separate ARMv5 image. It has not been tested on a real router yet"
+:local atag; :local ver; :local reltar ("awg31-" . $ver . "-linux-" . $atag . ".tar")
+:local dfree ""
+:local dfree; :local disk; :do { :set dfree [:tonum [/disk/get [find where slot=$disk] free]] } on-error={}
+:local dfree; :if ([:typeof $dfree] = "num") do={}
+:local dfree; :local disk; :put ("disk " . $disk . ", free MiB: " . ($dfree / 1048576))
+:local dfree; :if ($dfree < 36700160) do={}
+:local cname; :if ([:len [/container/find name=$cname]] = 0) do={}
+:local disk; :error ("less than 35 MiB free on disk " . $disk . ": free some space or pick another disk (:global AWG31DISK \"<slot>\", see /disk/print). Nothing was changed")
+:local disk; :put ("WARNING: less than 35 MiB free on disk " . $disk . ": the new image may not fit")
+:local clash ""
+:local adr; :local sl [:find $adr "/"]
+:local aif; :local sl; :local vname; :if (($aif != $vname) && ([:typeof $sl] = "num")) do={}
+:local adr; :local sl; :local aip [:toip [:pick $adr 0 $sl]]
+:local adr; :local sl; :local alen [:tonum [:pick $adr ($sl + 1) [:len $adr]]]
+:local alen; :if (($alen > 0) && ($alen <= 32)) do={}
+:local alen; :local nlen; :if ($alen > $nlen) do={ :set alen $nlen }
+:local alen; :local amask (255.255.255.255 << (32 - $alen))
+:local adr; :local aif; :local aip; :local amask; :local cip; :local clash; :if (($aip & $amask) = ([:toip $cip] & $amask)) do={ :set clash ($adr . " on " . $aif) }
+:local clash; :if ([:len $clash] > 0) do={}
+:local clash; :local net; :error ("the container subnet " . $net . " overlaps with " . $clash . ": choose another one (:global AWG31NET \"10.99.0.0/30\") or remove that address, then run the script again. Nothing was changed")
+:local cache; :if ([:len $cache] > 0) do={}
+:local ramsize "32M"
+:local ram; :local ramsize; :if ($ram) do={ :set ramsize "96M" }
+:local ramslot; :if ([:len [/disk/find where slot=$ramslot]] = 0) do={}
+:local ramsize; :local ramslot; /disk/add type=tmpfs tmpfs-max-size=$ramsize slot=$ramslot
+:delay 2s
+:local ramsize; :local ramslot; :put ("+ RAM disk " . $ramslot . " for temporary files (up to " . $ramsize . ")")
+:local ramsize; :local ramslot; :do { /disk/set [find where slot=$ramslot] tmpfs-max-size=$ramsize } on-error={}
+:local ram; :if ($ram) do={ :error "could not create a RAM disk: choose another place (:global AWG31DISK)" }
+:put "WARNING: no RAM disk, temporary files will be written to the internal storage"
+:local cache; :set cache ""
+:put "[1/4] network"
+:local cip; :local nlen; :local vaddr ($cip . "/" . $nlen)
+:local cip6; :local v6; :local vaddr; :if ($v6) do={ :set vaddr ($vaddr . "," . $cip6 . "/64") }
+:local vname; :if ([:len [/interface/veth/find name=$vname]] = 0) do={}
+:local v6; :if ($v6) do={}
+:local rip; :local rip6; :local vaddr; :local vname; /interface/veth/add name=$vname address=$vaddr gateway=$rip gateway6=$rip6
+:local rip; :local vaddr; :local vname; /interface/veth/add name=$vname address=$vaddr gateway=$rip
+:local vaddr; :local vname; :put ("+ " . $vname . " " . $vaddr)
+:local have ""
+:local vname; :foreach e in=[:toarray [/interface/veth/get [find name=$vname] address]] do={}
+:local have; :if ([:len $have] > 0) do={ :set have ($have . ",") }
+:local e; :local have; :set have ($have . [:tostr $e])
+:local have; :local vaddr; :if ($have != $vaddr) do={}
+:local rip; :local vaddr; :local vname; /interface/veth/set [find name=$vname] address=$vaddr gateway=$rip
+:local rip6; :local v6; :local vname; :if ($v6) do={ :do { /interface/veth/set [find name=$vname] gateway6=$rip6 } on-error={} } else={ :do { /interface/veth/set [find name=$vname] !gateway6 } on-error={} }
+:local vaddr; :local vname; :put ("+ " . $vname . " is now " . $vaddr)
+:local nlen; :local rip; :local raddr ($rip . "/" . $nlen)
+:local vname; :if ([:len [/ip/address/find interface=$vname]] = 0) do={}
+:local raddr; :local vname; /ip/address/add address=$raddr interface=$vname
+:local raddr; :put ("+ router address " . $raddr)
+:local vname; :local aid [:pick [/ip/address/find interface=$vname] 0]
+:local aid; :local raddr; :if ([:tostr [/ip/address/get $aid address]] != $raddr) do={}
+:local aid; :local raddr; /ip/address/set $aid address=$raddr
+:local raddr; :put ("+ router address is now " . $raddr)
+:local vname; :local a6 [/ipv6/address/find interface=$vname dynamic=no]
+:local rip6; :local want6 ($rip6 . "/64")
+:local a6; :if ([:len $a6] = 0) do={}
+:local vname; :local want6; /ipv6/address/add address=$want6 interface=$vname advertise=no
+:local want6; :put ("+ router IPv6 " . $want6)
+:local a6; :local want6; :if ([:tostr [/ipv6/address/get [:pick $a6 0] address]] != $want6) do={ /ipv6/address/set [:pick $a6 0] address=$want6 }
+:local a6; :if ([:len $a6] > 0) do={ /ipv6/address/remove $a6; :put "- IPv6 is off: the address on the container interface is removed" }
+:local v6env "off"
+:local v6; :local v6env; :if ($v6) do={ :set v6env "on" }
+:local cname; /container/envs/remove [find list=$cname]
+:local cname; :local tz; /container/envs/add list=$cname key="TZ" value=$tz
+:local cname; :local tzoff; /container/envs/add list=$cname key="TZ_OFFSET" value=$tzoff
+:local cname; :local port; /container/envs/add list=$cname key="UI_LISTEN" value=(":" . $port)
+:local cname; /container/envs/add list=$cname key="UI_TLS" value="auto"
+:local cip; :local cname; /container/envs/add list=$cname key="UI_TLS_SANS" value=$cip
+:local cname; /container/envs/add list=$cname key="AWG_AUTO_ROUTE" value="on"
+:local cname; /container/envs/add list=$cname key="AWG_KILLSWITCH" value="on"
+:local cname; :local v6env; /container/envs/add list=$cname key="AWG_ENABLE_IPV6" value=$v6env
+:local cname; /container/envs/add list=$cname key="HEALTH_LISTEN" value=":8081"
+:local cname; /container/envs/add list=$cname key="HEALTH_MAX_HANDSHAKE_SEC" value="180"
+:local cname; /container/envs/add list=$cname key="DNS_ENABLE" value="on"
+:local cname; :local mem; /container/envs/add list=$cname key="GOMEMLIMIT" value=($mem . "MiB")
+:local cname; /container/envs/add list=$cname key="CACHE_DIR" value="/cache"
+:local cname; /container/envs/add list=$cname key="RUN_DIR" value="/cache/run"
+:local cname; /container/mounts/remove [find list=($cname . "-data")]
+:local cname; :local datapath; /container/mounts/add list=($cname . "-data") src=$datapath dst="/data"
+:local cache; :local cname; :if ([:len $cache] > 0) do={ /container/mounts/add list=($cname . "-data") src=($cache . "/cache") dst="/cache" }
+:put "[2/4] image, about 8 MiB"
+:local cname; :local cstate; :if (([:len [/container/find name=$cname]] > 0) && ([$cstate $cname] = "failed")) do={}
+:local cabout; :local cname; :put ("the previous download of the image failed (" . [$cabout $cname] . "): removing that container and trying again")
+:local base; :local cdrop; :local cname; $cdrop $base $cname
+:global AWG31UPGRADE
+:local upgrade false
+:local AWG31UPGRADE; :local upgrade; :if ([:typeof $AWG31UPGRADE] = "bool") do={ :set upgrade $AWG31UPGRADE }
+:local tarfile; :local upgrade; :if ([:len $tarfile] > 0) do={ :set upgrade true }
+:local cname; :local upgrade; :if (([:len [/container/find name=$cname]] > 0) && $upgrade) do={}
+:local cname; :put ("upgrade: stopping the old container " . $cname . " (data in /data is kept)")
+:local cname; :do { /container/stop [find name=$cname] } on-error={}
+:local cname; :local cstate; :local w; :while ((([$cstate $cname] = "running") || ([$cstate $cname] = "busy")) && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+:local cname; /container/remove [find name=$cname]
+:local w; :set w 0
+:local cname; :local w; :while (([:len [/container/find name=$cname]] > 0) && $w < 30) do={ :delay 2s; :set w ($w + 1) }
+:local base; :do { /file/remove [find name=($base . "/root")] } on-error={}
+:local cname; :put ("- old container " . $cname . " removed")
+:local cname; :local upgrade; :if (([:len [/container/find name=$cname]] > 0) && !$upgrade) do={}
+:local cname; :put ("container " . $cname . " already exists and is kept as is. To upgrade: set :global AWG31TAR to the new .tar (or :global AWG31UPGRADE true for the registry image) and run the script again")
+:local boot; :local onboot $boot
+:local onboot; :local ram; :if ($ram) do={ :set onboot "no" }
+:local tarfile; :local useTar ([:len $tarfile] > 0)
+:local cname; :local ready ([:len [/container/find name=$cname]] > 0)
+:local ready; :if (!$ready) do={}
+:local useTar; :if ($useTar) do={}
+:local base; :local cname; :local dns; :local onboot; :local tarfile; :local vname; /container/add name=$cname file=$tarfile interface=$vname root-dir=($base . "/root") envlist=$cname mountlists=($cname . "-data") hostname=$cname dns=$dns start-on-boot=$onboot logging=yes
+:local base; :local cname; :local dns; :local image; :local onboot; :local vname; /container/add name=$cname remote-image=$image interface=$vname root-dir=($base . "/root") envlist=$cname mountlists=($cname . "-data") hostname=$cname dns=$dns start-on-boot=$onboot logging=yes
+:local cname; :put ("+ container " . $cname . " added (downloading and unpacking the image can take a few minutes)")
+:local state "busy"
+:local tries 0
+:local idle 0
+:local seenBusy false
+:local state; :local tries; :while ($state = "busy" && $tries < 120) do={}
+:local cname; :local cstate; :local cs [$cstate $cname]
+:local cs; :local idle; :local seenBusy; :if ($cs = "busy") do={ :set seenBusy true; :set idle 0 }
+:local cs; :local state; :if ($cs = "failed") do={ :set state "failed" }
+:local seenBusy; :local tries; :local stable ($seenBusy || ($tries >= 2))
+:local chasimage; :local cname; :local cs; :local stable; :local state; :local useTar; :if ((($cs = "running") || ($cs = "stopped")) && ($useTar || [$chasimage $cname]) && $stable) do={ :set state "ready" }
+:local cs; :local idle; :local state; :local useTar; :if (($state = "busy") && !$useTar && ($cs = "stopped")) do={ :set idle ($idle + 1) }
+:local idle; :local state; :if (($state = "busy") && ($idle >= 6)) do={ :set state "failed" }
+:local cs; :local state; :if (($state = "busy") && ($cs = "none")) do={ :set state "failed" }
+:local seenBusy; :local state; :local tries; :local useTar; :if (($state = "busy") && !$useTar && !$seenBusy && ($tries >= 48)) do={ :set state "failed" }
+:local state; :set state "unknown"
+:put "cannot read the container status: check /container/print and start it by hand"
+:local state; :if ($state = "busy") do={}
+:delay 5s
+:local tries; :set tries ($tries + 1)
+:local state; :if ($state = "failed") do={}
+:local cabout; :local cname; :local why [$cabout $cname]
+:local why; :if ([:len $why] = 0) do={ :set why "no reason given, see /log/print where topics~\"container\"" }
+:local useTar; :local why; :if ($useTar) do={ :error ("the container did not unpack from the archive: " . $why) }
+:local reltar; :local ver; :local why; :error ("the image did not download from the registry ghcr.io: " . $why . ". If the router cannot reach ghcr.io (/ping ghcr.io), download " . $reltar . " from https://github.com/stepm65/awg31-docker/releases/tag/v" . $ver . " on a computer, upload it to Files and run :global AWG31TAR \"" . $reltar . "\" and /import install-container.rsc")
+:local state; :if ($state = "busy") do={ :put "the container is still unpacking after 10 minutes: check /container/print" }
+:local ready; :set ready true
+:local ready; :if (!$ready) do={ :error "the container could not be created: check /container/print and the log" }
+:do { /system/scheduler/remove [find name="awg31-boot"] } on-error={}
+:local self; :if ([:len [/file/find name=$self]] = 0) do={}
+:local self; :local ver; :do { /tool/fetch url=("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/install-container.rsc") dst-path=$self check-certificate=yes-without-crl } on-error={}
+:local self; :if ([:len [/file/find name=$self]] > 0) do={}
+:local boot; :if ($boot = "yes") do={}
+:local self; /system/scheduler/add name="awg31-boot" start-time=startup comment="awg31: puts the image back into RAM after a reboot" on-event=(":global AWG31UPGRADE true; :global AWG31DISK \"ram\"; :local n 0; :local ok false; :while (!\$ok && (\$n < 20)) do={ :delay 30s; :set n (\$n + 1); :do { /import file-name=" . $self . "; :set ok true } on-error={ :log warning \"awg31: the image is not back yet, will try again\" } }; :global AWG31UPGRADE; :set AWG31UPGRADE")
+:put "+ scheduler awg31-boot: the image comes back by itself after a reboot"
+:put "WARNING: could not save awg31-install.rsc: after a reboot run the installation again"
+:local tokensBefore [:len [/log/find where message~"SETUP TOKEN"]]
+:local privOK; :local wantPriv; :if ($wantPriv && !$privOK) do={}
+:local rosv; :put ("RouterOS " . $rosv . " has no privileged mode for containers (7.24+): the container runs unprivileged")
+:local cname; :local privOK; :local wantPriv; :if ($wantPriv && $privOK && ([:len [/container/find name=$cname]] > 0)) do={}
+:local isPriv ""
+:local cname; :foreach r in=[/container/print as-value where name=$cname] do={}
+:local isPriv; :local r; :if ([:typeof ($r->"privileged")] != "nil") do={ :set isPriv [:tostr ($r->"privileged")] }
+:local isPriv; :if (($isPriv != "true") && ($isPriv != "yes")) do={}
+:local cname; :local cstate; :if ([$cstate $cname] = "running") do={}
+:put "stopping the container to switch it to privileged mode ..."
+:local cname; :local cstate; :local w; :while (([$cstate $cname] != "stopped") && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+:local cname; :local setPriv [:parse ("/container/set " . $cname . " privileged=yes")]
+:local setPriv; $setPriv
+:local cname; :put ("+ container " . $cname . ": privileged=yes")
+:local cname; :do {} on-error={ :put ("could not set privileged=yes: run /container/stop " . $cname . "; /container/set " . $cname . " privileged=yes; /container/start " . $cname) }
+:local cname; :put ("container " . $cname . " already runs in privileged mode")
+:local wantPriv; :if (!$wantPriv) do={ :put "privileged mode is off (AWG31PRIVILEGED false)" }
+:put "[3/4] starting"

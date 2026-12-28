@@ -4,7 +4,7 @@
 RouterOS останавливается на первой незнакомой записи, а узнать об этом можно только на роутере. Здесь
 каждая строка скриптов отдаётся :parse отдельно: он разбирает текст и НЕ выполняет его. На выходе
 номера непонятых команд и число проверенных.
-    scripts/gen-ros-syntax.py [файл]     — записать (по умолчанию dist/ros-syntax.rsc)
+    scripts/gen-ros-syntax.py [папка]    — записать (по умолчанию dist/)
     scripts/gen-ros-syntax.py --show N   — какая команда под номером N
 """
 import re
@@ -20,6 +20,11 @@ PROBES = [
     '/interface/veth/set [find name="x"] !gateway6',
     '/interface/veth/unset [find name="x"] gateway6',
     '/interface/veth/set [find name="x"] no-such-field=1',
+    # кавычки внутри строки: аргументом функции и в :put
+    ':local f do={}; $f 1 "a=\\"x\\" b"',
+    ':local f do={}; $f "a=\\"x\\" b"',
+    ':local f do={}; $f 1 "a x b"',
+    ':put "[find name=\\"x\\"] b"',
 ]
 
 
@@ -69,8 +74,28 @@ def snippets():
     return [("проба", p) for p in PROBES] + out
 
 
-def quote(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("?", "\\?") + '"'
+LOADER = """# Only parses the commands of our scripts, line by line, and runs none of them
+{
+:local bad 0
+:local num 0
+:put ("syntax test, RouterOS " . [/system/resource/get version])
+:for part from=1 to=@PARTS@ do={
+  :local res [/tool/fetch url=("@BASE@/ros-syntax-" . $part . ".txt") output=user as-value]
+  :local txt ($res->"data")
+  :local pos [:find $txt "\\n"]
+  :while ([:typeof $pos] = "num") do={
+    :local cmd [:pick $txt 0 $pos]
+    :set txt [:pick $txt ($pos + 1) [:len $txt]]
+    :set num ($num + 1)
+    :do { :local parsed [:parse $cmd] } on-error={ :set bad ($bad + 1); :put ("BAD " . $num) }
+    :set pos [:find $txt "\\n"]
+  }
+  :put ("part " . $part . " of @PARTS@")
+}
+:put ("tested " . $num . " of @TOTAL@, bad " . $bad)
+}
+"""
+BASE = "https://raw.githubusercontent.com/stepm65/awg31-docker/ros-syntax-test"
 
 
 def main():
@@ -79,23 +104,21 @@ def main():
         for n in map(int, sys.argv[2:]):
             print(n, *items[n - 1])
         return
-    out = [
-        "# Собрано scripts/gen-ros-syntax.py. Только разбирает команды (:parse) и ничего не выполняет.",
-        ":global awgBad 0",
-        ':global awgT do={ :global awgBad; :do { :local f [:parse $2] } on-error={ :set awgBad ($awgBad + 1); :put ("BAD " . $1) } }',
-        ':put ("syntax test, RouterOS " . [/system/resource/get version])',
-    ]
-    for n, (_, s) in enumerate(items, 1):
-        if n % 50 == 1:  # блоками: переменные, объявленные раньше, в новой команде импорта не видны
-            out += ["}"] * (n > 1) + ["{", ":global awgT"]
+    # части до 30 КБ: ответ /tool/fetch в переменную ограничен 64 КБ
+    parts = [""]
+    for _, s in items:
         names = sorted(set(re.findall(r"\$([A-Za-z][A-Za-z0-9]*)", s)) | set(re.findall(r":set ([A-Za-z][A-Za-z0-9]*)", s)))
-        names = [x for x in names if not re.search(rf":(local|global) {x}\b", s)]
-        out.append(f"$awgT {n} {quote(''.join(f':local {x}; ' for x in names) + s)}")
-    out += ["}", "{", ":global awgBad", f':put ("tested {len(items)}, bad " . $awgBad)', "}", '/system/script/environment/remove [find where name="awgBad" or name="awgT"]', ""]
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "ros-syntax.rsc"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text("\n".join(out), encoding="utf-8")
-    print(path, len(items), "команд,", path.stat().st_size, "байт")
+        line = "".join(f":local {x}; " for x in names if not re.search(rf":(local|global) {x}\b", s)) + s + "\n"
+        if len((parts[-1] + line).encode()) > 30000:
+            parts.append("")
+        parts[-1] += line
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist"
+    out.mkdir(exist_ok=True)
+    for n, p in enumerate(parts, 1):
+        (out / f"ros-syntax-{n}.txt").write_text(p, encoding="utf-8")
+    text = LOADER.replace("@PARTS@", str(len(parts))).replace("@BASE@", BASE).replace("@TOTAL@", str(len(items)))
+    (out / "ros-syntax.rsc").write_text(text, encoding="utf-8")
+    print(out, len(items), "команд,", len(parts), "частей")
 
 
 main()

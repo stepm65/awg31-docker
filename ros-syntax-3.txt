@@ -1,0 +1,333 @@
+:local cname; :do { /container/start [find name=$cname] } on-error={ :put "the container is already running or not ready yet: check /container/print, then /container/start it" }
+:local rw 0
+:local cname; :local cstate; :local rw; :while (([$cstate $cname] != "running") && ($rw < 10)) do={ :delay 2s; :set rw ($rw + 1) }
+:local cname; :local cstate; :if ([$cstate $cname] != "running") do={ :put "the container is not running yet: check /container/print and /log/print where topics~\"container\"" }
+:global AWG31KEEPTAR
+:local keeptar false
+:local AWG31KEEPTAR; :local keeptar; :if ([:typeof $AWG31KEEPTAR] = "bool") do={ :set keeptar $AWG31KEEPTAR }
+:local keeptar; :local useTar; :if (($useTar) && !$keeptar) do={}
+:local cname; :local cstate; :local cs2 [$cstate $cname]
+:local cs2; :local unpacked (($cs2 = "running") || ($cs2 = "stopped"))
+:local tarfile; :local unpacked; :if ($unpacked && ([:len [/file/find name=$tarfile]] > 0)) do={}
+:local freed ""
+:local freed; :local tarfile; :do { :local sz [:tonum [/file/get [find name=$tarfile] size]]; :if ([:typeof $sz] = "num") do={ :set freed (", " . ($sz / 1048576) . " MiB freed") } } on-error={}
+:local tarfile; /file/remove [find name=$tarfile]
+:local freed; :local tarfile; :put ("- " . $tarfile . " removed after unpacking" . $freed . " (:global AWG31KEEPTAR true keeps it)")
+:local tarfile; :put ("the image is not unpacked yet, " . $tarfile . " is kept: remove it by hand after /container/print shows running")
+:put "[4/4] router rules"
+:global AWG31NOSETUP
+:global AWG31LOCALSETUP
+:local nosetup false
+:local AWG31NOSETUP; :local nosetup; :if ([:typeof $AWG31NOSETUP] = "bool") do={ :set nosetup $AWG31NOSETUP }
+:local localfirst false
+:local AWG31LOCALSETUP; :local localfirst; :if ([:typeof $AWG31LOCALSETUP] = "bool") do={ :set localfirst $AWG31LOCALSETUP }
+:local setupDone false
+:local nosetup; :if (!$nosetup) do={}
+:local rs ""
+:local base; :local disk; :foreach f in={"router-setup.rsc"; ($base . "/router-setup.rsc"); ($disk . "/router-setup.rsc")} do={}
+:local f; :local rs; :if (([:len $rs] = 0) && ([:len [/file/find name=$f]] > 0)) do={ :set rs $f }
+:local applied false
+:local localfirst; :local rs; :if ($localfirst && ([:len $rs] > 0)) do={}
+:local applied; :set applied true
+:local rs; :put ("applying " . $rs . " from Files (AWG31LOCALSETUP) ...")
+:local rs; :local setupDone; :do { /import file-name=$rs; :set setupDone true } on-error={ :put ("router-setup failed: run /import " . $rs . " by hand and read its messages") }
+:local applied; :if (!$applied) do={}
+:global AWG31LAST
+:local q "v=1"
+:local AWG31ALL; :local q; :if ([:typeof $AWG31ALL] = "bool") do={ :if ($AWG31ALL) do={ :set q ($q . "&all=1") } }
+:local AWG31LIST; :local q; :if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set q ($q . "&list=" . $AWG31LIST) } }
+:local AWG31IIFLIST; :local q; :if ([:typeof $AWG31IIFLIST] = "str") do={ :if ([:len $AWG31IIFLIST] > 0) do={ :set q ($q . "&iif=" . $AWG31IIFLIST) } }
+:local AWG31LAST; :local q; :if ([:typeof $AWG31LAST] = "bool") do={ :if ($AWG31LAST) do={ :set q ($q . "&last=1") } }
+:local cip; :local port; :local q; :local su ("https://" . $cip . ":" . $port . "/router-setup.rsc?" . $q)
+:put "asking the container for its router-setup.rsc (it needs a few seconds to start, up to 90 s) ..."
+:local got false
+:local n 0
+:local got; :local n; :while (!$got && $n < 18) do={}
+:local got; :local su; :do { /tool/fetch url=$su dst-path="awg31-router-setup.rsc" check-certificate=no; :set got true } on-error={}
+:local got; :local n; :if (!$got) do={ :delay 5s; :set n ($n + 1) }
+:local got; :if ($got) do={}
+:put "applying the router-setup script from the container ..."
+/import file-name="awg31-router-setup.rsc"
+:local setupDone; :set setupDone true
+:do { /file/remove [find name="awg31-router-setup.rsc"] } on-error={}
+:do {} on-error={ :put "router-setup failed: read its messages above; the file awg31-router-setup.rsc is kept, /import it again after fixing the cause" }
+:local pfx; :if ([:len [/ip/firewall/nat/find comment=($pfx . "nat")]] > 0) do={}
+:put "the container did not answer, but the container rules are already on the router: nothing to do"
+:local rs; :if ([:len $rs] > 0) do={}
+:local rs; :put ("the container did not answer: applying " . $rs . " from Files (it may be older than the image: check the messages below)")
+:put "the container did not serve router-setup.rsc (an old image, or it is still starting): upload router-setup.rsc from the release and run /import router-setup.rsc, otherwise the container has no internet"
+:local token ""
+:local tw 0
+:put "waiting for the container to print the one-time setup token (up to 2 minutes) ..."
+:local token; :local tw; :while (([:len $token] = 0) && ($tw < 24)) do={}
+:local ids [/log/find where message~"SETUP TOKEN"]
+:local ids; :local tokensBefore; :if ([:len $ids] > $tokensBefore) do={}
+:local ids; :local m [/log/get [:pick $ids ([:len $ids] - 1)] message]
+:local m; :local p [:find $m "SETUP TOKEN): "]
+:local m; :local p; :local token; :if ([:typeof $p] = "num") do={ :set token [:pick $m ($p + 14) [:len $m]] }
+:local token; :local tw; :if ([:len $token] = 0) do={ :delay 5s; :set tw ($tw + 1) }
+:put "==="
+:local cip; :local port; :put ("Web console: https://" . $cip . ":" . $port . " (open it from a computer in your LAN; the certificate is self-signed)")
+:local token; :if ([:len $token] > 0) do={}
+:local token; :put ("One-time setup token (enter it on the first page): " . $token)
+:put "Setup token not found in the log: a password is already set, or the container is still starting. To look again: /log/print where message~\"SETUP TOKEN\""
+:local setupDone; :if (!$setupDone) do={ :put "Next: /import router-setup.rsc" }
+:local tbl "awg31"
+:local AWG31TABLE; :local tbl; :if ([:typeof $AWG31TABLE] = "str") do={ :if ([:len $AWG31TABLE] > 0) do={ :set tbl $AWG31TABLE } }
+:global AWG31IP
+:local ip ""
+:local ipFrom "default"
+:local AWG31IP; :local ip; :local ipFrom; :if ([:typeof $AWG31IP] = "str") do={ :if ([:len $AWG31IP] > 0) do={ :set ip $AWG31IP; :set ipFrom "AWG31IP" } }
+:local ip; :if ([:len $ip] = 0) do={}
+:local vname; :foreach vn in={$vname; "veth-app-awg31"} do={}
+:local vn; :local vid [/interface/veth/find where name=$vn]
+:local vid; :if ([:len $vid] > 0) do={}
+:local vid; :foreach e in=[:toarray [/interface/veth/get [:pick $vid 0] address]] do={}
+:local e; :local sl [:find $e "/"]
+:local e; :local ip; :local sl; :if (([:len $ip] = 0) && ([:typeof $sl] = "num") && ([:typeof [:find $e ":"]] = "nil")) do={}
+:local e; :local ip; :local sl; :set ip [:pick $e 0 $sl]
+:local ipFrom; :local vn; :set ipFrom $vn
+:global AWG31IPHINT
+:local AWG31IPHINT; :local ip; :local ipFrom; :if (([:len $ip] = 0) && ([:typeof $AWG31IPHINT] = "str")) do={ :if ([:len $AWG31IPHINT] > 0) do={ :set ip $AWG31IPHINT; :set ipFrom "container" } }
+:local ip; :if ([:len $ip] = 0) do={ :set ip "192.168.253.2" }
+:global AWG31IP6
+:local ip6 ""
+:local ipFrom; :local vname; :if (($ipFrom = "default") || ($ipFrom = $vname)) do={}
+:local ip; :local d1 [:find $ip "."]
+:local d1; :if ([:typeof $d1] = "num") do={}
+:local d1; :local ip; :local d2 [:find $ip "." ($d1 + 1)]
+:local d2; :local ip; :local d3 [:find $ip "." ($d2 + 1)]
+:local d1; :local d2; :local d3; :local ip; :local ip6; :set ip6 ("fd00:" . [:pick $ip 0 $d1] . ":" . [:pick $ip ($d1 + 1) $d2] . ":" . [:pick $ip ($d2 + 1) $d3] . "::" . [:pick $ip ($d3 + 1) [:len $ip]])
+:local AWG31IP6; :local ip6; :if ([:typeof $AWG31IP6] = "str") do={ :set ip6 $AWG31IP6 }
+:local ip6; :local v6; :if (!$v6) do={ :set ip6 "" }
+:local all false
+:local AWG31ALL; :local all; :if ([:typeof $AWG31ALL] = "bool") do={ :set all $AWG31ALL }
+:local alist "awg31"
+:local AWG31LIST; :local alist; :if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set alist $AWG31LIST } }
+:local iifl ""
+:local all; :local iifl; :if ($all) do={ :set iifl "LAN" }
+:local AWG31IIFLIST; :local iifl; :if ([:typeof $AWG31IIFLIST] = "str") do={ :if ([:len $AWG31IIFLIST] > 0) do={ :set iifl $AWG31IIFLIST } }
+:local v6txt "off"
+:local ip6; :local v6txt; :if ([:len $ip6] > 0) do={ :set v6txt $ip6 }
+:local ip; :local ipFrom; :local v6txt; :put ("container IP: " . $ip . " (" . $ipFrom . "), IPv6: " . $v6txt)
+:local iifl; :if ([:len $iifl] > 0) do={}
+:local iifl; :put ("client traffic is taken from interface list: " . $iifl)
+:put "client traffic is taken from any interface except the container veth"
+:local alist; :local all; :if ($all) do={ :put "mode: ALL LAN internet traffic goes through the container" } else={ :put ("mode: only addresses from the list " . $alist) }
+:foreach n in={"10.0.0.0/8";"172.16.0.0/12";"192.168.0.0/16";"100.64.0.0/10";"169.254.0.0/16";"224.0.0.0/4";"127.0.0.0/8"} do={}
+:local n; :if ([:len [/ip/firewall/address-list/find list="awg31-local" address=$n]] = 0) do={}
+:local n; /ip/firewall/address-list/add list="awg31-local" address=$n comment="awg31: do not send to container"
+:if ([:len [/interface/list/find name="WAN"]] = 0) do={ /interface/list/add name="WAN"; :put "+ list WAN created (add your WAN ports to it!)" }
+:if ([:len [/interface/list/find name="LAN"]] = 0) do={ /interface/list/add name="LAN"; :put "+ list LAN created (add your bridge/LAN to it!)" }
+:if ([:len [/interface/list/member/find list="WAN"]] = 0) do={}
+:local wif ""
+:foreach r in=[/ip/route/find where dst-address="0.0.0.0/0" active routing-table="main"] do={}
+:local wif; :if ([:len $wif] = 0) do={}
+:local r; :local g [:tostr [/ip/route/get $r immediate-gw]]
+:local g; :local p [:find $g "%"]
+:local g; :local p; :if ([:typeof $p] = "num") do={ :set g [:pick $g ($p + 1) [:len $g]] }
+:local g; :local wif; :if ([:len [/interface/find name=$g]] > 0) do={ :set wif $g }
+:local wif; :if (([:len $wif] > 0) && ([:len [/interface/list/member/find list="LAN" interface=$wif]] = 0)) do={}
+:local wif; /interface/list/member/add list="WAN" interface=$wif comment="awg31: default route interface"
+:local wif; :put ("+ list WAN was empty: added " . $wif . " (interface of the default route)")
+:put "WARNING: list WAN is empty and the default route interface was not found: add your WAN port, e.g. /interface/list/member/add list=WAN interface=ether1"
+:local iifl; :if (([:pick $iifl 0 1] != "!") && ([:len [/interface/list/find name=$iifl]] = 0)) do={}
+:local iifl; /interface/list/add name=$iifl
+:local iifl; :put ("+ interface list " . $iifl . " created (empty): add the interfaces client traffic comes in on")
+:local tbl; :if ([:len [/routing/table/find name=$tbl]] = 0) do={ /routing/table/add name=$tbl fib; :put ("+ routing table " . $tbl) }
+:local pfx; :if ([:len [/ip/route/find comment=($pfx . "default")]] = 0) do={}
+:local ip; :local pfx; :local tbl; /ip/route/add dst-address=0.0.0.0/0 gateway=$ip routing-table=$tbl comment=($pfx . "default")
+:local ip; :local tbl; :put ("+ default -> " . $ip . " in table " . $tbl)
+:local ip; :local pfx; /ip/route/set [find comment=($pfx . "default")] gateway=$ip
+:local pfx; :if ([:len [/ip/route/find comment=($pfx . "bh")]] = 0) do={}
+:local pfx; :local tbl; /ip/route/add blackhole dst-address=0.0.0.0/0 distance=254 routing-table=$tbl comment=($pfx . "bh")
+:local tbl; :put ("+ blackhole in table " . $tbl . " (no tunnel = no leak around the VPN)")
+:do { /ip/firewall/filter/set [find where action=fasttrack-connection] connection-mark=no-mark } on-error={}
+:local vif ""
+:local ip; :local vid [/interface/veth/find where address~("^" . $ip . "/")]
+:local vid; :local vif; :if ([:len $vid] > 0) do={ :set vif [/interface/veth/get [:pick $vid 0] name] }
+:local pfx; :if ([:len [/ip/firewall/mangle/find comment=($pfx . "accept_container")]] = 0) do={}
+:local ip; :local pfx; /ip/firewall/mangle/add chain=prerouting action=accept src-address=$ip comment=($pfx . "accept_container")
+:local vif; :if ([:len $vif] > 0) do={}
+:local pfx; :if ([:len [/ip/firewall/mangle/find comment=($pfx . "accept_veth")]] = 0) do={}
+:local pfx; :local vif; /ip/firewall/mangle/add chain=prerouting action=accept in-interface=$vif comment=($pfx . "accept_veth")
+:local pfx; :local vif; /ip/firewall/mangle/set [find comment=($pfx . "accept_veth")] in-interface=$vif
+:local pfx; :if ([:len [/ip/firewall/mangle/find comment=($pfx . "mark_conn")]] = 0) do={}
+:local alist; :local pfx; :local tbl; /ip/firewall/mangle/add chain=prerouting action=mark-connection connection-mark=no-mark connection-state=new dst-address-type=!local dst-address-list=$alist new-connection-mark=$tbl passthrough=yes comment=($pfx . "mark_conn")
+:foreach k in={"dev"; "all"} do={}
+:local k; :local pfx; :local c ($pfx . "mark_" . $k)
+:local c; :if ([:len [/ip/firewall/mangle/find comment=$c]] = 0) do={}
+:local alist; :local c; :local k; :local tbl; /ip/firewall/mangle/add chain=prerouting action=mark-connection connection-mark=no-mark connection-state=new dst-address-type=!local src-address-list=($alist . "-" . $k) dst-address-list="!awg31-local" new-connection-mark=$tbl passthrough=yes comment=$c
+:local alist; :local c; :local k; /ip/firewall/mangle/set [find comment=$c] src-address-list=($alist . "-" . $k)
+:local all; :if ($all) do={}
+:local pfx; /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] dst-address-list="!awg31-local"
+:local alist; :local pfx; /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] dst-address-list=$alist
+:local pfx; :if ([:len [/ip/firewall/mangle/find comment=($pfx . "route")]] = 0) do={}
+:local pfx; :local tbl; /ip/firewall/mangle/add chain=prerouting action=mark-routing connection-mark=$tbl new-routing-mark=$tbl passthrough=no comment=($pfx . "route")
+:local pfx; :if ([:len [/ip/firewall/mangle/find comment=($pfx . "accept_container")]] > 0) do={}
+:local ip; :local pfx; /ip/firewall/mangle/set [find comment=($pfx . "accept_container")] src-address=$ip
+:local iifl; :local pfx; /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] in-interface-list=$iifl
+:local iifl; :local pfx; /ip/firewall/mangle/set [find comment=($pfx . "mark_dev")] in-interface-list=$iifl
+:local iifl; :local pfx; /ip/firewall/mangle/set [find comment=($pfx . "mark_all")] in-interface-list=$iifl
+:local iifl; :local pfx; /ip/firewall/mangle/set [find comment=($pfx . "route")] in-interface-list=$iifl
+:local pfx; /ip/firewall/mangle/set [find comment=($pfx . "mark_all")] in-interface-list="LAN"
+:local pfx; :do { /ip/firewall/mangle/set [find comment=($pfx . "mark_dev")] !in-interface-list } on-error={}
+:local pfx; :do { /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] !in-interface-list } on-error={}
+:local pfx; :do { /ip/firewall/mangle/set [find comment=($pfx . "route")] !in-interface-list } on-error={}
+:local last false
+:local AWG31LAST; :local last; :if ([:typeof $AWG31LAST] = "bool") do={ :set last $AWG31LAST }
+:local last; :if (!$last) do={}
+:foreach c in={"route";"mark_all";"mark_dev";"mark_conn";"accept_container";"accept_veth"} do={}
+:local c; :local pfx; :local id [/ip/firewall/mangle/find comment=($pfx . $c)]
+:local id; :if ([:len $id] > 0) do={}
+:local id; :do { /ip/firewall/mangle/move numbers=$id destination=[:pick [/ip/firewall/mangle/find] 0] } on-error={}
+:local pfx; :local rt [:pick [/ip/firewall/mangle/find comment=($pfx . "route")] 0]
+:foreach c in={"accept_veth";"accept_container";"mark_conn";"mark_dev";"mark_all"} do={}
+:local id; :local rt; :if ([:len $id] > 0) do={ :do { /ip/firewall/mangle/move numbers=[:pick $id 0] destination=$rt } on-error={} }
+:put "+ container mangle rules are above all other mangle rules: accept_veth, accept_container, mark_conn, mark_dev, mark_all, route"
+:local pfx; :if ([:len [/ip/firewall/nat/find comment=($pfx . "nat")]] = 0) do={}
+:local ip; :local pfx; /ip/firewall/nat/add chain=srcnat action=masquerade src-address=$ip out-interface-list=WAN comment=($pfx . "nat")
+:local ip; :local pfx; /ip/firewall/nat/set [find comment=($pfx . "nat")] src-address=$ip
+:local first [/ip/firewall/filter/find]
+:local pfx; :if ([:len [/ip/firewall/filter/find comment=($pfx . "icmp")]] = 0) do={}
+:local first; :if ([:len $first] > 0) do={}
+:local first; :local pfx; :local vif; /ip/firewall/filter/add chain=input action=accept protocol=icmp in-interface=$vif comment=($pfx . "icmp") place-before=[:pick $first 0]
+:local pfx; :local vif; /ip/firewall/filter/add chain=input action=accept protocol=icmp in-interface=$vif comment=($pfx . "icmp")
+:local pfx; :local vif; /ip/firewall/filter/set [find comment=($pfx . "icmp")] in-interface=$vif
+:local pfx; :if ([:len [/ip/firewall/filter/find comment=($pfx . "out")]] = 0) do={}
+:local first; :local pfx; :local vif; /ip/firewall/filter/add chain=forward action=accept in-interface=$vif out-interface-list=WAN comment=($pfx . "out") place-before=[:pick $first 0]
+:local pfx; :local vif; /ip/firewall/filter/add chain=forward action=accept in-interface=$vif out-interface-list=WAN comment=($pfx . "out")
+:local pfx; :local vif; /ip/firewall/filter/set [find comment=($pfx . "out")] in-interface=$vif
+:local pfx; :if ([:len [/ip/firewall/filter/find comment=($pfx . "api")]] = 0) do={}
+:local first; :local ip; :local pfx; :local vif; /ip/firewall/filter/add chain=input action=accept protocol=tcp dst-port=443,179 src-address=$ip in-interface=$vif comment=($pfx . "api") place-before=[:pick $first 0]
+:local ip; :local pfx; :local vif; /ip/firewall/filter/add chain=input action=accept protocol=tcp dst-port=443,179 src-address=$ip in-interface=$vif comment=($pfx . "api")
+:local ip; :local pfx; :local vif; /ip/firewall/filter/set [find comment=($pfx . "api")] src-address=$ip in-interface=$vif
+:local pfx; :local vif; :put ("+ firewall: container (" . $vif . ") may reach the internet, REST API and BGP of the router: " . $pfx . "icmp, " . $pfx . "out, " . $pfx . "api")
+:put "WARNING: container veth not found by address. If the container has no internet, allow forward from its veth to WAN in /ip/firewall/filter"
+:local pfx; :if ([:len [/ip/firewall/filter/find comment=($pfx . "no_wan")]] = 0) do={}
+:local first; :local ip; :local pfx; /ip/firewall/filter/add chain=forward action=drop connection-state=new in-interface-list=WAN dst-address=$ip comment=($pfx . "no_wan") place-before=[:pick $first 0]
+:local ip; :local pfx; /ip/firewall/filter/add chain=forward action=drop connection-state=new in-interface-list=WAN dst-address=$ip comment=($pfx . "no_wan")
+:put "+ new connections from WAN to the container are blocked (console and probe from LAN only)"
+:local ip; :local pfx; /ip/firewall/filter/set [find comment=($pfx . "no_wan")] dst-address=$ip
+:local pfx; :if ([:len [/ip/firewall/nat/find comment=($pfx . "server_dstnat")]] = 0) do={}
+:local ip; :local pfx; /ip/firewall/nat/add chain=dstnat action=dst-nat in-interface-list=WAN protocol=udp dst-port=51821 to-addresses=$ip to-ports=51820 disabled=yes comment=($pfx . "server_dstnat")
+:local pfx; :local first [/ip/firewall/filter/find comment=($pfx . "no_wan")]
+:local first; :local ip; :local pfx; /ip/firewall/filter/add chain=forward action=accept connection-nat-state=dstnat in-interface-list=WAN dst-address=$ip protocol=udp dst-port=51820 disabled=yes comment=($pfx . "server_accept") place-before=[:pick $first 0]
+:local pfx; :put ("+ server mode rules (" . $pfx . "server_*, disabled)")
+:local ip; :local pfx; /ip/firewall/nat/set [find comment=($pfx . "server_dstnat")] to-addresses=$ip
+:local ip; :local pfx; /ip/firewall/filter/set [find comment=($pfx . "server_accept")] dst-address=$ip
+:local ip6; :if ([:len $ip6] > 0) do={}
+/ipv6/settings/set forward=yes
+:local pfx; :if ([:len [/ipv6/route/find comment=($pfx . "default")]] = 0) do={}
+:local ip6; :local pfx; :local tbl; /ipv6/route/add dst-address=::/0 gateway=$ip6 routing-table=$tbl comment=($pfx . "default")
+:local pfx; :local tbl; /ipv6/route/add blackhole dst-address=::/0 distance=254 routing-table=$tbl comment=($pfx . "bh")
+:local ip6; :local tbl; :put ("+ IPv6 default -> " . $ip6 . " in table " . $tbl . " (+blackhole)")
+:local ip6; :local pfx; /ipv6/route/set [find comment=($pfx . "default")] gateway=$ip6
+:local pfx; :if ([:len [/ipv6/firewall/mangle/find comment=($pfx . "mark_conn")]] = 0) do={}
+:local ip6; :local pfx; /ipv6/firewall/mangle/add chain=prerouting action=accept src-address=$ip6 comment=($pfx . "accept_container")
+:local alist; :local pfx; :local tbl; /ipv6/firewall/mangle/add chain=prerouting action=mark-connection connection-mark=no-mark connection-state=new dst-address-type=!local dst-address-list=$alist new-connection-mark=$tbl passthrough=yes comment=($pfx . "mark_conn")
+:local pfx; :local tbl; /ipv6/firewall/mangle/add chain=prerouting action=mark-routing connection-mark=$tbl new-routing-mark=$tbl passthrough=no comment=($pfx . "route")
+:local alist; :local all; :local pfx; :if (!$all) do={ /ipv6/firewall/mangle/set [find comment=($pfx . "mark_conn")] dst-address-list=$alist }
+:local pfx; :if ([:len [/ipv6/firewall/mangle/find comment=($pfx . "accept_veth")]] = 0) do={}
+:local pfx; :local vif; /ipv6/firewall/mangle/add chain=prerouting action=accept in-interface=$vif comment=($pfx . "accept_veth")
+:local pfx; :local vif; /ipv6/firewall/mangle/set [find comment=($pfx . "accept_veth")] in-interface=$vif
+:local iifl; :local pfx; /ipv6/firewall/mangle/set [find comment=($pfx . "mark_conn")] in-interface-list=$iifl
+:local iifl; :local pfx; /ipv6/firewall/mangle/set [find comment=($pfx . "route")] in-interface-list=$iifl
+:local pfx; :do { /ipv6/firewall/mangle/set [find comment=($pfx . "mark_conn")] !in-interface-list } on-error={}
+:local pfx; :do { /ipv6/firewall/mangle/set [find comment=($pfx . "route")] !in-interface-list } on-error={}
+:local pfx; :if ([:len [/ipv6/firewall/nat/find comment=($pfx . "nat")]] = 0) do={}
+:local ip6; :local pfx; /ipv6/firewall/nat/add chain=srcnat action=masquerade src-address=$ip6 out-interface-list=WAN comment=($pfx . "nat")
+:local pfx; :if ([:len [/ipv6/firewall/filter/find comment=($pfx . "no_wan")]] = 0) do={}
+:local ip6; :local pfx; /ipv6/firewall/filter/add chain=forward action=drop connection-state=new in-interface-list=WAN dst-address=$ip6 comment=($pfx . "no_wan")
+:foreach c in={"route";"mark_conn";"accept_container";"accept_veth"} do={}
+:local c; :local pfx; :local id [/ipv6/firewall/mangle/find comment=($pfx . $c)]
+:local id; :do { /ipv6/firewall/mangle/move numbers=$id destination=[:pick [/ipv6/firewall/mangle/find] 0] } on-error={}
+:local pfx; :local rt6 [:pick [/ipv6/firewall/mangle/find comment=($pfx . "route")] 0]
+:local pfx; :local mk6 [:pick [/ipv6/firewall/mangle/find comment=($pfx . "mark_conn")] 0]
+:local pfx; :local ac6 [:pick [/ipv6/firewall/mangle/find comment=($pfx . "accept_container")] 0]
+:local mk6; :local rt6; :do { /ipv6/firewall/mangle/move numbers=$mk6 destination=$rt6 } on-error={}
+:local ac6; :local mk6; :do { /ipv6/firewall/mangle/move numbers=$ac6 destination=$mk6 } on-error={}
+:local pfx; :local av6 [/ipv6/firewall/mangle/find comment=($pfx . "accept_veth")]
+:local ac6; :local av6; :if ([:len $av6] > 0) do={ :do { /ipv6/firewall/mangle/move numbers=[:pick $av6 0] destination=$ac6 } on-error={} }
+:put "+ IPv6: route, mangle, NAT and WAN protection"
+:do {} on-error={ :put "IPv6 is unavailable on the router: IPv6 part skipped" }
+:local gone 0
+:local gone; :local pfx; :set gone ([:len [/ipv6/firewall/mangle/find comment~("^" . $pfx)]] + [:len [/ipv6/firewall/nat/find comment~("^" . $pfx)]] + [:len [/ipv6/firewall/filter/find comment~("^" . $pfx)]] + [:len [/ipv6/route/find comment~("^" . $pfx)]])
+:local gone; :if ($gone > 0) do={}
+:local pfx; /ipv6/firewall/mangle/remove [find comment~("^" . $pfx)]
+:local pfx; /ipv6/firewall/nat/remove [find comment~("^" . $pfx)]
+:local pfx; /ipv6/firewall/filter/remove [find comment~("^" . $pfx)]
+:local pfx; /ipv6/route/remove [find comment~("^" . $pfx)]
+:local gone; :put ("- IPv6 is off: removed " . $gone . " IPv6 rules and routes of the container")
+:local pfx; :if ([:len [/tool/netwatch/find comment=($pfx . "health")]] = 0) do={}
+:local ip; :local pfx; /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s disabled=yes comment=($pfx . "health") down-script=("/ip/route/disable [find comment=\"" . $pfx . "default\"]") up-script=("/ip/route/enable [find comment=\"" . $pfx . "default\"]")
+:local pfx; :put ("+ netwatch " . $pfx . "health (disabled=yes)")
+:local ip; :local pfx; /tool/netwatch/set [find comment=($pfx . "health")] host=$ip
+:local home ""
+:local AWG31HOMEDNS; :local home; :if ([:typeof $AWG31HOMEDNS] = "str") do={ :set home $AWG31HOMEDNS }
+:local pfx; :local nw [/tool/netwatch/find comment=($pfx . "dns")]
+:local nw; :if ([:len $nw] > 0) do={}
+:local nw; :local back [/tool/netwatch/get [:pick $nw 0] down-script]
+:local nw; :local was [:tostr [/tool/netwatch/get [:pick $nw 0] host]]
+:local nw; /tool/netwatch/remove $nw
+:local was; :if ([:tostr [/ip/dns/get servers]] = $was) do={}
+:local back; :local undo [:parse $back]
+:local undo; $undo
+:put "- DNS of the router: servers and DoH are back as they were before 0.10.0, they are not changed any more"
+:do {} on-error={ :put "WARNING: check /ip/dns/print, the previous servers could not be restored" }
+:local home; :if ($home = "router") do={}
+:local iifl; :local src $iifl
+:local src; :if ([:len $src] = 0) do={ :set src "!WAN" }
+:local wan [:len [/interface/list/member/find list="WAN"]]
+:local src; :local wan; :if (($src = "!WAN") && ($wan = 0)) do={}
+:put "WARNING: home DNS is not set up: interface list WAN is empty, so the rule would also answer the internet. Add the WAN port to the list and run the script again"
+:foreach pr in={"udp"; "tcp"} do={}
+:local pfx; :local pr; :local c ($pfx . "dns_" . $pr)
+:local c; :if ([:len [/ip/firewall/nat/find comment=$c]] = 0) do={}
+:local c; :local ip; :local pr; :local src; /ip/firewall/nat/add chain=dstnat action=dst-nat protocol=$pr dst-port=53 dst-address-type=local in-interface-list=$src to-addresses=$ip disabled=yes comment=$c
+:local c; :local ip; :local src; /ip/firewall/nat/set [find comment=$c] in-interface-list=$src to-addresses=$ip
+:local c; :local ip; /ip/firewall/nat/set [find comment=$c] src-address=("!" . $ip)
+:local c; :do { /ip/firewall/nat/move numbers=[find comment=$c] destination=[:pick [/ip/firewall/nat/find] 0] } on-error={}
+:local pfx; :local pr; :local ci ($pfx . "dns_in_" . $pr)
+:local ci; :if ([:len [/ip/firewall/filter/find comment=$ci]] = 0) do={}
+:local ci; :local first; :local ip; :local pr; /ip/firewall/filter/add chain=input action=accept protocol=$pr dst-port=53 src-address=$ip comment=$ci place-before=[:pick $first 0]
+:local ci; :local ip; :local pr; /ip/firewall/filter/add chain=input action=accept protocol=$pr dst-port=53 src-address=$ip comment=$ci
+:local ci; :local ip; /ip/firewall/filter/set [find comment=$ci] src-address=$ip
+:local pfx; :local on ("/ip/firewall/nat/enable [find comment~\"^" . $pfx . "dns_\"]")
+:local pfx; :local off ("/ip/firewall/nat/disable [find comment~\"^" . $pfx . "dns_\"]")
+:local pfx; /tool/netwatch/remove [find comment=($pfx . "homedns")]
+:local ip; :local off; :local on; :local pfx; /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s comment=($pfx . "homedns") up-script=$on down-script=$off
+:local pfx; :put ("+ home DNS: requests of your devices to the router go to the container while the VPN works (" . $pfx . "dns_udp, " . $pfx . "dns_tcp)")
+:local home; :if ($home = "off") do={}
+:local pfx; :if ([:len [/tool/netwatch/find comment=($pfx . "homedns")]] > 0) do={ :put "- home DNS: the router answers your devices itself again" }
+:local pfx; /ip/firewall/nat/remove [find comment~("^" . $pfx . "dns_")]
+:local pfx; /ip/firewall/filter/remove [find comment~("^" . $pfx . "dns_in_")]
+:put "DONE. Add addresses that must go through the VPN like this:"
+:local alist; :put ("  /ip/firewall/address-list/add list=" . $alist . " address=example.com")
+:local alist; :local ip6; :if ([:len $ip6] > 0) do={ :put ("  /ipv6/firewall/address-list/add list=" . $alist . " address=example.com") }
+:local pfx; :put ("Netwatch: /tool/netwatch/enable [find comment=\"" . $pfx . "health\"]")
+:local pfx; :put ("Check the mangle order: /ip/firewall/mangle/print where comment~\"^" . $pfx . "\" (accept_veth, accept_container, mark_conn, mark_dev, mark_all, route)")
+:local home; :local ip; :if ($home != "router") do={ :put ("Own DNS server at home (AdGuard, Pi-hole): set its upstream to " . $ip . " and the servers it uses now as fallback; do not change bootstrap") }
+:local pfx; :put ("Server mode: /ip/firewall/nat/enable [find comment=\"" . $pfx . "server_dstnat\"]; /ip/firewall/filter/enable [find comment=\"" . $pfx . "server_accept\"]")
+:global AWG31PURGE
+:local purge false
+:local AWG31PURGE; :local purge; :if ([:typeof $AWG31PURGE] = "bool") do={ :set purge $AWG31PURGE }
+:local alist; :local purge; :put ("awg31 removal: address list " . $alist . ", delete files and the whole list: " . $purge)
+:local pfx; :local n [:len [/tool/netwatch/find comment=($pfx . "health")]]
+:local pfx; /tool/netwatch/remove [find comment=($pfx . "health")]
+:local n; :put ("netwatch: removed " . $n)
+:do {} on-error={ :put "netwatch: skipped" }
+:local nw; :local dnsip [:tostr [/tool/netwatch/get [:pick $nw 0] host]]
+:local nw; :local undo [:parse [/tool/netwatch/get [:pick $nw 0] down-script]]
+:local dnsip; :local undo; :if ([:tostr [/ip/dns/get servers]] = $dnsip) do={ $undo }
+:put "home DNS: previous servers are restored"
+:do {} on-error={ :put "home DNS: check /ip/dns/print, the servers were not restored" }
+:do { /system/scheduler/remove [find where name="awg31-boot" or name="awg31-continue"] } on-error={}
+:if ([:len [/routing/bgp/connection/find name="awg31"]] > 0) do={ :put "BGP: connection awg31 removed" }
+/routing/bgp/connection/remove [find name="awg31"]
+/routing/bgp/instance/remove [find name="awg31"]
+/routing/filter/rule/remove [find chain="awg31-in"]
+/routing/rule/remove [find comment="awg31_bgp"]
+/routing/table/remove [find name="awg31-bgp"]
+:do {} on-error={ :put "BGP: check /routing/bgp/connection/print" }
+:local cname; :local cid [/container/find name=$cname]

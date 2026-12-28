@@ -1,0 +1,189 @@
+:local cid; :if ([:len $cid] > 0) do={}
+:local cid; :do { /container/stop $cid } on-error={}
+:local t 0
+:local halted false
+:local halted; :local t; :while (!$halted && ($t < 60)) do={}
+:local halted; :local r; :if ([:typeof ($r->"stopped")] != "nil") do={ :if ([:tostr ($r->"stopped")] = "true") do={ :set halted true } }
+:local halted; :local r; :if ([:typeof ($r->"status")] != "nil") do={ :if ([:tostr ($r->"status")] = "stopped") do={ :set halted true } }
+:local halted; :local t; :if (!$halted) do={ :delay 1s; :set t ($t + 1) }
+:local cname; :do { /container/remove [find name=$cname] } on-error={ :put "container: remove failed, run /container/remove awg31 by hand" }
+:local t; :set t 0
+:local cname; :local t; :while (([:len [/container/find name=$cname]] > 0) && ($t < 60)) do={}
+:local t; :set t ($t + 1)
+:local cname; :put ("container " . $cname . ": removed")
+:local cname; :put ("container " . $cname . ": not found")
+:do {} on-error={ :put "container: skipped (container package missing?)" }
+:local pfx; :do { :local n [:len [/ip/firewall/mangle/find comment~("^" . $pfx)]]; /ip/firewall/mangle/remove [find comment~("^" . $pfx)]; :put ("ip mangle: removed " . $n) } on-error={ :put "ip mangle: skipped" }
+:local pfx; :do { :local n [:len [/ip/firewall/nat/find comment~("^" . $pfx)]]; /ip/firewall/nat/remove [find comment~("^" . $pfx)]; :put ("ip nat: removed " . $n) } on-error={ :put "ip nat: skipped" }
+:local pfx; :do { :local n [:len [/ip/firewall/filter/find comment~("^" . $pfx)]]; /ip/firewall/filter/remove [find comment~("^" . $pfx)]; :put ("ip filter: removed " . $n) } on-error={ :put "ip filter: skipped" }
+:local pfx; :do { :local n [:len [/ipv6/firewall/mangle/find comment~("^" . $pfx)]]; /ipv6/firewall/mangle/remove [find comment~("^" . $pfx)]; :put ("ipv6 mangle: removed " . $n) } on-error={ :put "ipv6 mangle: skipped (IPv6 disabled)" }
+:local pfx; :do { :local n [:len [/ipv6/firewall/nat/find comment~("^" . $pfx)]]; /ipv6/firewall/nat/remove [find comment~("^" . $pfx)]; :put ("ipv6 nat: removed " . $n) } on-error={ :put "ipv6 nat: skipped" }
+:local pfx; :do { :local n [:len [/ipv6/firewall/filter/find comment~("^" . $pfx)]]; /ipv6/firewall/filter/remove [find comment~("^" . $pfx)]; :put ("ipv6 filter: removed " . $n) } on-error={ :put "ipv6 filter: skipped" }
+:local pfx; :do { /ip/route/remove [find comment~("^" . $pfx)] } on-error={}
+:local pfx; :do { /ipv6/route/remove [find comment~("^" . $pfx)] } on-error={}
+:local tbl; /routing/table/remove [find name=$tbl]
+:local tbl; :put ("routing table " . $tbl . ": removed")
+:local tbl; :do {} on-error={ :put ("routing table " . $tbl . ": not removed (is it still used by a rule of yours?)") }
+:do { /ip/firewall/address-list/remove [find where list="awg31-local" dynamic=no] } on-error={}
+:do { /ipv6/firewall/address-list/remove [find where list="awg31-local" dynamic=no] } on-error={}
+:local purge; :if ($purge) do={}
+:local alist; :do { /ip/firewall/address-list/remove [find where list=$alist dynamic=no] } on-error={}
+:local alist; :do { /ipv6/firewall/address-list/remove [find where list=$alist dynamic=no] } on-error={}
+:local alist; :put ("address list " . $alist . ": removed (all entries)")
+:local alist; :do { /ip/firewall/address-list/remove [find where list=$alist comment~"^awg31"] } on-error={}
+:local alist; :do { /ipv6/firewall/address-list/remove [find where list=$alist comment~"^awg31"] } on-error={}
+:local alist; :put ("address list " . $alist . ": removed entries with an awg31 comment (your own entries are kept; AWG31PURGE true removes all)")
+:local alist; :local k; :foreach k in={"-dev"; "-all"} do={ :do { /ip/firewall/address-list/remove [find where list=($alist . $k) comment~"^awg31"] } on-error={} }
+:local cname; :do { /container/envs/remove [find list=$cname] } on-error={}
+:local cname; :do { /container/mounts/remove [find list=($cname . "-data")] } on-error={}
+:local vname; :do { /ip/address/remove [find interface=$vname] } on-error={}
+:local vname; :do { /ipv6/address/remove [find interface=$vname] } on-error={}
+:local vname; :do { /interface/veth/remove [find name=$vname] } on-error={}
+:local vname; :put ("container envs/mounts, " . $vname . " and its addresses: removed")
+:do { /disk/remove [find where slot="awg31ram"] } on-error={}
+:for pass from=1 to=3 do={}
+:foreach f in=[/file/find where name~"^awg31" or name~"/awg31"] do={}
+:local f; :do { /file/remove $f } on-error={}
+:local rest [:len [/file/find where name~"^awg31" or name~"/awg31"]]
+:local rest; :if ($rest = 0) do={ :put "files: removed" } else={ :put ("files: " . $rest . " left, remove them in Winbox -> Files (or reboot: tmp1 is cleared)") }
+:put "files (image .tar, awg31/data with profiles and keys) are kept; to delete them: :global AWG31PURGE true, then /import uninstall.rsc"
+:local left 0
+:local cname; :local left; :do { :set left ($left + [:len [/container/find name=$cname]]) } on-error={}
+:local left; :local vname; :set left ($left + [:len [/interface/veth/find name=$vname]])
+:local left; :local pfx; :set left ($left + [:len [/ip/firewall/mangle/find comment~("^" . $pfx)]])
+:local left; :local pfx; :set left ($left + [:len [/ip/firewall/nat/find comment~("^" . $pfx)]])
+:local left; :local pfx; :set left ($left + [:len [/ip/firewall/filter/find comment~("^" . $pfx)]])
+:local left; :local pfx; :set left ($left + [:len [/ip/route/find comment~("^" . $pfx)]])
+:local left; :local tbl; :set left ($left + [:len [/routing/table/find name=$tbl]])
+:local left; :local pfx; :set left ($left + [:len [/tool/netwatch/find comment=($pfx . "health")]])
+:local left; :local pfx; :do { :set left ($left + [:len [/ipv6/firewall/mangle/find comment~("^" . $pfx)]]) } on-error={}
+:local left; :local pfx; :do { :set left ($left + [:len [/ipv6/firewall/nat/find comment~("^" . $pfx)]]) } on-error={}
+:local left; :local pfx; :do { :set left ($left + [:len [/ipv6/firewall/filter/find comment~("^" . $pfx)]]) } on-error={}
+:local left; :local pfx; :do { :set left ($left + [:len [/ipv6/route/find comment~("^" . $pfx)]]) } on-error={}
+:local left; :if ($left = 0) do={}
+:put "DONE: no awg31 objects left (container, veth, mangle/nat/filter, routes, table, netwatch)"
+:local left; :put ("WARNING: " . $left . " awg31 objects left: /container/print, /interface/veth/print, /ip/firewall/mangle/print where comment~\"awg31\"")
+:put "Not changed: fasttrack rule, /ipv6/settings, interface lists WAN/LAN, disk tmp1 (see the header of uninstall.rsc)"
+:global AWG31KEEPSET
+:local keepset false
+:local AWG31KEEPSET; :local keepset; :if ([:typeof $AWG31KEEPSET] = "bool") do={ :set keepset $AWG31KEEPSET }
+:local keepset; :if (!$keepset) do={ :do { /system/script/remove [find name="awg31-settings"] } on-error={} }
+:do { /system/script/environment/remove [find where name~"^AWG31"] } on-error={}
+:put "[FAIL]  container package is not installed -> run install.rsc, it installs the package"
+:local clean ([:len [/system/script/environment/find where name~"^AWG31"]] = 0)
+:local home "off"
+:local AWG31HOMEDNS; :local home; :if ([:typeof $AWG31HOMEDNS] = "str") do={ :if ($AWG31HOMEDNS = "router") do={ :set home "router" } }
+:local fail 0
+:local warn 0
+:local skip 0
+:local ver; :put ("awg31 check " . $ver . "   RouterOS " . [/system/resource/get version] . "   " . [/system/resource/get architecture-name] . "   " . [/system/resource/get board-name])
+:local found false
+:local running false
+:local found; :set found true
+:local running; :set running true
+:local tag ""
+:local priv "no"
+:foreach k in={"stopped"; "downloading/extracting"; "download/extract failed"} do={}
+:local k; :local r; :local running; :if ([:typeof ($r->$k)] != "nil") do={ :if ([:tostr ($r->$k)] = "true") do={ :set running false } }
+:local r; :local tag; :if ([:typeof ($r->"tag")] != "nil") do={ :set tag [:tostr ($r->"tag")] }
+:local priv; :local r; :if ([:typeof ($r->"privileged")] != "nil") do={ :if (([:tostr ($r->"privileged")] = "true") || ([:tostr ($r->"privileged")] = "yes")) do={ :set priv "yes" } }
+:local running; :if ($running) do={}
+:local cname; :local priv; :put ("[ OK ]  container " . $cname . " is running, privileged: " . $priv)
+:local cname; :put ("[FAIL]  container " . $cname . " is not running -> /container/start " . $cname . ", then /log/print where topics~\"container\"")
+:local fail; :set fail ($fail + 1)
+:local image; :local tag; :local ver; :if ($tag = $image) do={ :put ("[ OK ]  image " . $tag) } else={ :put ("[ -- ]  image " . $tag . " (this script is for " . $ver . ")") }
+:local found; :if (!$found) do={}
+:local cname; :put ("[FAIL]  container " . $cname . " not found -> run install.rsc")
+:local skip; :do {} on-error={ :put "[ ?? ]  container state"; :set skip ($skip + 1) }
+:local vn; :local vname; :set vname $vn
+:local e; :local ip; :local sl; :if (([:len $ip] = 0) && ([:typeof $sl] = "num") && ([:typeof [:find $e ":"]] = "nil")) do={ :set ip [:pick $e 0 $sl] }
+:local vname; :put ("[FAIL]  interface " . $vname . " not found -> run install.rsc")
+:local ip; :set ip "192.168.253.2"
+:local ip; :local vname; :if (true) do={} else={ :put ("[ OK ]  " . $vname . ", container address " . $ip) }
+:local ip; :if ([/ping address=$ip count=2] > 0) do={ :put "[ OK ]  the container answers ping" } else={}
+:put "[FAIL]  the container does not answer ping -> /container/print, /log/print"
+:local skip; :do {} on-error={ :put "[ ?? ]  ping"; :set skip ($skip + 1) }
+:local ip; /tool/fetch url=("http://" . $ip . ":8081/healthz") output=none
+:put "[ OK ]  VPN works: the health probe on port 8081 answers"
+:put "[WARN]  the health probe on port 8081 does not answer: no working tunnel yet? -> console, Tunnels"
+:local warn; :set warn ($warn + 1)
+:put "[FAIL]  interface list WAN is empty: the container has no internet -> /interface/list/member/add list=WAN interface=<your WAN port>"
+:if (true) do={} else={ :put "[ OK ]  interface list WAN is not empty" }
+:if ([:len [/interface/list/member/find list="LAN"]] = 0) do={}
+:put "[WARN]  interface list LAN is empty: \"All traffic\" will not work -> /interface/list/member/add list=LAN interface=<your bridge>"
+:if (true) do={} else={ :put "[ OK ]  interface list LAN is not empty" }
+:foreach l in={"WAN"; "LAN"} do={}
+:local l; :local vname; :if ([:len [/interface/list/member/find list=$l interface=$vname]] > 0) do={}
+:local l; :local vname; :put ("[FAIL]  " . $vname . " must not be in the list " . $l . " -> /interface/list/member/remove [find list=" . $l . " interface=" . $vname . "]")
+:local skip; :do {} on-error={ :put "[ ?? ]  interface lists"; :set skip ($skip + 1) }
+:local pfx; :local rid [/ip/route/find comment=($pfx . "default")]
+:local rid; :if ([:len $rid] = 0) do={}
+:local tbl; :put ("[FAIL]  no route in table " . $tbl . " -> run router-setup.rsc")
+:local rid; :local gw [:tostr [/ip/route/get [:pick $rid 0] gateway]]
+:local pfx; :local act [:len [/ip/route/find where comment=($pfx . "default") active]]
+:local act; :local gw; :local ip; :local tbl; :if (($gw = $ip) && ($act > 0)) do={ :put ("[ OK ]  table " . $tbl . ": default -> " . $gw) } else={}
+:local act; :local gw; :local ip; :local pfx; :local tbl; :put ("[FAIL]  table " . $tbl . ": default -> " . $gw . ", active: " . $act . ", the container is " . $ip . " -> run router-setup.rsc; if active is 0, check netwatch " . $pfx . "health")
+:local tbl; :put ("[WARN]  no blackhole route in table " . $tbl . ": traffic may leave past the VPN when the container is off -> run router-setup.rsc")
+:if (true) do={} else={ :put "[ OK ]  blackhole route is in place" }
+:local skip; :do {} on-error={ :put "[ ?? ]  routes"; :set skip ($skip + 1) }
+:local want {"accept_veth"; "accept_container"; "mark_conn"; "mark_dev"; "mark_all"; "route"}
+:local missing ""
+:local off ""
+:local order true
+:local all [/ip/firewall/mangle/find where dynamic=no]
+:local prev -1
+:local first -1
+:local want; :foreach c in=$want do={}
+:local c; :local id; :local missing; :if ([:len $id] = 0) do={ :set missing ($missing . " " . $c) } else={}
+:local at -1
+:local all; :foreach a in=$all do={}
+:local a; :local at; :local id; :local n; :if ($a = [:pick $id 0]) do={ :set at $n }
+:local at; :local first; :if ($first < 0) do={ :set first $at }
+:local at; :local order; :local prev; :if ($at <= $prev) do={ :set order false }
+:local at; :local prev; :set prev $at
+:local c; :local id; :local off; :if ([:tostr [/ip/firewall/mangle/get [:pick $id 0] disabled]] = "true") do={ :set off ($off . " " . $c) }
+:local fail; :local missing; :if ([:len $missing] > 0) do={ :put ("[FAIL]  mangle rules missing:" . $missing . " -> run router-setup.rsc"); :set fail ($fail + 1) }
+:local fail; :local off; :if ([:len $off] > 0) do={ :put ("[FAIL]  mangle rules disabled:" . $off . " -> enable them in /ip/firewall/mangle"); :set fail ($fail + 1) }
+:local fail; :local order; :if (!$order) do={ :put "[FAIL]  mangle rules are in the wrong order -> run router-setup.rsc"; :set fail ($fail + 1) }
+:local missing; :local off; :local order; :if (([:len $missing] = 0) && ([:len $off] = 0) && $order) do={ :put "[ OK ]  mangle rules: all 6 in the right order" }
+:local first; :local warn; :if ($first > 0) do={ :put ("[WARN]  other mangle rules above ours: " . $first . ". They may take the traffic first -> run router-setup.rsc"); :set warn ($warn + 1) }
+:local skip; :do {} on-error={ :put "[ ?? ]  mangle rules"; :set skip ($skip + 1) }
+:foreach c in={"mark_conn"; "mark_dev"; "mark_all"; "route"} do={}
+:local c; :local id; :if ([:len $id] > 0) do={ :put ("[ -- ]  packets, " . $c . ": " . [:tostr [/ip/firewall/mangle/get [:pick $id 0] packets]]) }
+:local skip; :do {} on-error={ :put "[ ?? ]  packet counters"; :set skip ($skip + 1) }
+:local bad 0
+:foreach f in=[/ip/firewall/filter/find where action=fasttrack-connection] do={}
+:local f; :if ([:tostr [/ip/firewall/filter/get $f disabled]] != "true") do={}
+:local bad; :local f; :if ([:tostr [/ip/firewall/filter/get $f connection-mark]] != "no-mark") do={ :set bad ($bad + 1) }
+:local bad; :if ($bad > 0) do={}
+:put "[FAIL]  fasttrack takes VPN connections past the container -> run router-setup.rsc"
+:if (true) do={} else={ :put "[ OK ]  fasttrack does not touch VPN connections" }
+:local skip; :do {} on-error={ :put "[ ?? ]  fasttrack"; :set skip ($skip + 1) }
+:local missing; :local pfx; :if ([:len [/ip/firewall/nat/find where comment=($pfx . "nat") and disabled=no]] = 0) do={ :set missing ($missing . " nat") }
+:foreach c in={"icmp"; "out"; "api"; "no_wan"} do={}
+:local c; :local missing; :local pfx; :if ([:len [/ip/firewall/filter/find where comment=($pfx . $c) and disabled=no]] = 0) do={ :set missing ($missing . " " . $c) }
+:local missing; :if ([:len $missing] > 0) do={}
+:local missing; :put ("[FAIL]  firewall rules missing or disabled:" . $missing . " -> run router-setup.rsc")
+:if (true) do={} else={ :put "[ OK ]  NAT and firewall rules of the container" }
+:local skip; :do {} on-error={ :put "[ ?? ]  firewall rules"; :set skip ($skip + 1) }
+:if ([:len [/ip/firewall/address-list/find list="awg31-local"]] < 7) do={}
+:put "[FAIL]  list awg31-local is incomplete: home addresses may go to the container -> run router-setup.rsc"
+:if (true) do={} else={ :put "[ OK ]  list awg31-local" }
+:local alist; :local n [:len [/ip/firewall/address-list/find list=$alist]]
+:local alist; :local n; :put ("[ -- ]  addresses: " . $alist . " " . $n . ", " . $alist . "-dev " . [:len [/ip/firewall/address-list/find list=($alist . "-dev")]] . ", " . $alist . "-all " . [:len [/ip/firewall/address-list/find list=($alist . "-all")]])
+:local skip; :do {} on-error={ :put "[ ?? ]  address lists"; :set skip ($skip + 1) }
+:if ([:tostr [/ip/service/get [find name="www-ssl"] disabled]] = "true") do={}
+:put "[WARN]  service www-ssl is off: the console cannot fill the address lists -> console, RouterOS"
+:if (true) do={} else={ :put "[ OK ]  service www-ssl is on" }
+:local skip; :do {} on-error={ :put "[ ?? ]  service www-ssl"; :set skip ($skip + 1) }
+:local pfx; :local n [:len [/ip/firewall/nat/find where comment~("^" . $pfx . "dns_") and disabled=no]]
+:local pfx; :if ([:len [/tool/netwatch/find comment=($pfx . "homedns")]] = 0) do={}
+:put "[FAIL]  home DNS: no netwatch probe -> run router-setup.rsc"
+:local n; :if ($n = 2) do={ :put "[ OK ]  home DNS: requests go to the container" } else={}
+:put "[WARN]  home DNS: rules are off, the router answers itself (the VPN is not working or has just started)"
+:local skip; :do {} on-error={ :put "[ ?? ]  home DNS"; :set skip ($skip + 1) }
+:if ([:tostr [/ipv6/settings/get disable-ipv6]] = "true") do={ :put "[ -- ]  IPv6 is off on the router" } else={}
+:local pfx; :put ("[ -- ]  IPv6 is on, mangle rules of the container: " . [:len [/ipv6/firewall/mangle/find comment~("^" . $pfx)]])
+:do {} on-error={ :put "[ -- ]  IPv6: not available" }
+:local fail; :local skip; :local warn; :put ("Result: " . $fail . " fail, " . $warn . " warning, " . $skip . " not checked")
+:local clean; :if ($clean) do={ :do { /system/script/environment/remove [find where name~"^AWG31"] } on-error={} }
