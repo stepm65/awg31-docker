@@ -4,9 +4,9 @@
 :local num 0
 :local useA true
 :local useB true
-:put ("syntax test 2, RouterOS " . [/system/resource/get version])
+:put ("syntax test 3, RouterOS " . [/system/resource/get version])
 :for part from=1 to=4 do={
-  :local res [/tool/fetch url=("https://raw.githubusercontent.com/stepm65/awg31-docker/7cce9fb9c2d82ec41e96f28a07db0962e75ee33a/ros-syntax-" . $part . ".txt") output=user as-value]
+  :local res [/tool/fetch url=("https://raw.githubusercontent.com/stepm65/awg31-docker/ros-syntax-test/ros-syntax-" . $part . ".txt") output=user as-value]
   :local txt ($res->"data")
   :local pos [:find $txt "\n"]
   :while ([:typeof $pos] = "num") do={
@@ -28,11 +28,33 @@
     } on-error={}
     :if ($num = 1) do={ :if ($badA) do={ :set useA false }; :if ($badB) do={ :set useB false } }
     :if ($num = 2) do={ :if (!$badA) do={ :set useA false }; :if (!$badB) do={ :set useB false } }
-    :if ($num <= 16) do={ :put ("probe " . $num . " A=" . $badA . " B=" . $badB . " " . $kind . " " . $note) }
+    :if ($num <= 20) do={ :put ("probe " . $num . " A=" . $badA . " B=" . $badB . " " . $kind . " " . $note) }
     :if (($useA && $badA) || ($useB && $badB)) do={ :set bad ($bad + 1); :put ("BAD " . $num) }
     :set pos [:find $txt "\n"]
   }
 }
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/7cce9fb9c2d82ec41e96f28a07db0962e75ee33a/ros-probe.rsc" dst-path=ros-probe.rsc
-:put ("tested " . $num . " of 1321, bad " . $bad . ", method A " . $useA . ", method B " . $useB)
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/ros-syntax-test/ros-probe.rsc" dst-path=ros-probe.rsc
+:local res2 [/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/ros-syntax-test/ros-args.txt" output=user as-value]
+:local rest ($res2->"data")
+:local cut [:find $rest "\n"]
+:local nargs 0
+:local miss 0
+:while ([:typeof $cut] = "num") do={
+  :local line [:pick $rest 0 $cut]
+  :set rest [:pick $rest ($cut + 1) [:len $rest]]
+  :local gap [:find $line " "]
+  :local where [:pick $line 0 $gap]
+  :local names ","
+  :do {
+    :foreach item in=[/console/inspect request=child path=[:toarray $where] as-value] do={ :set names ($names . ($item->"name") . ",") }
+  } on-error={ :put ("NO INSPECT " . $where) }
+  :foreach arg in=[:toarray [:pick $line ($gap + 1) [:len $line]]] do={
+    :set nargs ($nargs + 1)
+    :if ([:typeof [:find $names ("," . $arg . ",")]] != "num") do={ :set miss ($miss + 1); :put ("NO ARG " . $where . " " . $arg) }
+  }
+  :if ($where = "interface,veth,set") do={ :put ("veth: " . $names) }
+  :set cut [:find $rest "\n"]
+}
+:put ("arguments " . $nargs . ", missing " . $miss . " (1 is a planted one)")
+:put ("tested " . $num . " of 1343, bad " . $bad . ", method A " . $useA . ", method B " . $useB)
 }

@@ -1,3 +1,18 @@
+:local tokensBefore [:len [/log/find where message~"SETUP TOKEN"]]
+:local privOK; :local wantPriv; :if ($wantPriv && !$privOK) do={}
+:local rosv; :put ("RouterOS " . $rosv . " has no privileged mode for containers (7.24+): the container runs unprivileged")
+:local cname; :local privOK; :local wantPriv; :if ($wantPriv && $privOK && ([:len [/container/find name=$cname]] > 0)) do={}
+:local isPriv ""
+:local cname; :foreach r in=[/container/print as-value where name=$cname] do={}
+:local isPriv; :local r; :if ([:typeof ($r->"privileged")] != "nil") do={ :set isPriv [:tostr ($r->"privileged")] }
+:local isPriv; :if (($isPriv != "true") && ($isPriv != "yes")) do={}
+:local cname; :local cstate; :if ([$cstate $cname] = "running") do={}
+:put "stopping the container to switch it to privileged mode ..."
+:local cname; :local cstate; :local w; :while (([$cstate $cname] != "stopped") && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
+:local cname; :local setPriv [:parse ("/container/set " . $cname . " privileged=yes")]
+/container/set x privileged=yes
+:local setPriv; $setPriv
+:local cname; :put ("+ container " . $cname . ": privileged=yes")
 :local cname; :do {} on-error={ :put ("could not set privileged=yes: run /container/stop " . $cname . "; /container/set " . $cname . " privileged=yes; /container/start " . $cname) }
 :local cname; :put ("container " . $cname . " already runs in privileged mode")
 :local wantPriv; :if (!$wantPriv) do={ :put "privileged mode is off (AWG31PRIVILEGED false)" }
@@ -265,6 +280,8 @@
 :local gone; :put ("- IPv6 is off: removed " . $gone . " IPv6 rules and routes of the container")
 :local pfx; :if ([:len [/tool/netwatch/find comment=($pfx . "health")]] = 0) do={}
 :local ip; :local pfx; /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s disabled=yes comment=($pfx . "health") down-script=("/ip/route/disable [find comment=\"" . $pfx . "default\"]") up-script=("/ip/route/enable [find comment=\"" . $pfx . "default\"]")
+/ip/route/disable [find comment="xdefault"]
+/ip/route/enable [find comment="xdefault"]
 :local pfx; :put ("+ netwatch " . $pfx . "health (disabled=yes)")
 :local ip; :local pfx; /tool/netwatch/set [find comment=($pfx . "health")] host=$ip
 :local home ""
@@ -298,7 +315,9 @@
 :local ci; :local ip; :local pr; /ip/firewall/filter/add chain=input action=accept protocol=$pr dst-port=53 src-address=$ip comment=$ci
 :local ci; :local ip; /ip/firewall/filter/set [find comment=$ci] src-address=$ip
 :local pfx; :local on ("/ip/firewall/nat/enable [find comment~\"^" . $pfx . "dns_\"]")
+/ip/firewall/nat/enable [find comment~"^xdns_"]
 :local pfx; :local off ("/ip/firewall/nat/disable [find comment~\"^" . $pfx . "dns_\"]")
+/ip/firewall/nat/disable [find comment~"^xdns_"]
 :local pfx; /tool/netwatch/remove [find comment=($pfx . "homedns")]
 :local ip; :local off; :local on; :local pfx; /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s comment=($pfx . "homedns") up-script=$on down-script=$off
 :local pfx; :put ("+ home DNS: requests of your devices to the router go to the container while the VPN works (" . $pfx . "dns_udp, " . $pfx . "dns_tcp)")
@@ -308,23 +327,8 @@
 :local pfx; /ip/firewall/filter/remove [find comment~("^" . $pfx . "dns_in_")]
 :put "DONE. Add addresses that must go through the VPN like this:"
 :local alist; :put ("  /ip/firewall/address-list/add list=" . $alist . " address=example.com")
+/ip/firewall/address-list/add list=x address=example.com
 :local alist; :local ip6; :if ([:len $ip6] > 0) do={ :put ("  /ipv6/firewall/address-list/add list=" . $alist . " address=example.com") }
+/ipv6/firewall/address-list/add list=x address=example.com
 :local pfx; :put ("Netwatch: /tool/netwatch/enable [find comment=\"" . $pfx . "health\"]")
 :local pfx; :put ("Check the mangle order: /ip/firewall/mangle/print where comment~\"^" . $pfx . "\" (accept_veth, accept_container, mark_conn, mark_dev, mark_all, route)")
-:local home; :local ip; :if ($home != "router") do={ :put ("Own DNS server at home (AdGuard, Pi-hole): set its upstream to " . $ip . " and the servers it uses now as fallback; do not change bootstrap") }
-:local pfx; :put ("Server mode: /ip/firewall/nat/enable [find comment=\"" . $pfx . "server_dstnat\"]; /ip/firewall/filter/enable [find comment=\"" . $pfx . "server_accept\"]")
-:global AWG31PURGE
-:local purge false
-:local AWG31PURGE; :local purge; :if ([:typeof $AWG31PURGE] = "bool") do={ :set purge $AWG31PURGE }
-:local alist; :local purge; :put ("awg31 removal: address list " . $alist . ", delete files and the whole list: " . $purge)
-:local pfx; :local n [:len [/tool/netwatch/find comment=($pfx . "health")]]
-:local pfx; /tool/netwatch/remove [find comment=($pfx . "health")]
-:local n; :put ("netwatch: removed " . $n)
-:do {} on-error={ :put "netwatch: skipped" }
-:local nw; :local dnsip [:tostr [/tool/netwatch/get [:pick $nw 0] host]]
-:local nw; :local undo [:parse [/tool/netwatch/get [:pick $nw 0] down-script]]
-:local dnsip; :local undo; :if ([:tostr [/ip/dns/get servers]] = $dnsip) do={ $undo }
-:put "home DNS: previous servers are restored"
-:do {} on-error={ :put "home DNS: check /ip/dns/print, the servers were not restored" }
-:do { /system/scheduler/remove [find where name="awg31-boot" or name="awg31-continue"] } on-error={}
-:if ([:len [/routing/bgp/connection/find name="awg31"]] > 0) do={ :put "BGP: connection awg31 removed" }

@@ -1,11 +1,11 @@
 :put "x"
-/interface/veth/set [find name="x"] no-such-field=1
+:put (1 + 
 /interface/veth/set [find name="x"] gateway6=""
 /interface/veth/set [find name="x"] gateway6=::
 /interface/veth/set [find name="x"] !gateway6
 /interface/veth/unset [find name="x"] gateway6
 /no/such/menu/print
-:put (1 + 
+/interface/veth/set [find name="x"] no-such-field=1
 /ip/firewall/mangle/set [find comment="x"] !in-interface-list
 /ip/firewall/mangle/set [find comment="x"] in-interface-list=""
 /ip/firewall/mangle/unset [find comment="x"] in-interface-list
@@ -13,6 +13,10 @@
 :local f do={}; $f 1 "a=\"x\" b"
 :local f do={}; $f "a=\"x\" b"
 :local f do={}; $f 1 "a x b"
+:local f do={}; $f 1 "a \"x\" b"
+:local f do={}; $f 1 ("a=\"x\" b")
+:local f do={}; $f 1 "a=x b"
+:local f do={}; :put [$f 1 "a=\"x\" b"]
 :put "[find name=\"x\"] b"
 :local ver "0.14.0"
 :local ver; :local src ("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/")
@@ -122,9 +126,11 @@
 :local inst false
 :local pkg; :if ($pkg) do={}
 :local s; :local f [:parse (":return [:len [/container/find name=\"" . ($s->"name") . "\"]]")]
+:return [:len [/container/find name="x"]]
 :local f; :local inst; :set inst ([$f] > 0)
 :local inst; :if ($inst) do={}
 :local s; :local f [:parse (":return [:tostr [/container/get [find name=\"" . ($s->"name") . "\"] root-dir]]")]
+:return [:tostr [/container/get [find name="x"] root-dir]]
 :local f; :local root [$f]
 :local root; :if ([:pick $root 0 1] = "/") do={ :set root [:pick $root 1 [:len $root]] }
 :local root; :local cut [:find $root "awg31/root"]
@@ -134,6 +140,7 @@
 :local s; :if (($s->"place") = "flash") do={ :set ($s->"place") "" }
 :local s; :if (($s->"place") = "awg31ram") do={ :set ($s->"place") "ram" }
 :local m; :local s; :local g [:parse (":local r \"\"; :foreach m in=[/container/mounts/find list=\"" . ($s->"name") . "-data\"] do={ :if ([:tostr [/container/mounts/get \$m dst]] = \"/data\") do={ :set r [:tostr [/container/mounts/get \$m src]] } }; :return \$r")]
+:local m; :local r ""; :foreach m in=[/container/mounts/find list="x-data"] do={ :if ([:tostr [/container/mounts/get $m dst]] = "/data") do={ :set r [:tostr [/container/mounts/get $m src]] } }; :return $r
 :local g; :local dsrc [$g]
 :local dsrc; :local s; :if ([:len $dsrc] > 0) do={ :set ($s->"data") $dsrc }
 :local AWG31LIST; :local s; :if ([:len $AWG31LIST] > 0) do={ :set ($s->"alist") $AWG31LIST }
@@ -143,6 +150,7 @@
 :local AWG31DNS; :if ([:len $AWG31DNS] = 0) do={}
 :local s; :set ($s->"dns") "1.1.1.1"
 :local s; :local f [:parse (":return [/container/get [find name=\"" . ($s->"name") . "\"] dns]")]
+:return [/container/get [find name="x"] dns]
 :local od ""
 :local d; :local f; :local od; :foreach d in=[$f] do={ :if ([:len $od] = 0) do={ :set od [:tostr $d] } }
 :local od; :local s; :if ([:len $od] > 0) do={ :set ($s->"dns") $od }
@@ -413,6 +421,7 @@
 :local k; :local cond ("[:typeof \$" . $k . "] != \"str\"")
 :local cond; :local k; :if (($k = "AWG31LIST") || ($k = "AWG31IIFLIST")) do={ :set cond ("[:len \$" . $k . "] = 0") }
 :local cond; :local k; :local txt; :local v; :set txt ($txt . ":global " . $k . "\r\n:if (" . $cond . ") do={ :set " . $k . " \"" . $v . "\" }\r\n")
+:global x  :if (x) do={ :set x "x" }
 :local s; :foreach k,v in={"AWG31ALL"=($s->"all"); "AWG31PRIVILEGED"=($s->"priv")} do={}
 :local k; :local txt; :local v; :set txt ($txt . ":global " . $k . "\r\n:if ([:typeof \$" . $k . "] != \"bool\") do={ :set " . $k . " " . [:tostr $v] . " }\r\n")
 :do { /system/script/remove [find name="awg31-settings"] } on-error={}
@@ -422,7 +431,3 @@
 :local inst; :global AWG31UPGRADE $inst
 :local self; /import file-name=$self
 :do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC"] } on-error={}
-:local job "# awg31: finishes the installation after a reboot, then removes itself\r\n"
-:local job; :set job ($job . ":delay 30s\r\n:local total [:len [/system/package/find where name=\"container\"]]\r\n:local avail 0\r\n")
-:local avail; :local job; :set job ($job . ":do { :set avail [:len [/system/package/find where name=\"container\" available=yes]] } on-error={}\r\n")
-:local job; :set job ($job . ":local mode false\r\n:do { :set mode ([:tostr [/system/device-mode/get container]] = \"true\") } on-error={}\r\n")

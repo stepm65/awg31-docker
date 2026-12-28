@@ -1,3 +1,20 @@
+:local home; :local ip; :if ($home != "router") do={ :put ("Own DNS server at home (AdGuard, Pi-hole): set its upstream to " . $ip . " and the servers it uses now as fallback; do not change bootstrap") }
+:local pfx; :put ("Server mode: /ip/firewall/nat/enable [find comment=\"" . $pfx . "server_dstnat\"]; /ip/firewall/filter/enable [find comment=\"" . $pfx . "server_accept\"]")
+:global AWG31PURGE
+:local purge false
+:local AWG31PURGE; :local purge; :if ([:typeof $AWG31PURGE] = "bool") do={ :set purge $AWG31PURGE }
+:local alist; :local purge; :put ("awg31 removal: address list " . $alist . ", delete files and the whole list: " . $purge)
+:local pfx; :local n [:len [/tool/netwatch/find comment=($pfx . "health")]]
+:local pfx; /tool/netwatch/remove [find comment=($pfx . "health")]
+:local n; :put ("netwatch: removed " . $n)
+:do {} on-error={ :put "netwatch: skipped" }
+:local nw; :local dnsip [:tostr [/tool/netwatch/get [:pick $nw 0] host]]
+:local nw; :local undo [:parse [/tool/netwatch/get [:pick $nw 0] down-script]]
+:local dnsip; :local undo; :if ([:tostr [/ip/dns/get servers]] = $dnsip) do={ $undo }
+:put "home DNS: previous servers are restored"
+:do {} on-error={ :put "home DNS: check /ip/dns/print, the servers were not restored" }
+:do { /system/scheduler/remove [find where name="awg31-boot" or name="awg31-continue"] } on-error={}
+:if ([:len [/routing/bgp/connection/find name="awg31"]] > 0) do={ :put "BGP: connection awg31 removed" }
 /routing/bgp/connection/remove [find name="awg31"]
 /routing/bgp/instance/remove [find name="awg31"]
 /routing/filter/rule/remove [find chain="awg31-in"]

@@ -18,13 +18,13 @@ FILES = ("install", "install-container", "router-setup", "uninstall", "check")
 PROBES = [
     # первые две — калибровка: заведомо верная и заведомо неверная
     ':put "x"',
-    '/interface/veth/set [find name="x"] no-such-field=1',
+    ":put (1 + ",
     '/interface/veth/set [find name="x"] gateway6=""',
     '/interface/veth/set [find name="x"] gateway6=::',
     '/interface/veth/set [find name="x"] !gateway6',
     '/interface/veth/unset [find name="x"] gateway6',
     '/no/such/menu/print',
-    ':put (1 + ',
+    '/interface/veth/set [find name="x"] no-such-field=1',
     '/ip/firewall/mangle/set [find comment="x"] !in-interface-list',
     '/ip/firewall/mangle/set [find comment="x"] in-interface-list=""',
     '/ip/firewall/mangle/unset [find comment="x"] in-interface-list',
@@ -33,8 +33,15 @@ PROBES = [
     ':local f do={}; $f 1 "a=\\"x\\" b"',
     ':local f do={}; $f "a=\\"x\\" b"',
     ':local f do={}; $f 1 "a x b"',
+    ':local f do={}; $f 1 "a \\"x\\" b"',
+    ':local f do={}; $f 1 ("a=\\"x\\" b")',
+    ':local f do={}; $f 1 "a=x b"',
+    ':local f do={}; :put [$f 1 "a=\\"x\\" b"]',
     ':put "[find name=\\"x\\"] b"',
 ]
+
+STR = r'"(?:[^"\\]|\\.)*"'
+PART = STR.join(("(?:", r"|\$\w+|\(\$\w+->\"\w+\"\))")).replace('\\"', '"')
 
 
 def balance(s):
@@ -80,7 +87,52 @@ def snippets():
                 continue
             seen.add(s)
             out.append((f"{name}.rsc:{no}", s))
+            # скрипты в строках (on-event, up-script, :parse): их RouterOS разберёт только при запуске
+            for m in re.finditer(rf"{STR}(?:\s*\.\s*{PART})*", s):
+                q = "".join(re.sub(r"\\(.)", r"\1", re.sub(r"\\[rn]", " ", x[1:-1])) if x[0] == '"' else "x" for x in re.findall(PART, m[0])).strip()
+                if re.match(r"(/(ip|ipv6|tool|interface|system|container|routing|file|log)/|:(local|global|if|do|put|delay|foreach|return) )[^ ]", q) and q not in seen:
+                    st, extra = balance(q)
+                    if not st and not extra:
+                        seen.add(q)
+                        out.append((f"{name}.rsc:{no} (строка)", q))
     return [("проба", p) for p in PROBES] + out
+
+
+def arguments():
+    """Команды с их параметрами: {"interface,veth,set": {"address", ...}}. Неверное имя параметра
+    RouterOS при разборе не замечает, оно всплывает только при выполнении."""
+    out = {}
+    for _, s in snippets()[len(PROBES):]:
+        for m in re.finditer(r"/([a-z0-9]+(?:[/-][a-z0-9-]+)*)(?= )", s):
+            if m.start() and s[m.start() - 1] not in " [{(;\t":
+                continue
+            args, depth, q, i, word = set(), 0, False, m.end(), ""
+            while i < len(s):
+                c = s[i]
+                if c == "\\":
+                    i += 2
+                    continue
+                if c == '"':
+                    q = not q
+                elif not q:
+                    if c in "[({":
+                        depth += 1
+                    elif c in "])}":
+                        depth -= 1
+                        if depth < 0:
+                            break
+                    elif c == ";" and not depth:
+                        break
+                    elif not depth and c == "=" and re.fullmatch(r"[a-z][a-z0-9.-]*", word):
+                        args.add(word)
+                    if not depth:
+                        if word == "where" and c == " ":
+                            break
+                        word = "" if c == " " else word + c
+                i += 1
+            if args and not m[1].endswith("/find"):
+                out.setdefault(m[1].replace("/", ","), set()).update(args)
+    return out
 
 
 # Каждая команда завёрнута в :if (false), поэтому не выполнится при любом исходе. Два способа узнать об
@@ -92,7 +144,7 @@ LOADER = """# Parses the commands of our scripts one by one; every command sits 
 :local num 0
 :local useA true
 :local useB true
-:put ("syntax test 2, RouterOS " . [/system/resource/get version])
+:put ("syntax test 3, RouterOS " . [/system/resource/get version])
 :for part from=1 to=@PARTS@ do={
   :local res [/tool/fetch url=("@BASE@/ros-syntax-" . $part . ".txt") output=user as-value]
   :local txt ($res->"data")
@@ -122,6 +174,28 @@ LOADER = """# Parses the commands of our scripts one by one; every command sits 
   }
 }
 /tool/fetch url="@BASE@/ros-probe.rsc" dst-path=ros-probe.rsc
+:local res2 [/tool/fetch url="@BASE@/ros-args.txt" output=user as-value]
+:local rest ($res2->"data")
+:local cut [:find $rest "\\n"]
+:local nargs 0
+:local miss 0
+:while ([:typeof $cut] = "num") do={
+  :local line [:pick $rest 0 $cut]
+  :set rest [:pick $rest ($cut + 1) [:len $rest]]
+  :local gap [:find $line " "]
+  :local where [:pick $line 0 $gap]
+  :local names ","
+  :do {
+    :foreach item in=[/console/inspect request=child path=[:toarray $where] as-value] do={ :set names ($names . ($item->"name") . ",") }
+  } on-error={ :put ("NO INSPECT " . $where) }
+  :foreach arg in=[:toarray [:pick $line ($gap + 1) [:len $line]]] do={
+    :set nargs ($nargs + 1)
+    :if ([:typeof [:find $names ("," . $arg . ",")]] != "num") do={ :set miss ($miss + 1); :put ("NO ARG " . $where . " " . $arg) }
+  }
+  :if ($where = "interface,veth,set") do={ :put ("veth: " . $names) }
+  :set cut [:find $rest "\\n"]
+}
+:put ("arguments " . $nargs . ", missing " . $miss . " (1 is a planted one)")
 :put ("tested " . $num . " of @TOTAL@, bad " . $bad . ", method A " . $useA . ", method B " . $useB)
 }
 """
@@ -149,6 +223,9 @@ def main():
         (out / f"ros-syntax-{n}.txt").write_text(p, encoding="utf-8")
     text = LOADER.replace("@PARTS@", str(len(parts))).replace("@BASE@", BASE).replace("@TOTAL@", str(len(items))).replace("@PROBES@", str(len(PROBES)))
     (out / "ros-syntax.rsc").write_text(text, encoding="utf-8")
+    args = arguments()
+    args.setdefault("interface,veth,set", set()).add("no-such-field")
+    (out / "ros-args.txt").write_text("".join(f"{k} {','.join(sorted(v))}\n" for k, v in sorted(args.items())), encoding="utf-8")
     # те же пробы для штатной проверки: /import ros-probe.rsc verbose=yes dry-run
     (out / "ros-probe.rsc").write_text("".join(f":if (false) do={{ {p} }}\n" for p in PROBES), encoding="utf-8")
     print(out, len(items), "команд,", len(parts), "частей")

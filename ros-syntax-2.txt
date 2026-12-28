@@ -1,4 +1,11 @@
+:local job "# awg31: finishes the installation after a reboot, then removes itself\r\n"
+:local job; :set job ($job . ":delay 30s\r\n:local total [:len [/system/package/find where name=\"container\"]]\r\n:local avail 0\r\n")
+:delay 30s  :local total [:len [/system/package/find where name="container"]]  :local avail 0
+:local avail; :local job; :set job ($job . ":do { :set avail [:len [/system/package/find where name=\"container\" available=yes]] } on-error={}\r\n")
+:local job; :set job ($job . ":local mode false\r\n:do { :set mode ([:tostr [/system/device-mode/get container]] = \"true\") } on-error={}\r\n")
+:local mode false  :do { :set mode ([:tostr [/system/device-mode/get container]] = "true") } on-error={}
 :local job; :set job ($job . ":local task [/system/scheduler/find name=\"awg31-continue\"]\r\n")
+:local task [/system/scheduler/find name="awg31-continue"]
 :local job; :local mode; :set job ($job . ":if (!\$mode) do={ :log warning \"awg31: container mode is off. Run /system/device-mode/update container=yes and press the button; the installation will go on after the reboot\" } else={\r\n")
 :local avail; :local job; :local self; :local task; :local total; :set job ($job . "  :if (\$total > \$avail) do={\r\n    /system/scheduler/remove \$task\r\n    :log info \"awg31: installing\"\r\n    /import file-name=" . $self . "\r\n    :log warning \"awg31: installed. The address and the token: /log/print where message~\\\"SETUP TOKEN\\\"\"\r\n  } else={\r\n")
 :local job; :local task; :set job ($job . "    :if ([/system/scheduler/get \$task comment] = \"awg31: package requested\") do={\r\n      /system/scheduler/remove \$task\r\n      :log error \"awg31: the container package did not install. Install it by hand (System - Packages) and run install.rsc again\"\r\n    } else={\r\n")
@@ -7,6 +14,7 @@
 :do { /system/script/remove [find name="awg31-continue"] } on-error={}
 :local job; /system/script/add name="awg31-continue" source=$job comment="awg31: finishes the installation after a reboot"
 /system/scheduler/add name="awg31-continue" start-time=startup on-event="/system/script/run awg31-continue" comment="awg31: finishes the installation after a reboot"
+/system/script/run awg31-continue
 :local mode; :if (!$mode) do={}
 :put " The router asks to confirm container mode. Within 5 minutes press its reset or mode button"
 :put " briefly, or unplug it for a few seconds (CHR: power the VM off and on). It will reboot and the"
@@ -198,6 +206,7 @@
 :local v5 false
 :local arch; :if ($arch = "arm") do={}
 :local swp [:parse ":return [/interface/ethernet/switch/print as-value]"]
+:return [/interface/ethernet/switch/print as-value]
 :local swp; :local v5; :if ([:typeof [:find [:tostr [$swp]] "EN7562"]] = "num") do={ :set v5 true }
 :local AWG31ARMV5; :local v5; :if ([:typeof $AWG31ARMV5] = "bool") do={ :set v5 $AWG31ARMV5 }
 :local v5; :if ($v5) do={}
@@ -349,19 +358,6 @@
 :local self; :if ([:len [/file/find name=$self]] > 0) do={}
 :local boot; :if ($boot = "yes") do={}
 :local self; /system/scheduler/add name="awg31-boot" start-time=startup comment="awg31: puts the image back into RAM after a reboot" on-event=(":global AWG31UPGRADE true; :global AWG31DISK \"ram\"; :local n 0; :local ok false; :while (!\$ok && (\$n < 20)) do={ :delay 30s; :set n (\$n + 1); :do { /import file-name=" . $self . "; :set ok true } on-error={ :log warning \"awg31: the image is not back yet, will try again\" } }; :global AWG31UPGRADE; :set AWG31UPGRADE")
+:global AWG31UPGRADE true; :global AWG31DISK "ram"; :local n 0; :local ok false; :while (!$ok && ($n < 20)) do={ :delay 30s; :set n ($n + 1); :do { /import file-name=x; :set ok true } on-error={ :log warning "awg31: the image is not back yet, will try again" } }; :global AWG31UPGRADE; :set AWG31UPGRADE
 :put "+ scheduler awg31-boot: the image comes back by itself after a reboot"
 :put "WARNING: could not save awg31-install.rsc: after a reboot run the installation again"
-:local tokensBefore [:len [/log/find where message~"SETUP TOKEN"]]
-:local privOK; :local wantPriv; :if ($wantPriv && !$privOK) do={}
-:local rosv; :put ("RouterOS " . $rosv . " has no privileged mode for containers (7.24+): the container runs unprivileged")
-:local cname; :local privOK; :local wantPriv; :if ($wantPriv && $privOK && ([:len [/container/find name=$cname]] > 0)) do={}
-:local isPriv ""
-:local cname; :foreach r in=[/container/print as-value where name=$cname] do={}
-:local isPriv; :local r; :if ([:typeof ($r->"privileged")] != "nil") do={ :set isPriv [:tostr ($r->"privileged")] }
-:local isPriv; :if (($isPriv != "true") && ($isPriv != "yes")) do={}
-:local cname; :local cstate; :if ([$cstate $cname] = "running") do={}
-:put "stopping the container to switch it to privileged mode ..."
-:local cname; :local cstate; :local w; :while (([$cstate $cname] != "stopped") && ($w < 30)) do={ :delay 2s; :set w ($w + 1) }
-:local cname; :local setPriv [:parse ("/container/set " . $cname . " privileged=yes")]
-:local setPriv; $setPriv
-:local cname; :put ("+ container " . $cname . ": privileged=yes")
