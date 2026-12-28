@@ -150,7 +150,7 @@ def test_custom_and_remove():
     r.add("/ip/firewall/address-list", {"list": "vpn-sites-dev", "address": "192.168.88.20", "comment": "awg31 device"})
     assert "https://10.99.0.2:9443" in out
     # повторный запуск помнит имена; удаление находит всё
-    r.run(RUN["install"], ["3", "y", "n"])
+    r.run(RUN["install"], ["3", "y", "1"])
     for m in FW + ["/container", "/container/envs", "/container/mounts", "/interface/veth", "/routing/table", "/tool/netwatch", "/system/scheduler", "/system/script", "/disk"]:
         eq([{k: v for k, v in x.items() if k != "connection-mark"} for x in r.t[m]], before[m], m)
     eq(len(r.rows("/ip/firewall/address-list", list="vpn-sites")), 1, "свои записи списка")
@@ -229,6 +229,56 @@ def test_router_setup_is_verified():
     assert "cannot check the checksum" in r.run(RUN["install"], ["", ""]) and comments(r)
 
 
+def state(r):
+    """Все таблицы роутера без служебных номеров и журнала."""
+    return {m: sorted(repr(sorted((k, text(v)) for k, v in row.items() if k != ".id" and text(v) not in ("", "false", "none"))) for row in rows)
+            for m, rows in r.t.items() if m not in ("/log", "/system/script/environment")}
+
+
+def console(r):
+    """То, что добавляют команды со страницы «RouterOS» и сама консоль."""
+    r.run('/user/group/add name=awg31 policy=read,write,api,rest-api; /user/add name=awg31 group=awg31; /certificate/add name=awg31-www; '
+          '/ip/service/set [find name=www-ssl] certificate=awg31-www address=192.168.253.2/32 disabled=no; '
+          '/ip/dns/static/add name=youtube.com type=FWD forward-to=192.168.253.2 comment="awg31 dns"; '
+          '/ip/firewall/address-list/add list=awg31 address=8.8.8.8; /ip/firewall/address-list/add list=awg31-dev address=192.168.88.10 comment="awg31 device"')
+
+
+def test_remove_leaves_no_traces():
+    """Полное удаление: роутер такой же, как до установки."""
+    r = router()
+    r.put_file("check.rsc", "# my own script")
+    r.t["/interface/list"].clear()  # WAN и LAN создаст установка
+    before = state(r)
+    r.run(RUN["install"], ["", ""])
+    console(r)
+    r.put_file("uninstall.rsc", RUN["uninstall"])
+    fails(r, RUN["install"], "Nothing was changed", ["3", "y", "2", "delete"])
+    assert comments(r)
+    out = r.run(RUN["install"], ["3", "y", "2", "DELETE"])
+    assert "removed completely" in out and "check.rsc is not ours" in out, out
+    after = state(r)
+    eq({k: v for k, v in after.items() if v != before[k]}, {k: v for k, v in before.items() if v != after[k]}, "следы")
+    eq([v["name"] for v in r.t["/system/script/environment"] if v["name"].startswith("AWG31")], [])
+
+
+def test_remove_keeps_what_others_use():
+    """Чужая маркировка и чужое правило со списком: fasttrack и наша запись в списке остаются, об этом сказано."""
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    r.run('/ip/firewall/mangle/add chain=forward action=mark-connection new-connection-mark=x comment="mine"; '
+          '/interface/list/member/remove [find list="WAN"]; /interface/list/member/add list="WAN" interface="ether1" comment="awg31: default route interface"; '
+          '/ip/firewall/nat/add chain=srcnat action=masquerade out-interface-list="WAN" comment="mine"')
+    out = r.run(":global AWG31PURGE true\n" + RUN["uninstall"])
+    assert "fasttrack rule" in out and "interface list WAN" in out, out
+    assert r.rows("/interface/list/member", list="WAN")
+    # без AWG31PURGE записи FWD всё равно уходят: контейнера, на который они ведут, больше нет
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    console(r)
+    r.run(RUN["install"], ["3", "y", "1"])
+    eq((r.t["/ip/dns/static"], len(r.t["/user"])), ([], 1))
+
+
 def test_ram():
     """Образ в оперативной памяти: после перезагрузки возвращается сам, данные на флеше."""
     r = router(hdd=20, flash=True)
@@ -243,7 +293,7 @@ def test_ram():
     eq((c["state"], c["lost"], c["root-dir"]), ("running", False, "awg31ram/awg31/root"))
     eq(sorted(m["src"] for m in r.t["/container/mounts"]), ["awg31ram/cache", "flash/awg31/data"])
     eq(len(comments(r)), len(set((x) for x in enumerate(comments(r)))))
-    r.run(RUN["install"], ["3", "y", "y"])
+    r.run(RUN["install"], ["3", "y", "2", "DELETE"])
     eq(r.t["/system/scheduler"], [])
 
 
@@ -319,7 +369,7 @@ def test_home_dns():
     r.run(RUN["install"], ["2", "8", "1", "", ""])
     eq((dns_rules(r), r.rows("/tool/netwatch", comment="awg31_homedns"), [x for x in r.t["/ip/firewall/filter"] if "dns_" in text(x["comment"])]), ([], [], []), "выключили в меню")
     r.run(RUN["install"], ["2", "8", "2", "", ""])
-    r.run(RUN["install"], ["3", "y", "n"])
+    r.run(RUN["install"], ["3", "y", "1"])
     eq((comments(r), r.rows("/tool/netwatch")), ([], []), "после удаления")
     same()
 
@@ -370,7 +420,7 @@ def test_firewall_api():
     assert f.index("awg31_api") < f.index("mine")
     r.add("/routing/rule", {"action": "lookup", "table": "awg31-bgp", "comment": "awg31_bgp"})
     r.add("/routing/bgp/connection", {"name": "awg31"})
-    r.run(RUN["install"], ["3", "y", "n"])
+    r.run(RUN["install"], ["3", "y", "1"])
     eq((r.t["/routing/rule"], r.t["/routing/bgp/connection"], comments(r)), ([], [], []))
 
 

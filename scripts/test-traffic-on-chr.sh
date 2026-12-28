@@ -55,7 +55,20 @@ see() { # название ожидаемый-адрес: ждём до 40 с, �
     if [ "$got" = "$2" ]; then echo "OK   $1: $got"; else echo "FAIL $1: $got вместо $2"; fail=1; fi
 }
 con() { ip netns exec client python3 scripts/traffic-api.py "$@"; }
+# Настройки роутера и всё, чего нет в export: пользователи, сертификаты, файлы, диски, списки, переменные
+snap() {
+    ros '/export show-sensitive terse' | tr -d '\r' | grep -v '^#' >"$1"
+    ros ':foreach i in=[/user/find] do={ :put ("user " . [/user/get $i name]) }; :foreach i in=[/user/group/find] do={ :put ("group " . [/user/group/get $i name]) }; :foreach i in=[/certificate/find] do={ :put ("cert " . [/certificate/get $i name]) }; :foreach i in=[/file/find] do={ :put ("file " . [/file/get $i name]) }; :foreach i in=[/system/script/environment/find] do={ :put ("env " . [/system/script/environment/get $i name]) }; :foreach i in=[/disk/find] do={ :put ("disk " . [/disk/get $i slot]) }; :foreach i in=[/ip/firewall/address-list/find] do={ :put ("list " . [/ip/firewall/address-list/get $i list]) }' | tr -d '\r' | sort >>"$1"
+}
+traces() { # название файл-до: удалить всё и сравнить
+    put routeros/uninstall.rsc uninstall.rsc; T=300 ros ':global AWG31PURGE true; /import uninstall.rsc' >"$W/un.txt" 2>&1 || true
+    snap "$W/after"
+    if diff "$2" "$W/after" >"$W/diff.txt" && grep -q 'removed completely' "$W/un.txt"; then echo "OK   $1: следов нет"; else echo "FAIL $1"; cat "$W/diff.txt"; tail -25 "$W/un.txt"; fail=1; fi
+}
 see "до установки" $DIRECT
+# стандартное правило, которому установка добавляет условие
+ros '/ip/firewall/filter/add chain=forward action=fasttrack-connection connection-state=established,related comment="defconf: fasttrack"'
+snap "$W/clean"
 V=$(tr -d ' \n' < VERSION); put "$TAR" "awg31-$V-linux-amd64.tar"; for f in install-container check; do put routeros/$f.rsc $f.rsc; done
 # образа с таким тегом в реестре нет: установка останавливается, ничего не изменив
 sed "s/$V/9.9.9/g" routeros/install-container.rsc >"$W/ic.rsc"; put "$W/ic.rsc" ic.rsc
@@ -122,5 +135,12 @@ ros '/container/shell awg31 cmd="ip rule show"' || true
 ros '/import check.rsc' | grep -v 'SEQ\|sent=\|status:\|code:\|downl\|durat\|^ *0 192' || true
 ros '/log/print where topics~"container"' >"$W/log.txt" || true
 if grep -q 'RouterOS 400' "$W/log.txt"; then echo "FAIL роутер отверг запрос консоли"; fail=1; fi
+ros '/file/remove [find where name="ic.rsc" or name="bad.rsc"]' || true # файлы самого теста
+traces "полное удаление" "$W/clean"
+# роутер без списков WAN и LAN: их создаёт установка
+ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN]; /interface/list/remove [find name=LAN]; /ip/firewall/nat/remove [find]; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface=ether1' || true
+snap "$W/clean2"; put "$TAR" "awg31-$V-linux-amd64.tar"; put routeros/install-container.rsc install-container.rsc
+T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
+if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление со списками WAN и LAN" "$W/clean2"; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi
 [ "$fail" = 0 ] || { tail -40 "$W/log.txt" | cut -c1-200; exit 1; }
 echo "все проверки трафика пройдены"

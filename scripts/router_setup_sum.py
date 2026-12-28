@@ -2,6 +2,7 @@
 """Контрольная сумма router-setup.rsc в install-container.rsc: роутер сверяет с ней скрипт, который отдал
 контейнер, и только потом выполняет. Сумма считается от того, что попадает в образ, то есть без
 строк-комментариев (scripts/slim-static.sh).   usage: router_setup_sum.py [--write]"""
+import functools
 import hashlib
 import re
 import subprocess
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LINE = re.compile(r':local rsum "([0-9a-f]*)"')
 
 
+@functools.lru_cache
 def slim():
     """Скрипт таким, каким его соберёт Dockerfile."""
     with tempfile.TemporaryDirectory() as t:

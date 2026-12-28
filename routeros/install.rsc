@@ -559,9 +559,18 @@
 :if ($act = "remove") do={
   :local c [$ask " Remove the container and its rules from the router? [y/N]: "]
   :if (($c = "y") || ($c = "Y") || ($c = "yes")) do={
-    :local p [$ask " Also delete profiles, settings and the whole address list? [y/N]: "]
+    :put ""
+    :put " Tunnels, keys and settings:"
+    :put "   1  keep: a new installation will find them"
+    :put "   2  delete everything and leave no traces on the router"
+    :local p [$ask " Choice [1]: "]
+    :if (($p != "") && ($p != "1") && ($p != "2")) do={ :error "Unknown answer. Nothing was changed" }
+    :if ($p = "2") do={
+      :put " Tunnels, keys and the console password cannot be restored after that."
+      :if ([$ask " Type DELETE to confirm: "] != "DELETE") do={ :error "Not confirmed. Nothing was changed" }
+    }
     :if (![$grab $src "uninstall.rsc" "awg31-uninstall.rsc"]) do={ :error "could not download uninstall.rsc: check the internet connection or upload it to Files as awg31-uninstall.rsc" }
-    :global AWG31PURGE (($p = "y") || ($p = "Y") || ($p = "yes"))
+    :global AWG31PURGE ($p = "2")
     :global AWG31NAME ($s->"name")
     :global AWG31TABLE ($s->"table")
     :global AWG31PREFIX ($s->"prefix")

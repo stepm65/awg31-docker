@@ -6,6 +6,7 @@
 хранит таблицы роутера и отвечает на вопросы меню. Необъявленная переменная, неизвестное меню или
 незнакомое свойство — ошибка. Он не доказывает, что RouterOS примет команду, но ловит ошибки логики.
 """
+import functools
 import hashlib
 import json
 import ipaddress
@@ -352,7 +353,12 @@ PROPS = {
     "/system/scheduler": "name start-time on-event comment",
     "/system/package": "name available",
     "/log": "message",
-    "/ip/service": "name disabled",
+    "/ip/service": "name disabled certificate address",
+    "/ip/dns/static": "name type forward-to comment",
+    "/ip/firewall/raw": "action in-interface-list out-interface-list",
+    "/user": "name group",
+    "/user/group": "name policy",
+    "/certificate": "name",
 }
 FW = "chain action src-address dst-address src-address-list in-interface in-interface-list out-interface-list connection-mark connection-state " \
      "dst-address-type dst-address-list new-connection-mark new-routing-mark passthrough comment protocol dst-port to-addresses " \
@@ -360,6 +366,12 @@ FW = "chain action src-address dst-address src-address-list in-interface in-inte
 for _f in ("ip", "ipv6"):
     for _t in ("mangle", "nat", "filter"):
         PROPS[f"/{_f}/firewall/{_t}"] = FW
+
+
+@functools.lru_cache(maxsize=None)
+def parse(src):
+    """Разбор файла; одни и те же скрипты выполняются в тестах десятки раз."""
+    return P(src).block()
 
 
 class Router:
@@ -382,6 +394,9 @@ class Router:
             "/system/resource": {"version": ros, "architecture-name": arch, "board-name": "TestBoard", "free-memory": ram << 20, "free-hdd-space": hdd << 20},
             "/system/clock": {"time-zone-name": "Asia/Novosibirsk", "gmt-offset": 25200},
             "/ipv6/settings": {"disable-ipv6": not v6, "forward": True},
+            "/ip/neighbor/discovery-settings": {"discover-interface-list": "static"},
+            "/tool/mac-server": {"allowed-interface-list": "all"},
+            "/tool/mac-server/mac-winbox": {"allowed-interface-list": "all"},
             "/ip/dns": {"servers": [ipaddress.IPv4Address("8.8.8.8"), ipaddress.IPv4Address("77.88.8.8")], "use-doh-server": "", "allow-remote-requests": True},
         }
         self.add("/ip/address", {"address": "192.168.88.1/24", "interface": "bridge", "disabled": False})
@@ -439,7 +454,7 @@ class Router:
         """whole — /system/script, планировщик, Netwatch: одна область видимости на весь текст. У импорта
         и терминала каждая команда верхнего уровня — сама по себе."""
         scope = Scope()
-        for _, cmd, raw in P(src).block():
+        for _, cmd, raw in parse(src):
             code = re.sub(r'"(?:\\.|[^"\\])*"', '""', "\n".join(l for l in raw.split("\n") if not l.lstrip().startswith("#")))
             if not self.pkg and re.search(r"/container/|/interface/veth", code):
                 raise RscError("syntax error: bad command name container")
@@ -948,5 +963,7 @@ class Interp:
         x, y = int(a), int(b)
         if op in ("<", ">", "<=", ">="):
             return {"<": x < y, ">": x > y, "<=": x <= y, ">=": x >= y}[op]
-        res = {"+": x + y, "-": x - y, "*": x * y, "/": x // y if y else 0, "&": x & y, "|": x | y, "<<": x << y, ">>": x >> y}[op]
+        # только нужное действие: «адрес << маска» — это число на полгигабайта
+        res = {"+": lambda: x + y, "-": lambda: x - y, "*": lambda: x * y, "/": lambda: x // y if y else 0,
+               "&": lambda: x & y, "|": lambda: x | y, "<<": lambda: x << y, ">>": lambda: x >> y}[op]()
         return ipaddress.IPv4Address(res & 0xFFFFFFFF) if ip else res
