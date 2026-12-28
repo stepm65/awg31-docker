@@ -22,5 +22,7 @@ for p in "${PLATFORMS[@]}"; do
     file=Dockerfile; [ "$p" = linux/arm/v5 ] && file=Dockerfile.armv5
     docker buildx build --platform "$p" -f "$file" --build-arg VERSION="$VERSION" \
         -t "awg31:${VERSION}" --output "type=docker,dest=${out},compression=gzip,compression-level=9,force-compression=true" .
+    # плотнее, чем умеет buildx: примерно на 6 % меньше при том же содержимом
+    if command -v libdeflate-gzip >/dev/null; then python3 scripts/repack-tar.py "$out"; else echo "нет libdeflate-gzip (пакет libdeflate-tools): архив останется больше" >&2; fi
 done
 (cd dist && sha256sum awg31-"${VERSION}"-*.tar > SHA256SUMS && cat SHA256SUMS)
