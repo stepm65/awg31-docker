@@ -221,7 +221,7 @@ if names | grep -q 'names 11601'; then echo "OK   свои имена на ро�
 con wait; con setup "$(grep -oE '[0-9a-f]{32}' "$W/m4.txt" | tail -1)"; con profile vps "$W/vps.conf"; link; nap 3; con router chr-test-rest; con device
 if [ "$(con list)" = vpn-sites ]; then echo "OK   контейнер знает свой список"; else echo "FAIL список: $(con list)"; fail=1; fi
 see "свои имена, ничего не выбрано" $DIRECT
-con rules "PROXY 11.22.33.0/24"; see "свои имена: адрес попал в список vpn-sites" $VPN
+con scenario pick; con rules "PROXY 11.22.33.0/24"; see "свои имена: адрес попал в список vpn-sites" $VPN
 con rules ""; see "свои имена: адрес ушёл" $DIRECT
 con device vpn; see "свои имена: устройство через VPN" $VPN
 con undo off; menu "$W/m5.txt" 1 ""
