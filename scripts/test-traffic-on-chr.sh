@@ -142,6 +142,8 @@ docker pause vps2 >/dev/null; see "второй пропал: возврат н�
 con nogroup; see "группы нет, основной — первый" $VPN
 
 echo "--- меню: список изменений и автоотмена"
+# без пароля вход в терминал сначала просит его задать
+ros '/user/set admin password=chr-test-only' || true; PW=chr-test-only
 menu() { # файл ответ ...: обновление через меню из того же архива
     local out=$1; shift
     put routeros/install.rsc install.rsc; put routeros/install-container.rsc awg31-install.rsc; put routeros/plan.rsc awg31-plan.rsc
@@ -202,7 +204,6 @@ traces "полное удаление" "$W/clean"
 # роутер без списков WAN и LAN: их создаёт установка
 ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN]; /interface/list/remove [find name=LAN]; /ip/firewall/nat/remove [find]; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface=ether1' || true
 # с пустым паролем RouterOS в терминале первым делом просит его сменить, а меню нужен терминал
-ros '/user/set admin password=chr-test-only' || true; PW=chr-test-only
 snap "$W/clean2"; put "$TAR" "awg31-$V-linux-$arch.tar"; put routeros/install-container.rsc install-container.rsc
 T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
 if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление через меню, со списками WAN и LAN" "$W/clean2" menu; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi
