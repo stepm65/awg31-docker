@@ -58,16 +58,17 @@ boot() {
 }
 O=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o PubkeyAuthentication=no)
 PW='' # пароль admin; у нового CHR пустой
-# код 5 — вход не принят, команда не выполнялась. После полного удаления RouterOS изредка отвечает так
-# на верный пароль: повторяем и говорим об этом
-again() {
-    local rc=0 i; for i in 1 2 3 4; do
-        rc=0; "$@" </dev/null || rc=$?
-        [ $rc = 5 ] || return $rc; echo "вход не принят, попытка $i" >&2; sleep 3
-    done; return $rc
+ros() { timeout "$((${T:-120} * SLOW))" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
+put() { timeout $((120 * SLOW)) sshpass -p "$PW" scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
+# Меню нужен терминал, а в нём RouterOS с пустым паролем первым делом просит его задать. Постоянно держать
+# пароль нельзя: после десятка входов подряд RouterOS какое-то время отвергает и верный.
+terminal() { # ответы меню
+    local rc=0
+    ros '/user/set admin password=chr-test-only'; PW=chr-test-only
+    python3 scripts/chr-menu.py "$PORT" "$PW" "$@" || rc=$?
+    ros '/user/set admin password=""'; PW=''
+    return $rc
 }
-ros() { again timeout "$((${T:-120} * SLOW))" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@"; }
-put() { again timeout $((120 * SLOW)) sshpass -p "$PW" scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
 wait_up() { for _ in $(seq $((60 * SLOW))); do ros ':put up' 2>/dev/null | grep -q up && return 0; sleep 3; done; echo "RouterOS не ответил" >&2; tail -c 2000 "$W/serial.log" >&2 || true; exit 1; }
 boot; wait_up; put "$(ls "$W"/container-*.npk | head -1)" container.npk; ros '/system/reboot' || true; nap 15; wait_up
 T=$((SLOW > 1 ? 5 : 8)) ros '/system/device-mode/update container=yes' >/dev/null || true; kill -9 "$qemu"; sleep 1; boot; wait_up
@@ -89,7 +90,7 @@ snap() {
 traces() { # название файл-до [menu]: удалить всё (командой или через меню) и сравнить
     if [ "${3:-}" = menu ]; then
         put routeros/install.rsc install.rsc; put routeros/uninstall.rsc awg31-uninstall.rsc
-        python3 scripts/chr-menu.py "$PORT" "$PW" 3 y 2 DELETE >"$W/un.txt" 2>&1 || true
+        terminal 3 y 2 DELETE >"$W/un.txt" 2>&1 || true
     else
         put routeros/uninstall.rsc uninstall.rsc; T=300 ros ':global AWG31PURGE true; /import uninstall.rsc' >"$W/un.txt" 2>&1 || true
     fi
@@ -150,12 +151,10 @@ docker pause vps2 >/dev/null; see "второй пропал: возврат н�
 con nogroup; see "группы нет, основной — первый" $VPN
 
 echo "--- меню: список изменений и автоотмена"
-# без пароля вход в терминал сначала просит его задать
-ros '/user/set admin password=chr-test-only' || true; PW=chr-test-only
 menu() { # файл ответ ...: обновление через меню из того же архива
     local out=$1; shift
     put routeros/install.rsc install.rsc; put routeros/install-container.rsc awg31-install.rsc; put routeros/plan.rsc awg31-plan.rsc
-    MENU_PRE=":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; :global AWG31KEEPTAR true" python3 scripts/chr-menu.py "$PORT" "$PW" "$@" >"$out" 2>&1 || { echo "FAIL меню"; tail -30 "$out"; fail=1; }
+    MENU_PRE=":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; :global AWG31KEEPTAR true" terminal "$@" >"$out" 2>&1 || { echo "FAIL меню"; tail -30 "$out"; fail=1; }
 }
 left() { ros ':put ("left " . ([:len [/system/script/find where name="awg31-undo" or name="awg31-rules-on"]] + [:len [/system/scheduler/find name="awg31-undo"]] + [:len [/file/find name="awg31-plan.rsc"]]))' | tr -d '\r'; }
 [ "$(ros ":put [:len [/file/find name=\"awg31-$V-linux-$arch.tar\"]]" | tr -d '\r')" = 1 ] || put "$TAR" "awg31-$V-linux-$arch.tar"
@@ -214,6 +213,5 @@ ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN
 snap "$W/clean2"; put "$TAR" "awg31-$V-linux-$arch.tar"; put routeros/install-container.rsc install-container.rsc
 T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
 if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление через меню, со списками WAN и LAN" "$W/clean2" menu; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi
-ros '/log/print where message~"login failure"' | tail -5
 [ "$fail" = 0 ] || { tail -40 "$W/log.txt" | cut -c1-200; exit 1; }
 echo "все проверки трафика пройдены"
