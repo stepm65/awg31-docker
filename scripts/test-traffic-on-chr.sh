@@ -100,8 +100,11 @@ leak() { # название: 25 с запросов; сайт не должен 
 }
 docker pause vps >/dev/null; leak "сервер VPN не отвечает"; docker unpause vps >/dev/null; see "сервер вернулся" $VPN
 con down; leak "туннель выключен"; con up; see "туннель включён" $VPN
-con traffic >"$W/u0.txt"; T=300 ros '/container/stop [find name="awg31"]'; sleep 12
-ros '/log/print where topics~"container"' >"$W/stop.txt" || true
+# расход считается раз в минуту: ждём, пока появится
+for _ in $(seq 40); do get >/dev/null; con traffic >"$W/u0.txt"; grep -q '^0 ' "$W/u0.txt" || break; sleep 3; done
+T=300 ros '/container/stop [find name="awg31"]'; sleep 12
+# только последняя остановка: раньше в журнале есть и остановка 0.14.1, где PID 1 сигнал не ловил
+ros '/log/print where topics~"container"' | tac | sed '/\*\*\* stop/q' >"$W/stop.txt" || true
 if grep -q 'shutdown signal received' "$W/stop.txt" && grep -qE 'awg31: .* stopped' "$W/stop.txt" && ! grep -q 'not caught' "$W/stop.txt"; then echo "OK   контейнер остановился сам"; else echo "FAIL остановка контейнера"; tail -12 "$W/stop.txt" | cut -c1-180; fail=1; fi
  leak "контейнер остановлен"
 ros '/container/start [find name="awg31"]'
