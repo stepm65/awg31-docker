@@ -1,7 +1,7 @@
 # ============================================================================
 #  check.rsc — проверка установки awg31 на роутере. Только читает настройки, ничего не меняет.
 #
-#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
+#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
 #
 #  Строки: [ OK ] всё хорошо, [FAIL] не работает (справа — что сделать), [WARN] стоит посмотреть,
 #  [ -- ] сведения, [ ?? ] роутер не ответил на вопрос (другая версия RouterOS).
@@ -44,8 +44,8 @@
 :global AWG31HOMEDNS
 :local home "off"
 :if ([:typeof $AWG31HOMEDNS] = "str") do={ :if ($AWG31HOMEDNS = "router") do={ :set home "router" } }
-:local ver "0.15.1"
-:local image "ghcr.io/stepm65/awg31-docker:0.15.1"
+:local ver "0.16.0"
+:local image "ghcr.io/stepm65/awg31-docker:0.16.0"
 :local fail 0
 :local warn 0
 :local skip 0
@@ -80,6 +80,19 @@
     :set fail ($fail + 1)
   }
 } on-error={ :put "[ ?? ]  container state"; :set skip ($skip + 1) }
+
+# --- Автоотмена после установки ---
+:do {
+  :if ([:len [/system/script/find name="awg31-rules-on"]] > 0) do={
+    :if ([:len [/system/scheduler/find name="awg31-undo"]] > 0) do={
+      :put "[WARN]  the installation menu waits for your answer: without it the rules of awg31 will be turned off"
+      :set warn ($warn + 1)
+    } else={
+      :put "[FAIL]  the rules of awg31 were turned off after the installation, nobody answered -> /system/script/run awg31-rules-on"
+      :set fail ($fail + 1)
+    }
+  }
+} on-error={ :put "[ ?? ]  undo after the installation"; :set skip ($skip + 1) }
 
 # --- Адрес контейнера ---
 :local ip ""

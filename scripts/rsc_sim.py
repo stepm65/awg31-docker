@@ -234,6 +234,8 @@ class P:
         if self.peek() == "!":
             self.i += 1
             return ("not", self.unary())
+        if self.peek() == "{":
+            return self.array()
         if self.peek() in '"$([':
             return self.primary()
         m = re.compile(r"\d+(?:\.\d+){3}|[\w-]+").match(self.s, self.i)
@@ -329,10 +331,10 @@ PROPS = {
     "/ipv6/address": "address interface advertise dynamic",
     "/interface/veth": "name address gateway gateway6",
     "/interface/list": "name",
-    "/interface/list/member": "list interface comment",
+    "/interface/list/member": "list interface comment disabled",
     "/interface": "name",
     "/routing/table": "name fib",
-    "/routing/rule": "action table interface comment",
+    "/routing/rule": "action table interface comment disabled",
     "/routing/bgp/instance": "name as router-id routing-table",
     "/routing/bgp/connection": "name instance remote.address remote.as local.role input.filter",
     "/routing/filter/rule": "chain rule",
@@ -345,16 +347,16 @@ PROPS = {
     "/tool/netwatch": "type host port interval disabled comment up-script down-script",
     "/container/envs": "list key value",
     "/container/mounts": "list src dst",
-    "/container": "name file remote-image interface root-dir envlists mountlists hostname dns start-on-boot logging privileged",
+    "/container": "name file remote-image interface root-dir envlists mountlists hostname dns start-on-boot logging privileged tag",
     "/disk": "type tmpfs-max-size slot free",
     "/file": "name size contents",
     "/system/script": "name source comment",
     "/system/script/environment": "name value",
-    "/system/scheduler": "name start-time on-event comment",
+    "/system/scheduler": "name start-time interval on-event comment",
     "/system/package": "name available",
     "/log": "message",
     "/ip/service": "name disabled certificate address",
-    "/ip/dns/static": "name type forward-to comment",
+    "/ip/dns/static": "name type forward-to comment disabled",
     "/ip/firewall/raw": "action in-interface-list out-interface-list",
     "/user": "name group",
     "/user/group": "name policy",
@@ -386,6 +388,8 @@ class Router:
         self.registry_down, self.missing_tags = False, set()
         self.served = None  # что контейнер отдаёт вместо своего router-setup.rsc
         self.can_hash = True
+        self.plan = self.before = None
+        self.keep = "y"  # ответ на «Keep the changes?»; функция — чтобы успело что-то случиться
         self.veth_keeps_gw6 = False  # gateway6="" отвергнут: скрипт должен справиться через unset
         self.online = True
         self.reboots = 0
@@ -472,13 +476,18 @@ class Router:
             c["lost"] = c["root-dir"].startswith("awg31ram")
         try:
             for s in list(self.t["/system/scheduler"]):
-                if s["start-time"] == "startup":
+                if s.get("start-time") == "startup":
                     try:
                         self.script(s["on-event"], True)
                     except RscError as e:
                         self.add("/log", {"message": f"script error: {e}"})
         except Reboot:
             self.reboot()
+
+    def wait(self, limit="5m"):
+        """Проходит время: срабатывает планировщик с этим промежутком."""
+        for s in [x for x in self.t["/system/scheduler"] if text(x.get("interval")) == limit]:
+            self.script(s["on-event"], True)
 
     def vpn(self, up):
         self.vpn_up = up
@@ -533,7 +542,11 @@ class Router:
             f = self.file(name)
             if not f:
                 raise RscError(f"no such file {name}")
+            if name == "awg31-plan.rsc":  # запоминаем роутер таким, каким его видел план
+                self.before = {m: [dict(x) for x in rows] for m, rows in self.t.items()}
             self.script(f["contents"])
+            if name == "awg31-plan.rsc":
+                self.plan = self.g["AWG31PLANOUT"]
             return True, None
         if path == "/system/script/run":
             found = self.rows("/system/script", name=pos[0])
@@ -542,6 +555,10 @@ class Router:
             self.script(found[0]["source"], True)
             return True, None
         if path == "/terminal/ask":
+            if "Keep the changes?" in kw["prompt"]:  # отвечаем сами, если тест не решил иначе
+                a = self.keep() if callable(self.keep) else self.keep
+                self.asked.append((kw["prompt"], a))
+                return True, a
             if self.answers is None or not self.answers:
                 raise SimBug(f"вопрос без ответа: {kw['prompt']!r}\n" + "\n".join(self.out[-12:]))
             a = self.answers.pop(0)
@@ -898,7 +915,7 @@ class Interp:
             except ValueError:
                 return ()
         elif name == ":toarray":
-            return a if isinstance(a, list) else text(a).split(",")
+            return a if isinstance(a, list) else text(a).split(",") if text(a) else []
         elif name == ":find":
             i = text(a).find(text(p[1]), p[2] if len(p) > 2 else 0)
             return i if i >= 0 else ()

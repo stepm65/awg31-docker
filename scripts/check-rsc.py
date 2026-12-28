@@ -166,14 +166,16 @@ def main(argv):
         # на экран идёт всё, что в :put и в comment=; проверяем все литералы целиком: русский
         # текст в строках скриптов не нужен (комментарии # исключены выше)
         errs += ascii_strings(strings, name)
-        if os.path.basename(path) == "install.rsc":
-            errs += version(text, name)
+        if os.path.basename(path) in ("install.rsc", "plan.rsc"):
+            if os.path.basename(path) == "install.rsc":
+                errs += version(text, name)
             for ln, line in enumerate(code_lines(text), 1):
                 # без пакета container этих команд нет, и RouterOS не разобрал бы весь файл
                 if re.search(r"/container/|/interface/veth", re.sub(r'"(?:\\.|[^"\\])*"', '""', line)):
                     errs.append(f"{name}:{ln}: команда пакета container вне :parse")
-        if os.path.basename(path) == "check.rsc":
-            errs += version(text, name)
+        if os.path.basename(path) in ("check.rsc", "plan.rsc"):
+            if os.path.basename(path) == "check.rsc":
+                errs += version(text, name)
             code = "\n".join(code_lines(text))
             code = re.sub(r'"(?:\\.|[^"\\])*"', '""', code.replace('/system/script/environment/remove [find where name~"^AWG31"]', ""))
             errs += [f"{name}: проверка не должна ничего менять: {m}" for m in re.findall(r"/(?:add|set|remove|move|enable|disable|start|stop|update)\b[^\n]{0,40}", code)]

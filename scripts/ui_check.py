@@ -361,13 +361,25 @@ def backup(page, check, tmp):
     page.set_input_files("#bk-file", str(tmp / "copy.json"))
     page.wait_for_selector("#bk-rp")
     page.fill("#bk-rp", "wrong password")
-    page.fill("#bk-rme", PASSWORD)
     check.look(page, "копия восстановление", 1300)
     page.click("form:has(#bk-rp) button[type=submit]")
     page.wait_for_selector(".flash.error")
     page.fill("#bk-rp", "copy password 1")
-    page.click("form:has(#bk-rp) button[type=submit]")
-    until(page, "!document.querySelector('#bk-rp') && !S.busy", 40)
+    # после копии появились лишний туннель и другое правило: это видно до восстановления
+    page.evaluate("""conf => api('PUT', '/api/profiles/extra', { content: conf })
+      .then(() => api('GET', '/api/policy')).then(x => api('PUT', '/api/policy', { ...x.settings, rules: 'DIRECT later.example' }))""", CONF % ((base64.b64encode(bytes(range(32))).decode(),) * 2))
+    page.click("#bk-check")
+    page.wait_for_selector("#bk-plan")
+    text = page.inner_text("#bk-plan")
+    expect("Удалятся туннели: 1" in text and "extra. В копии его нет." in text and "Исчезнут: later.example." in text and "undefined" not in text and "{" not in text, "план копии: " + text)
+    check.look(page, "копия план", 1300)
+    page.fill("#bk-rme", "wrong password")
+    page.click("#bk-go")
+    page.wait_for_selector(".flash.error")
+    page.fill("#bk-rme", PASSWORD)
+    page.click("#bk-go")
+    page.wait_for_selector("#copies", timeout=40000)
+    until(page, "!S.busy", 40)
     expect(page.evaluate("api('GET','/api/status').then(x => x.profiles.length)") == 1, "профиль не восстановлен")
 
 
@@ -407,6 +419,37 @@ def copies(page, check):
     page.click("dialog[open] button[type=submit]")
     until(page, "!document.querySelector('dialog[open]') && !S.busy && document.querySelector('#copies li')?.innerText.includes('Перед возвратом к копии')", 40)
     expect(was and page.evaluate(rules) == was, "правила не вернулись")
+
+
+PLAN = {"created": "2026-12-20T03:15:00Z", "version": "0.14.1",
+        "tunnels": {"gone": ["vps-warsaw-2", LONG], "changed": [{"name": "vps-frankfurt-1", "was": "198.51.100.7:51820", "now": "203.0.113.10:51820"}, {"name": "vps-oslo-1"}],
+                    "added": ["vps-riga-1"], "same": [f"vps-{i}" for i in range(9)]},
+        "rules_was": "#@ YouTube | youtube\nPROXY geosite:iplist:youtube\n\n#@ Работа с очень длинным названием правила\nPROXY work.example\n\nDIRECT a.example\n",
+        "rules_now": "#@ YouTube | youtube\nPROXY@LV geosite:iplist:youtube\n\n#@ Spotify\nPROXY spotify.com\n", "count_was": 3, "count_now": 2,
+        "default_was": "direct", "default_now": "proxy", "enabled_was": True, "enabled_now": False,
+        "devices": {"was": 6, "now": 5, "gone": ["Телевизор в гостиной"], "added": [], "changed": ["Ноутбук"]}, "groups": {"was": 1, "now": 1, "gone": [], "added": [], "changed": []},
+        "changed": ["router", "schedule", "failover"], "same": ["lists", "bgp", "subs", "notify", "inbound"]}
+
+
+def plans(page, check, tmp, where, width):
+    """Списки изменений: из файла и из копии на роутере, со всеми видами строк."""
+    page.route("**/api/backup/plan", lambda x: x.fulfill(json=PLAN))
+    page.route("**/api/copies/*/plan", lambda x: x.fulfill(json=PLAN))
+    page.set_input_files("#bk-file", str(tmp / "copy.json"))
+    page.wait_for_selector("#bk-rp")
+    page.click("#bk-check")
+    page.wait_for_selector("#bk-plan")
+    text = page.inner_text("#bk-plan")
+    expect(page.locator("#bk-plan li").count() == 8 and "undefined" not in text and "{" not in text and "NaN" not in text, "план копии: " + text)
+    check.look(page, where + " план копии", width)
+    page.click(".form-actions .btn-secondary")
+    page.wait_for_selector("#copies li button")
+    page.click("#copies li:first-child button")
+    page.wait_for_selector("dialog[open] .wz-checks")
+    size = page.evaluate("(d => [d.offsetWidth, d.scrollWidth - d.clientWidth])(document.querySelector('dialog[open]'))")
+    expect(size[0] <= 560 and size[1] <= 0, f"окно копии: {size}")
+    check.look(page, where + " вернуть копию", width)
+    page.click("dialog[open] .btn-secondary")
 
 
 def transfer_file(tmp):
@@ -683,6 +726,7 @@ def main():
                         wizard_again(page, check, where, width)
                     if path == "/backup":
                         transfer(page, check, tmp, where, width)
+                        plans(page, check, tmp, where, width)
                     if path == "/profiles":
                         speed(page, check, where, width)
                     if path == "/monitor":

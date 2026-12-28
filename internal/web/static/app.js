@@ -112,8 +112,12 @@ const I18N = {
     ssTitle: "Кто сейчас вошёл", ssHint: "Сеанс живёт сутки. Незнакомый адрес завершите и смените пароль.", ssOthers: "Завершить остальные", ssEnd: "Завершить", ssHere: "Этот браузер", ssMobile: "Телефон или планшет", ssPC: "Компьютер", ssOther: "Другая программа",
     ssVia: "Через туннель {name}", ssIn: "вход {at}", ssSeen: "активность {ago}", ssEnded: "Сеанс завершён.", ssEndedAll: "Остальные сеансы завершены.", dayAt: "{day} в {time}",
     ntEv_login_new: "Вход с нового адреса", ntEv_login_brute: "Подбор пароля: 5 неверных попыток подряд",
+    rpT: "Что изменит копия", rpFile: "Файл {name}, сделан {at}, версия {v}. Пока ничего не изменено.", rpShow: "Показать, что изменится", rpGone: "Удалятся туннели: {n}", rpGoneT: "{l}. В копии их нет.", rpGone1: "{l}. В копии его нет.", rpChg: "Заменятся туннели: {n}", rpChgAddr: "{name}: другой адрес сервера, {now} вместо {was}.", rpChgKeys: "{name}: другие ключи или параметры.", rpAdd: "Добавятся туннели: {n}", rpSame: "Не изменятся туннели: {n}",
+    rpRules: "Правила: было {a}, станет {b}", rpRulesT: "Правила", rpDevs: "Устройства: было {a}, станет {b}", rpGroups: "Группы: было {a}, станет {b}", rpOut: "Исчезнут: {l}.", rpIn: "Появятся: {l}.", rpDiff: "Изменятся: {l}.", rpOrder: "Правила те же, порядок другой.", rpMore: "{l} и ещё {n}", rpRest: "Остальной трафик: {to}.", rpOn: "Маршрутизация по правилам включится.", rpOff: "Маршрутизация по правилам выключится.",
+    rpAlso: "Станут как в копии", rpNo: "Без изменений", rpNothing: "Копия совпадает с нынешними настройками", rpNothingT: "Возвращать нечего.", rp_tunnels: "туннели", rp_rules: "правила", rp_devices: "устройства", rp_groups: "группы", rp_lists: "списки и DNS", rp_bgp: "BGP-серверы", rp_schedule: "расписание", rp_subs: "подписки", rp_failover: "резервирование", rp_router: "подключение к роутеру", rp_notify: "уведомления", rp_inbound: "доступ из туннеля",
+    rpNote: "Нынешние туннели и настройки сохранятся в «Копиях перед изменениями»: оттуда их можно вернуть. Вход в консоль не меняется. На время замены VPN прервётся.", rpKeep: "Нынешние настройки сохранятся в этом же списке.", rpMe: "Подтверждает, что это вы.",
     cpTitle: "Копии перед изменениями", cpHint: "Контейнер сам запоминает настройки перед каждым сохранением. Хранятся последние 10, только на этом роутере.", cpNone: "Копий пока нет: первая появится перед следующим сохранением.", cpBack: "Вернуть", cpMeta: "правил {r}, туннелей {t}", cpMore: "Ещё копии: {n}",
-    cpAsk: "Вернуть эти настройки?", cpAskText: "Копия: {at}. Вернутся правила, туннели и остальные настройки, какими они были тогда. Нынешние сохранятся в этом же списке.", cpDone: "Настройки возвращены.",
+    cpAsk: "Вернуть эти настройки?", cpAskText: "Копия: {at}, {what}.", cpDone: "Настройки возвращены.",
     cp_rules: "Перед изменением правил", cp_lists: "Перед изменением списков и DNS", cp_router: "Перед изменением настроек RouterOS", cp_groups: "Перед изменением групп", cp_failover: "Перед изменением резервирования", cp_devices: "Перед изменением устройств", cp_notify: "Перед изменением уведомлений", cp_bgp: "Перед изменением BGP-серверов",
     cp_profile: "Перед изменением туннеля {name}", cp_profile_new: "Перед добавлением туннеля {name}", cp_profile_del: "Перед удалением туннеля {name}", cp_sub: "Перед изменением подписки {name}", cp_sub_del: "Перед удалением подписки {name}", cp_inbound: "Перед изменением доступа через туннель {name}",
     cp_restore: "Перед восстановлением из файла", cp_import: "Перед переносом с другого роутера", cp_rollback: "Перед возвратом к копии",
@@ -458,8 +462,12 @@ const I18N = {
     ssTitle: "Who is signed in", ssHint: "A session lasts 24 hours. End any address you do not know and change the password.", ssOthers: "End the others", ssEnd: "End", ssHere: "This browser", ssMobile: "Phone or tablet", ssPC: "Computer", ssOther: "Another program",
     ssVia: "Through tunnel {name}", ssIn: "signed in {at}", ssSeen: "active {ago}", ssEnded: "Session ended.", ssEndedAll: "The other sessions are ended.", dayAt: "{day} at {time}",
     ntEv_login_new: "Sign-in from a new address", ntEv_login_brute: "Password guessing: 5 wrong attempts in a row",
+    rpT: "What the backup will change", rpFile: "File {name}, created {at}, version {v}. Nothing has changed yet.", rpShow: "Show what will change", rpGone: "Tunnels to be deleted: {n}", rpGoneT: "{l}. The backup does not have them.", rpGone1: "{l}. The backup does not have it.", rpChg: "Tunnels to be replaced: {n}", rpChgAddr: "{name}: another server address, {now} instead of {was}.", rpChgKeys: "{name}: other keys or parameters.", rpAdd: "Tunnels to be added: {n}", rpSame: "Tunnels that stay the same: {n}",
+    rpRules: "Rules: {a} now, {b} after", rpRulesT: "Rules", rpDevs: "Devices: {a} now, {b} after", rpGroups: "Groups: {a} now, {b} after", rpOut: "Will disappear: {l}.", rpIn: "Will appear: {l}.", rpDiff: "Will change: {l}.", rpOrder: "The rules are the same, the order is different.", rpMore: "{l} and {n} more", rpRest: "Other traffic: {to}.", rpOn: "Routing by rules will be turned on.", rpOff: "Routing by rules will be turned off.",
+    rpAlso: "Will become as in the backup", rpNo: "No changes", rpNothing: "The backup matches the current settings", rpNothingT: "There is nothing to restore.", rp_tunnels: "tunnels", rp_rules: "rules", rp_devices: "devices", rp_groups: "groups", rp_lists: "lists and DNS", rp_bgp: "BGP servers", rp_schedule: "schedule", rp_subs: "subscriptions", rp_failover: "failover", rp_router: "router connection", rp_notify: "notifications", rp_inbound: "access from the tunnel",
+    rpNote: "The current tunnels and settings are saved in \"Copies before changes\": you can bring them back from there. The console login does not change. The VPN is interrupted during the replacement.", rpKeep: "The current settings are saved in this same list.", rpMe: "Confirms that it is you.",
     cpTitle: "Copies before changes", cpHint: "The container saves the settings before every change. The last 10 are kept, only on this router.", cpNone: "No copies yet: the first one appears before the next change.", cpBack: "Restore", cpMeta: "rules {r}, tunnels {t}", cpMore: "More copies: {n}",
-    cpAsk: "Restore these settings?", cpAskText: "Copy: {at}. Rules, tunnels and other settings return to what they were then. The current ones are saved in this same list.", cpDone: "Settings restored.",
+    cpAsk: "Restore these settings?", cpAskText: "Copy: {at}, {what}.", cpDone: "Settings restored.",
     cp_rules: "Before changing rules", cp_lists: "Before changing lists and DNS", cp_router: "Before changing RouterOS settings", cp_groups: "Before changing groups", cp_failover: "Before changing failover", cp_devices: "Before changing devices", cp_notify: "Before changing notifications", cp_bgp: "Before changing BGP servers",
     cp_profile: "Before changing tunnel {name}", cp_profile_new: "Before adding tunnel {name}", cp_profile_del: "Before deleting tunnel {name}", cp_sub: "Before changing subscription {name}", cp_sub_del: "Before deleting subscription {name}", cp_inbound: "Before changing access through tunnel {name}",
     cp_restore: "Before restoring from a file", cp_import: "Before the transfer from another router", cp_rollback: "Before returning to a copy",
@@ -1924,11 +1932,43 @@ function forgetAll() {
   S.bk = S.tr = null; S.pol = S.polEdit = S.dev = S.devEdit = S.grp = S.grpEdit = S.fo = S.foEdit = S.ros = S.rosEdit = S.nt = S.ntEdit = S.bgp = S.bgpEdit = null;
   loadCopies(true); loadPolicy(true);
 }
-function askCopy(c) {
-  const dlg = h("dialog", { class: "rt-dialog del-dialog", "aria-labelledby": "cp-title" });
+// Что изменит копия: строки одни и те же для файла и для копии с роутера.
+function planLines(p) {
+  const some = (l) => (l.length > 6 ? t("rpMore", { l: l.slice(0, 5).join(", "), n: l.length - 5 }) : l.join(", ")), T = p.tunnels, out = [], same = [];
+  const list = (key, title, d) => {
+    if (!d.gone.length && !d.added.length && !d.changed.length) { if (d.was) same.push(key); return; }
+    out.push(listLine("alert", t(title, { a: d.was, b: d.now }), [d.gone.length > 0 && t("rpOut", { l: some(d.gone) }), d.added.length > 0 && t("rpIn", { l: some(d.added) }), d.changed.length > 0 && t("rpDiff", { l: some(d.changed) })].filter(Boolean).join(" "), null, "is-warn"));
+  };
+  if (T.gone.length) out.push(listLine("trash", t("rpGone", { n: T.gone.length }), t(T.gone.length > 1 ? "rpGoneT" : "rpGone1", { l: some(T.gone) }), null, "is-bad"));
+  if (T.changed.length) out.push(listLine("alert", t("rpChg", { n: T.changed.length }), T.changed.map((x) => t(x.was && x.now ? "rpChgAddr" : "rpChgKeys", x)).join(" "), null, "is-warn"));
+  if (T.added.length) out.push(listLine("plus", t("rpAdd", { n: T.added.length }), some(T.added)));
+  if (T.same.length) { if (out.length) out.push(listLine("check", t("rpSame", { n: T.same.length }), some(T.same), null, "is-ok")); else same.push("tunnels"); }
+  // правила сравниваются по названиям, какими их показывает редактор
+  const named = (text) => RULES.blocks(RULES.parse(text)).map((b) => ({ name: rtInfo(b).name, key: JSON.stringify([b.head || "", b.lines.map((l) => ({ ...l, ln: 0 }))]) }));
+  const was = named(p.rules_was), now = named(p.rules_now), left = was.slice(), added = [], changed = [];
+  const take = (f) => { const i = left.findIndex(f); return i < 0 ? null : left.splice(i, 1)[0]; };
+  const rest = now.filter((x) => !take((o) => o.key === x.key));
+  for (const x of rest) (take((o) => o.name === x.name) ? changed : added).push(x.name);
+  const text = [left.length > 0 && t("rpOut", { l: some(left.map((x) => x.name)) }), added.length > 0 && t("rpIn", { l: some(added) }), changed.length > 0 && t("rpDiff", { l: some(changed) }),
+    !left.length && !rest.length && was.some((x, i) => x.key !== now[i].key) && t("rpOrder"), p.default_was !== p.default_now && t("rpRest", { to: t("mvRest_" + p.default_now) }), p.enabled_was !== p.enabled_now && t(p.enabled_now ? "rpOn" : "rpOff")].filter(Boolean).join(" ");
+  if (text) out.push(listLine("alert", p.count_was === p.count_now ? t("rpRulesT") : t("rpRules", { a: p.count_was, b: p.count_now }), text, null, "is-warn")); else same.push("rules");
+  list("groups", "rpGroups", p.groups);
+  list("devices", "rpDevs", p.devices);
+  const names = (l) => capFirst(l.map((x) => t("rp_" + x)).join(", "));
+  if (p.changed.length) out.push(listLine("alert", t("rpAlso"), names(p.changed), null, "is-warn"));
+  if (!out.length) return [listLine("check", t("rpNothing"), t("rpNothingT"), null, "is-ok")];
+  const quiet = same.concat(p.same);
+  if (quiet.length) out.push(listLine("check", t("rpNo"), names(quiet), null, "is-ok"));
+  return out;
+}
+async function askCopy(c) {
+  let p;
+  try { p = await api("GET", "/api/copies/" + c.id + "/plan"); } catch (e) { if (e.status === 401) { refresh(); return; } say("error", e.message); renderFlash(); return; }
+  const dlg = h("dialog", { class: "rt-dialog del-dialog", "aria-labelledby": "cp-title" }), what = t("cp_" + c.kind, { name: c.name || "" });
   dlg.addEventListener("close", () => dlg.remove());
   dlg.append(h("form", { onsubmit: (e) => { e.preventDefault(); dlg.close(); act(async () => { await api("POST", "/api/copies/" + c.id + "/restore"); forgetAll(); }, t("cpDone")); } },
-    h("h2", { id: "cp-title" }, t("cpAsk")), h("p", { class: "hint" }, t("cpAskText", { at: fmtWhen(c.at) })),
+    h("h2", { id: "cp-title" }, t("cpAsk")), h("p", { class: "hint" }, t("cpAskText", { at: fmtWhen(c.at), what: what[0].toLowerCase() + what.slice(1) })),
+    h("ul", { class: "wz-checks" }, planLines(p)), h("p", { class: "hint" }, t("rpKeep")),
     h("div", { class: "actions form-actions" }, h("button", { type: "button", class: "btn btn-secondary", autofocus: true, onclick: () => dlg.close() }, t("rtCancel")), h("button", { type: "submit", class: "btn btn-primary" }, icon("restart", 16), t("cpBack")))));
   document.body.append(dlg); dlg.showModal();
 }
@@ -1985,10 +2025,24 @@ function transferView(T) {
     note("info", t("mvNote")),
     h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", onclick: cancel }, t("rtCancel")), h("button", { class: "btn btn-primary", id: "tr-apply", type: "button", disabled: S.busy, onclick: apply }, icon("check", 16), t("mvApply"))));
 }
+// Что изменит файл копии: до «Восстановить» ничего не меняется.
+function restoreView(B, pw) {
+  const cancel = () => { B.plan = null; B.rme = ""; renderMain(); };
+  const go = () => act(async () => {
+    await api("POST", "/api/backup/restore", { password: B.rme, backup_password: B.rp, backup: B.info });
+    forgetAll(); window.scrollTo(0, 0);
+  }, t("toolRestored"));
+  return h("div", { class: "stack" }, sectionHead("backup"), h("form", { class: "stack", "data-nodirty": "", onsubmit: (e) => { e.preventDefault(); go(); } },
+    panel({ id: "bk-plan", title: t("rpT"), hint: t("rpFile", { name: B.file, at: fmtWhen(B.plan.created), v: B.plan.version }) }, h("ul", { class: "wz-checks" }, planLines(B.plan)),
+      rows(null, row("bk-rme", t("bkMe"), t("rpMe"), pw("bk-rme", "rme", "current-password")))),
+    note("info", t("rpNote")),
+    h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-secondary", type: "button", onclick: cancel }, t("rtCancel")), h("button", { class: "btn btn-danger", id: "bk-go", type: "submit", disabled: S.busy }, icon("restart", 16), t("toolRestore")))));
+}
 function pageBackup() {
   if (trState().plan) return transferView(S.tr);
-  const B = S.bk || (S.bk = { p1: "", p2: "", me: "", rp: "", rme: "", file: null, info: null }), nd = { "data-nodirty": "" };
+  const B = S.bk || (S.bk = { p1: "", p2: "", me: "", rp: "", rme: "", file: null, info: null, plan: null }), nd = { "data-nodirty": "" };
   const pw = (id, key, auto) => h("input", { type: "password", id, value: B[key], autocomplete: auto || "new-password", ...nd, oninput: (e) => { B[key] = e.target.value; } });
+  if (B.plan) return restoreView(B, pw);
   const save = () => act(async () => {
     if (B.p1.length < 10) throw new Error(t("bkShort"));
     if (B.p1 !== B.p2) throw new Error(t("passwordsDiffer"));
@@ -2003,21 +2057,17 @@ function pageBackup() {
     if (!B.info) { B.file = null; say("error", t("toolNotBackup")); }
     renderMain();
   } });
-  const restore = () => act(async () => {
-    const r = await api("POST", "/api/backup/restore", { password: B.rme, backup_password: B.rp, backup: B.info });
-    forgetAll();
-    return r;
-  }, t("toolRestored"));
+  const check = () => act(async () => { B.plan = await api("POST", "/api/backup/plan", { backup_password: B.rp, backup: B.info }); S.flash = null; window.scrollTo(0, 0); });
   const i = B.info;
   return h("div", { class: "stack" }, sectionHead("backup"), copiesPanel(),
     h("form", { ...nd, onsubmit: (e) => { e.preventDefault(); save(); } }, panel({ title: t("bkMake"), hint: t("toolBackupWarn") },
       rows(null, row("bk-p1", t("bkPass"), t("bkPassHint"), pw("bk-p1", "p1")), row("bk-p2", t("bkPass2"), null, pw("bk-p2", "p2")), row("bk-me", t("bkMe"), t("bkMeHint"), pw("bk-me", "me", "current-password"))),
       h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("download", 16), t("toolBackupGet"))))),
-    h("form", { ...nd, onsubmit: (e) => { e.preventDefault(); restore(); } }, panel({ title: t("toolRestoreTitle"), hint: t("toolRestoreSub") },
+    h("form", { ...nd, onsubmit: (e) => { e.preventDefault(); check(); } }, panel({ title: t("toolRestoreTitle"), hint: t("toolRestoreSub") },
       rows(null, row(null, t("toolRestoreFile"), i ? t(i.encrypted ? "bkSealed" : "bkOpen", { at: fmtDate(i.created), v: i.version }) : t("bkAny"),
         h("div", { class: "actions" }, B.file && h("span", { class: "mono bk-name" }, B.file), file, h("button", { class: "btn btn-secondary btn-small", type: "button", onclick: () => file.click() }, icon("upload", 16), t(B.file ? "bkOther" : "wzFile")))),
-        i && i.encrypted && row("bk-rp", t("bkPass"), null, pw("bk-rp", "rp", "off")), i && row("bk-rme", t("bkMe"), null, pw("bk-rme", "rme", "current-password"))),
-      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-danger", type: "submit", disabled: !i || S.busy }, icon("restart", 16), t("toolRestore"))))), transferPanel());
+        i && i.encrypted && row("bk-rp", t("bkPass"), null, pw("bk-rp", "rp", "off"))),
+      h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", id: "bk-check", type: "submit", disabled: !i || S.busy }, icon("search", 16), t("rpShow"))))), transferPanel());
 }
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
 function saveFile(name, text, type) {

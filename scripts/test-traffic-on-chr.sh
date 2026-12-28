@@ -60,6 +60,15 @@ O=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
 PW='' # пароль admin; у нового CHR пустой
 ros() { timeout "$((${T:-120} * SLOW))" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
 put() { timeout $((120 * SLOW)) sshpass -p "$PW" scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
+# Меню нужен терминал, а в нём RouterOS с пустым паролем первым делом просит его задать. Постоянно держать
+# пароль нельзя: после десятка входов подряд RouterOS какое-то время отвергает и верный.
+terminal() { # ответы меню
+    local rc=0
+    ros '/user/set admin password=chr-test-only'; PW=chr-test-only
+    python3 scripts/chr-menu.py "$PORT" "$PW" "$@" || rc=$?
+    ros '/user/set admin password=""'; PW=''
+    return $rc
+}
 wait_up() { for _ in $(seq $((60 * SLOW))); do ros ':put up' 2>/dev/null | grep -q up && return 0; sleep 3; done; echo "RouterOS не ответил" >&2; tail -c 2000 "$W/serial.log" >&2 || true; exit 1; }
 boot; wait_up; put "$(ls "$W"/container-*.npk | head -1)" container.npk; ros '/system/reboot' || true; nap 15; wait_up
 T=$((SLOW > 1 ? 5 : 8)) ros '/system/device-mode/update container=yes' >/dev/null || true; kill -9 "$qemu"; sleep 1; boot; wait_up
@@ -81,7 +90,7 @@ snap() {
 traces() { # название файл-до [menu]: удалить всё (командой или через меню) и сравнить
     if [ "${3:-}" = menu ]; then
         put routeros/install.rsc install.rsc; put routeros/uninstall.rsc awg31-uninstall.rsc
-        python3 scripts/chr-menu.py "$PORT" "$PW" 3 y 2 DELETE >"$W/un.txt" 2>&1 || true
+        terminal 3 y 2 DELETE >"$W/un.txt" 2>&1 || true
     else
         put routeros/uninstall.rsc uninstall.rsc; T=300 ros ':global AWG31PURGE true; /import uninstall.rsc' >"$W/un.txt" 2>&1 || true
     fi
@@ -141,6 +150,31 @@ delay vps 200; delay vps2 1; see "первый стал медленным: пе
 docker pause vps2 >/dev/null; see "второй пропал: возврат на первый" $VPN 150; docker unpause vps2 >/dev/null; delay vps 1
 con nogroup; see "группы нет, основной — первый" $VPN
 
+echo "--- меню: список изменений и автоотмена"
+menu() { # файл ответ ...: обновление через меню из того же архива
+    local out=$1; shift
+    put routeros/install.rsc install.rsc; put routeros/install-container.rsc awg31-install.rsc; put routeros/plan.rsc awg31-plan.rsc
+    MENU_PRE=":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; :global AWG31KEEPTAR true" terminal "$@" >"$out" 2>&1 || { echo "FAIL меню"; tail -30 "$out"; fail=1; }
+}
+left() { ros ':put ("left " . ([:len [/system/script/find where name="awg31-undo" or name="awg31-rules-on"]] + [:len [/system/scheduler/find name="awg31-undo"]] + [:len [/file/find name="awg31-plan.rsc"]]))' | tr -d '\r'; }
+[ "$(ros ":put [:len [/file/find name=\"awg31-$V-linux-$arch.tar\"]]" | tr -d '\r')" = 1 ] || put "$TAR" "awg31-$V-linux-$arch.tar"
+menu "$W/m1.txt" 1 d "" n
+sed -n '/WHAT WILL CHANGE/,/router architecture/p' "$W/m1.txt"
+see "ответ n: правила выключены, трафик мимо VPN" $DIRECT
+ros '/system/script/run awg31-rules-on'; see "awg31-rules-on: снова через VPN" $VPN
+menu "$W/m2.txt" 1 d "" HANGUP
+# после первого обновления через меню менять больше нечего: только сам контейнер
+if grep -qE '\+ add +1 ' "$W/m2.txt" && grep -qE '~ change +0' "$W/m2.txt" && grep -qE -- '- remove +1 ' "$W/m2.txt"; then echo "OK   план: меняется только контейнер"; else echo "FAIL план изменений"; sed -n '/WHAT WILL CHANGE/,/router architecture/p' "$W/m2.txt"; fail=1; fi
+see "связь пропала, правила ещё действуют" $VPN
+t0=$SECONDS; while [ "$(get)" != $DIRECT ] && [ $((SECONDS - t0)) -lt 420 ]; do sleep 5; done
+see "ответа нет: роутер сам выключил правила через $((SECONDS - t0)) с" $DIRECT 5
+[ $((SECONDS - t0)) -gt 200 ] || { echo "FAIL автоотмена сработала слишком рано"; fail=1; }
+if ros ':put [:len [/log/find where message~"no answer after the installation"]]' | grep -q '^[1-9]'; then echo "OK   автоотмена видна в журнале роутера"; else echo "FAIL журнал роутера"; fail=1; fi
+menu "$W/m3.txt" 1 "" y
+if grep -q 'rules are turned off now' "$W/m3.txt" || grep -q 'they are on again' "$W/m3.txt"; then echo "OK   обновление включило правила"; else echo "FAIL правила после автоотмены"; tail -20 "$W/m3.txt"; fail=1; fi
+con wait; con login; see "ответ y: через VPN" $VPN
+if left | grep -q 'left 0'; then echo "OK   от автоотмены и плана ничего не осталось"; else echo "FAIL остатки: $(left)"; fail=1; fi
+
 echo "--- туннель пропал: наружу напрямую не должно уйти ничего"
 leak() { # название: 25 с запросов; сайт не должен увидеть прямой адрес
     local n0 n1; n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true)
@@ -176,8 +210,6 @@ ros '/file/remove [find where name="ic.rsc" or name="bad.rsc"]' || true # фай
 traces "полное удаление" "$W/clean"
 # роутер без списков WAN и LAN: их создаёт установка
 ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN]; /interface/list/remove [find name=LAN]; /ip/firewall/nat/remove [find]; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface=ether1' || true
-# с пустым паролем RouterOS в терминале первым делом просит его сменить, а меню нужен терминал
-ros '/user/set admin password=chr-test-only' || true; PW=chr-test-only
 snap "$W/clean2"; put "$TAR" "awg31-$V-linux-$arch.tar"; put routeros/install-container.rsc install-container.rsc
 T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
 if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление через меню, со списками WAN и LAN" "$W/clean2" menu; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi

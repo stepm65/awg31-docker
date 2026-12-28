@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Меню install.rsc в терминале настоящего RouterOS: отвечает на вопросы по порядку и печатает экран.
-usage: chr-menu.py <порт SSH> <пароль admin> <ответ> ..."""
+usage: chr-menu.py <порт SSH> <пароль admin> <ответ> ...
+Ответ HANGUP — связь пропала на этом вопросе. MENU_PRE — команды перед меню."""
 import os
 import pty
 import re
@@ -11,7 +12,7 @@ import time
 
 port, password, answers = sys.argv[1], sys.argv[2], list(sys.argv[3:])
 # адрес скриптов, которого нет: меню возьмёт файл, уже лежащий на роутере
-cmds = [':global AWG31SRC "https://127.0.0.1/none/"', "/import install.rsc"]
+cmds = [':global AWG31SRC "https://127.0.0.1/none/"'] + [x for x in [os.environ.get("MENU_PRE")] if x] + ["/import install.rsc"]
 ESC = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 master, slave = pty.openpty()
 p = subprocess.Popen(["sshpass", "-p", password, "ssh", "-tt", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
@@ -25,7 +26,7 @@ def enter(line):
         time.sleep(0.03)
 
 
-while time.time() - start < 4 * int(os.environ.get("AWG31_WAIT", "60")):
+while time.time() - start < 10 * int(os.environ.get("AWG31_WAIT", "60")):
     if select.select([master], [], [], 0.5)[0]:
         try:
             buf += os.read(master, 65536).decode(errors="replace")
@@ -43,7 +44,10 @@ while time.time() - start < 4 * int(os.environ.get("AWG31_WAIT", "60")):
             break
         enter(cmds.pop(0))
     elif not cmds and answers and re.search(r"(: *|\n >) *$", tail):
-        enter(answers.pop(0))
+        a = answers.pop(0)
+        if a == "HANGUP":
+            break
+        enter(a)
     last = time.time()
 p.kill()
 print("\n".join(x for x in ESC.sub("", buf).replace("\r", "\n").split("\n") if x.strip()))
