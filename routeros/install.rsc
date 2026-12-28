@@ -2,7 +2,7 @@
 #  install.rsc — установка awg31 с меню: все настройки видны сразу, любую можно поменять.
 #  arm64, arm (ARMv7) и x86_64 (CHR), RouterOS 7.20+.
 #
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.14.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.14.1/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 #
 #  Enter — установить с тем, что показано; номер — поменять строку. Повторный запуск предлагает
 #  обновить, изменить настройки или удалить.
@@ -17,7 +17,7 @@
 #  RouterOS не разбирает весь блок. Поэтому здесь они встречаются только внутри :parse.
 # ============================================================================
 {
-:local ver "0.14.0"
+:local ver "0.14.1"
 :local src ("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/")
 :global AWG31SRC
 :if ([:typeof $AWG31SRC] = "str") do={ :if ([:len $AWG31SRC] > 0) do={ :set src $AWG31SRC } }
@@ -48,7 +48,7 @@
   :local sl [:find $1 "/"]
   :local nl [:tonum [:pick $1 ($sl + 1) [:len $1]]]
   :local na [:toip [:pick $1 0 $sl]]
-  :foreach a in=[/ip/address/find where disabled=no] do={
+  :foreach a in=[/ip/address/find where !disabled] do={
     :do {
       :local aif [:tostr [/ip/address/get $a interface]]
       :local adr [:tostr [/ip/address/get $a address]]
