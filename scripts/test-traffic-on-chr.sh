@@ -58,7 +58,13 @@ boot() {
 }
 O=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o PubkeyAuthentication=no)
 PW='' # пароль admin; у нового CHR пустой
-ros() { timeout "$((${T:-120} * SLOW))" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
+# код 5 — вход не принят, команда не выполнялась: повторяем
+ros() {
+    local rc=0 i; for i in 1 2 3; do
+        rc=0; timeout "$((${T:-120} * SLOW))" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null || rc=$?
+        [ $rc = 5 ] || return $rc; echo "вход не принят: ${1:0:60}" >&2; sleep 3
+    done; return $rc
+}
 put() { timeout $((120 * SLOW)) sshpass -p "$PW" scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
 wait_up() { for _ in $(seq $((60 * SLOW))); do ros ':put up' 2>/dev/null | grep -q up && return 0; sleep 3; done; echo "RouterOS не ответил" >&2; tail -c 2000 "$W/serial.log" >&2 || true; exit 1; }
 boot; wait_up; put "$(ls "$W"/container-*.npk | head -1)" container.npk; ros '/system/reboot' || true; nap 15; wait_up
@@ -162,7 +168,7 @@ see "связь пропала, правила ещё действуют" $VPN
 t0=$SECONDS; while [ "$(get)" != $DIRECT ] && [ $((SECONDS - t0)) -lt 420 ]; do sleep 5; done
 see "ответа нет: роутер сам выключил правила через $((SECONDS - t0)) с" $DIRECT 5
 [ $((SECONDS - t0)) -gt 200 ] || { echo "FAIL автоотмена сработала слишком рано"; fail=1; }
-if ros ':put [:len [/log/find where message~"no answer after the installation"]]' | grep -q '^1'; then echo "OK   автоотмена видна в журнале роутера"; else echo "FAIL журнал роутера"; fail=1; fi
+if ros ':put [:len [/log/find where message~"no answer after the installation"]]' | grep -q '^1'; then echo "OK   автоотмена видна в журнале роутера"; else echo "FAIL журнал роутера"; ros '/log/print where topics~"script" or message~"awg31"' | tail -12 | cut -c1-200; fail=1; fi
 menu "$W/m3.txt" 1 "" y
 if grep -q 'rules are turned off now' "$W/m3.txt" || grep -q 'they are on again' "$W/m3.txt"; then echo "OK   обновление включило правила"; else echo "FAIL правила после автоотмены"; tail -20 "$W/m3.txt"; fail=1; fi
 con wait; con login; see "ответ y: через VPN" $VPN
