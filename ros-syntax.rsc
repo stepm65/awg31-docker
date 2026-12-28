@@ -6,7 +6,7 @@
 :local useB true
 :put ("syntax test 3, RouterOS " . [/system/resource/get version])
 :for part from=1 to=4 do={
-  :local res [/tool/fetch url=("https://raw.githubusercontent.com/stepm65/awg31-docker/ros-syntax-test/ros-syntax-" . $part . ".txt") output=user as-value]
+  :local res [/tool/fetch url=("https://raw.githubusercontent.com/stepm65/awg31-docker/fab9142291c2b28135a22cb71021f45a9d950554/ros-syntax-" . $part . ".txt") output=user as-value]
   :local txt ($res->"data")
   :local pos [:find $txt "\n"]
   :while ([:typeof $pos] = "num") do={
@@ -33,8 +33,8 @@
     :set pos [:find $txt "\n"]
   }
 }
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/ros-syntax-test/ros-probe.rsc" dst-path=ros-probe.rsc
-:local res2 [/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/ros-syntax-test/ros-args.txt" output=user as-value]
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/fab9142291c2b28135a22cb71021f45a9d950554/ros-probe.rsc" dst-path=ros-probe.rsc
+:local res2 [/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/fab9142291c2b28135a22cb71021f45a9d950554/ros-args.txt" output=user as-value]
 :local rest ($res2->"data")
 :local cut [:find $rest "\n"]
 :local nargs 0
