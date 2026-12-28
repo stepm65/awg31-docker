@@ -109,7 +109,7 @@
 
 # --- Контейнер ---
 :if ($s->"inst") do={
-  :local was "of another version"
+  :local was "installed now"
   :do {
     :local f [:parse (":return [:tostr [/container/get [find name=" . $q . ($s->"wname") . $q . "] tag]]")]
     :local tag [$f]
@@ -331,6 +331,7 @@
   :local n 0
   :local names ""
   :local menus ""
+  :local width 0
   :local cur ""
   :local run 0
   :foreach l in=$out do={
@@ -342,15 +343,23 @@
       :if ([:len $names] > 0) do={ :set names ($names . "; ") }
       :set names ($names . [:pick $l $e [:len $l]])
       :if ($menu != $cur) do={
-        :if ($run > 0) do={ :set menus ($menus . $cur . " " . $run . ", ") }
+        :if ($run > 0) do={
+          :local part ($cur . " " . $run . ", ")
+          # длинную сводку переносим под начало текста, иначе терминал рвёт её посреди слова
+          :if (($width + [:len $part]) > 58) do={ :set menus ($menus . "\r\n                  "); :set width 0 }
+          :set menus ($menus . $part)
+          :set width ($width + [:len $part])
+        }
         :set cur $menu
         :set run 0
       }
       :set run ($run + 1)
     }
   }
+  :if (($run > 0) && (($width + [:len $cur]) > 55)) do={ :set menus ($menus . "\r\n                  ") }
   :if ($run > 0) do={ :set menus ($menus . $cur . " " . $run) }
   :if ($n > 3) do={ :set names $menus }
+  :if (($k = "same") && ($n > 0)) do={ :set names "everything else that awg31 has on the router" }
   :set ($AWG31PLANOUT->("n" . $k)) $n
   :set ($AWG31PLANOUT->$k) $names
 }

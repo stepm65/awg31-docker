@@ -162,10 +162,10 @@ see "связь пропала, правила ещё действуют" $VPN
 t0=$SECONDS; while [ "$(get)" != $DIRECT ] && [ $((SECONDS - t0)) -lt 420 ]; do sleep 5; done
 see "ответа нет: роутер сам выключил правила через $((SECONDS - t0)) с" $DIRECT 5
 [ $((SECONDS - t0)) -gt 200 ] || { echo "FAIL автоотмена сработала слишком рано"; fail=1; }
-ros '/log/print where message~"no answer in 5 minutes"' | tail -1
+if ros ':put [:len [/log/find where message~"no answer after the installation"]]' | grep -q '^1'; then echo "OK   автоотмена видна в журнале роутера"; else echo "FAIL журнал роутера"; fail=1; fi
 menu "$W/m3.txt" 1 "" y
 if grep -q 'rules are turned off now' "$W/m3.txt" || grep -q 'they are on again' "$W/m3.txt"; then echo "OK   обновление включило правила"; else echo "FAIL правила после автоотмены"; tail -20 "$W/m3.txt"; fail=1; fi
-see "ответ y: через VPN" $VPN
+con wait; con login; see "ответ y: через VPN" $VPN
 if left | grep -q 'left 0'; then echo "OK   от автоотмены и плана ничего не осталось"; else echo "FAIL остатки: $(left)"; fail=1; fi
 
 echo "--- туннель пропал: наружу напрямую не должно уйти ничего"
@@ -203,7 +203,6 @@ ros '/file/remove [find where name="ic.rsc" or name="bad.rsc"]' || true # фай
 traces "полное удаление" "$W/clean"
 # роутер без списков WAN и LAN: их создаёт установка
 ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN]; /interface/list/remove [find name=LAN]; /ip/firewall/nat/remove [find]; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface=ether1' || true
-# с пустым паролем RouterOS в терминале первым делом просит его сменить, а меню нужен терминал
 snap "$W/clean2"; put "$TAR" "awg31-$V-linux-$arch.tar"; put routeros/install-container.rsc install-container.rsc
 T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
 if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление через меню, со списками WAN и LAN" "$W/clean2" menu; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi

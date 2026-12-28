@@ -569,7 +569,7 @@
       :foreach k,t in={"add"="+ add   "; "change"="~ change"; "remove"="- remove"; "same"="= same  "} do={
         :local n [:tostr ($AWG31PLANOUT->("n" . $k))]
         :while ([:len $n] < 4) do={ :set n (" " . $n) }
-        :put ("   " . $t . $n . "   " . ($AWG31PLANOUT->$k))
+        :put ("   " . $t . $n . "  " . ($AWG31PLANOUT->$k))
       }
     } else={ :put " Could not compare the settings with the router: the list of changes is not shown" }
     :put ""
@@ -678,7 +678,7 @@
     }
     :local toff ("# awg31: turns the rules off, the traffic goes past the VPN\r\n:do { /tool/netwatch/disable [find comment=\"" . $px . "homedns\"] } on-error={}\r\n/ip/firewall/nat/disable [find comment~\"^" . $px . "dns_\"]\r\n")
     :set toff ($toff . [$sw "disable" $px $setwan])
-    :set toff ($toff . ":log warning \"awg31: no answer in 5 minutes, the rules are turned off. Traffic goes past the VPN. To turn them on: /system/script/run awg31-rules-on\"\r\n/system/scheduler/remove [find name=\"awg31-undo\"]\r\n")
+    :set toff ($toff . ":log warning \"awg31: the rules are turned off. Traffic goes past the VPN. To turn them on: /system/script/run awg31-rules-on\"\r\n/system/scheduler/remove [find name=\"awg31-undo\"]\r\n")
     :local ton ("# awg31: turns the rules on again after awg31-undo\r\n" . [$sw "enable" $px $setwan])
     :set ton ($ton . ":do { /tool/netwatch/enable [find comment=\"" . $px . "homedns\"] } on-error={}\r\n:log info \"awg31: the rules are turned on\"\r\n:do { /system/script/remove [find name=\"awg31-undo\"] } on-error={}\r\n:do { /system/script/remove [find name=\"awg31-rules-on\"] } on-error={}\r\n")
     :if ($undo) do={
@@ -702,7 +702,7 @@
     }
     :if ([:len [/system/scheduler/find name="awg31-undo"]] > 0) do={
       /system/scheduler/remove [find name="awg31-undo"]
-      /system/scheduler/add name="awg31-undo" interval=5m on-event="/system/script/run awg31-undo" comment="awg31: turns the rules off if nobody answers"
+      /system/scheduler/add name="awg31-undo" interval=5m on-event=":log warning \"awg31: no answer after the installation\"\r\n/system/script/run awg31-undo" comment="awg31: turns the rules off if nobody answers"
       :put ""
       :put " Done. Can you still reach the router, is the internet still working for you?"
       :if (($s->"all") && !$inst) do={ :put " All traffic goes through the VPN, so there is no internet until you add a tunnel in the console: that is expected" }

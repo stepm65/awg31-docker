@@ -748,7 +748,7 @@
   # Меню install.rsc приготовило автоотмену: правила сейчас появятся, поэтому взводим её здесь. После
   # установки меню сократит срок до 5 минут и спросит, работает ли связь.
   :if (([:len [/system/script/find name="awg31-undo"]] > 0) && ([:len [/system/scheduler/find name="awg31-undo"]] = 0)) do={
-    /system/scheduler/add name="awg31-undo" interval=15m on-event="/system/script/run awg31-undo" comment="awg31: turns the rules off if nobody answers"
+    /system/scheduler/add name="awg31-undo" interval=15m on-event=":log warning \"awg31: no answer after the installation\"\r\n/system/script/run awg31-undo" comment="awg31: turns the rules off if nobody answers"
   }
   :local applied false
   :if ($localfirst && ([:len $rs] > 0)) do={
