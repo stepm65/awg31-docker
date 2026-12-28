@@ -85,7 +85,8 @@ func TestEveryRussianStringLiteralIsInTheTable(t *testing.T) {
 		// table.go — сама таблица; journal.go ищет русские слова в строках журнала
 		// (это образцы поиска, а не сообщения)
 		if fi.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") ||
-			rel == "internal/english/table.go" || rel == "internal/journal/journal.go" {
+			rel == "internal/english/table.go" || rel == "internal/journal/journal.go" ||
+			rel == "internal/store/managed.go" { // названия готовых правил
 			return nil
 		}
 		f, err := parser.ParseFile(fset, p, nil, 0)

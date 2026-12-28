@@ -148,7 +148,7 @@ func (s *Server) whyList(ctx context.Context, rep whyReply, addrs []netip.Addr, 
 	}
 	set, st := s.cfg.Store.Snapshot().RouterSettings(), s.cfg.Router.Status()
 	// весь трафик устройства или сети роутер отдаёт по другим правилам: список адресов ни при чём
-	if m, whole := st.Marks, s.cfg.Store.Snapshot().PolicySettings().WholeLAN(); m != nil && (rep.By == policy.ByDevice || whole) {
+	if m, whole := st.Marks, s.cfg.Store.Snapshot().PolicyAt(time.Now()).WholeLAN(); m != nil && (rep.By == policy.ByDevice || whole) {
 		switch {
 		case m.Whole, rep.By == policy.ByDevice && m.Dev, whole && m.All && m.Empty == "":
 			add("list", "ok", "listWhole", nil)

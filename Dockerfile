@@ -48,7 +48,7 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY routeros ./routeros
 COPY scripts/slim-static.sh /slim-static.sh
-RUN sh /slim-static.sh internal/web/static
+RUN sh /slim-static.sh internal/web/static routeros/router-setup.rsc
 RUN set -eux; \
     GOARM=""; \
     if [ "$TARGETARCH" = "arm" ]; then GOARM="${TARGETVARIANT#v}"; fi; \
@@ -92,6 +92,7 @@ COPY --from=build-awgd /out/awgd /rootfs/usr/bin/awgd
 COPY --from=build-tools /src/src/wg /rootfs/usr/bin/awg
 COPY --from=build-tools /src/src/wg-quick/linux.bash /rootfs/usr/bin/awg-quick
 COPY entrypoint.sh /rootfs/entrypoint.sh
+RUN sed -i -e '1!{/^[[:space:]]*#/d;}' /rootfs/entrypoint.sh
 COPY scripts/slim-rootfs.sh /slim-rootfs.sh
 RUN set -eux; \
     chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh; \

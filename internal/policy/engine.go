@@ -91,6 +91,7 @@ type Engine struct {
 	Dir     string // для файлов ip -batch (RUN_DIR)
 	Logf    func(format string, args ...any)
 	Now     func() time.Time
+	OnTime  func() // сработало расписание или кончился временный режим
 
 	applyMu sync.Mutex
 	mu      sync.RWMutex
@@ -123,6 +124,8 @@ type Engine struct {
 	taken         map[string]int // категория geosite -> сколько её доменов в проходе
 	devs          []devMode      // режимы устройств (devmode.go)
 	pause         *store.Pause
+	slotPause     time.Time // пауза по расписанию до этого времени
+	slot          string    // slotKey на момент последнего чтения настроек
 }
 
 func (e *Engine) init() {
@@ -181,7 +184,8 @@ func (e *Engine) OnChange(fn func()) {
 // Reload перечитывает настройки и нужные категории баз.
 func (e *Engine) Reload() error {
 	e.init()
-	p := e.Store.Snapshot().PolicySettings()
+	snap, now := e.Store.Snapshot(), e.Now()
+	p := snap.PolicyAt(now)
 	rules, errs := Parse(p.Rules)
 	if len(errs) > 0 {
 		// сохранённые правила проверены при записи; сюда попадаем, только если
@@ -190,13 +194,13 @@ func (e *Engine) Reload() error {
 	}
 	var geoErr error
 	if e.Geo != nil {
-		sites, ips := PrepareGeo(e.Geo, p, rules)
+		ahead, _ := Parse(snap.GeoRules(p.Rules))
+		sites, ips := PrepareGeo(e.Geo, p, ahead)
 		if len(sites)+len(ips) > 0 {
 			geoErr = e.Geo.Load(sites, ips)
 		}
 	}
 	devices := map[string]netip.Prefix{}
-	snap := e.Store.Snapshot()
 	for _, d := range snap.Devices {
 		if p, ok := d.Prefix(); ok {
 			devices[d.ID] = p
@@ -216,7 +220,7 @@ func (e *Engine) Reload() error {
 		e.def = Direct
 	}
 	e.rules, e.all, e.scopes, e.snotes = global, rules, scopes, snotes
-	e.devs, e.pause = devModes(snap.Devices), snap.Pause
+	e.setTimed(snap, now)
 	keep := map[string]bool{}
 	for _, sc := range scopes {
 		keep[sc.key] = true
@@ -589,6 +593,32 @@ func (e *Engine) detectLAN(ctx context.Context, iface string, ipv6 bool) LAN {
 	return lan
 }
 
+// Метка соединений, которые контейнер вернул роутеру (DIRECT), и приоритет правила для ответов на них.
+const (
+	directMark    = "0x33000001"
+	replyPriority = 240
+)
+
+// directReplies ведёт ответы на соединения DIRECT обратно к устройству. Такое соединение уходит с адреса
+// контейнера, ответ приходит с роутера, то есть тоже «из LAN», и без отдельного правила искал бы дорогу по
+// таблицам политики: адрес устройства там не описан, и пакет ушёл бы в туннель.
+func (e *Engine) directReplies(ctx context.Context, lan string) error {
+	for _, r := range [][]string{
+		{"FORWARD", "-i", lan, "-o", lan, "-m", "conntrack", "--ctdir", "ORIGINAL", "-j", "CONNMARK", "--set-mark", directMark},
+		{"PREROUTING", "-i", lan, "-m", "connmark", "--mark", directMark, "-m", "conntrack", "--ctdir", "REPLY", "-j", "MARK", "--set-mark", directMark},
+	} {
+		if _, err := e.Runner.Run(ctx, "iptables", append([]string{"-t", "mangle", "-C"}, r...)...); err != nil {
+			if _, err := e.Runner.Run(ctx, "iptables", append([]string{"-t", "mangle", "-A"}, r...)...); err != nil {
+				return err
+			}
+		}
+	}
+	prio := fmt.Sprint(replyPriority)
+	_, _ = e.Runner.Run(ctx, "ip", "-4", "rule", "del", "priority", prio)
+	_, err := e.Runner.Run(ctx, "ip", "-4", "rule", "add", "priority", prio, "from", "all", "fwmark", directMark, "iif", lan, "lookup", "main")
+	return err
+}
+
 // Apply приводит таблицу Table и правило RulePriority к желаемому состоянию.
 func (e *Engine) Apply(ctx context.Context) error {
 	e.init()
@@ -615,6 +645,7 @@ func (e *Engine) Apply(ctx context.Context) error {
 			for _, fam := range fams {
 				_, _ = e.Runner.Run(ctx, "ip", fam, "rule", "del", "priority", prio)
 				_, _ = e.Runner.Run(ctx, "ip", fam, "route", "flush", "table", tbl)
+				_, _ = e.Runner.Run(ctx, "ip", fam, "rule", "del", "priority", fmt.Sprint(replyPriority))
 				e.dropScopes(ctx, fam)
 			}
 		}
@@ -778,6 +809,9 @@ func (e *Engine) Apply(ctx context.Context) error {
 			errs = append(errs, "MASQUERADE: "+err.Error())
 		}
 	}
+	if err := e.directReplies(ctx, o.LanIface); err != nil {
+		notes = append(notes, "ответы на соединения мимо VPN могут теряться: "+err.Error())
+	}
 	errs = append(errs, notes...)
 
 	e.mu.Lock()
@@ -836,8 +870,9 @@ func briefBatch(s string) string {
 // адресов, поднятые и опущенные туннели для PROXY@туннель).
 func (e *Engine) Run(ctx context.Context) {
 	e.init()
-	t := time.NewTicker(time.Minute)
+	t, clock := time.NewTicker(time.Minute), time.NewTicker(10*time.Second)
 	defer t.Stop()
+	defer clock.Stop()
 	for {
 		var end <-chan time.Time // конец паузы: вернуть VPN вовремя, не дожидаясь минуты
 		if d := e.pauseEnd(); d > 0 {
@@ -852,6 +887,10 @@ func (e *Engine) Run(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-time.After(2 * time.Second):
+			}
+		case <-clock.C:
+			if !e.Tick() {
+				continue
 			}
 		case <-end:
 		case <-t.C:

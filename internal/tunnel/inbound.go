@@ -2,6 +2,7 @@ package tunnel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 )
@@ -23,6 +24,11 @@ var homeNets = map[string][]string{
 	"ip6tables": {"fc00::/7"},
 }
 
+var (
+	errPartialInbound = errors.New("в ядре нет модуля conntrack, закрыт только TCP")
+	errOpenInbound    = errors.New("фильтр входящих соединений не применился")
+)
+
 func (m *Manager) filterTools() []string {
 	if m.opts.IPv6 {
 		return []string{"iptables", "ip6tables"}
@@ -31,12 +37,16 @@ func (m *Manager) filterTools() []string {
 }
 
 // blockInbound закрывает входящие соединения из туннеля name. Вызывается до awg-quick up: правило по
-// имени интерфейса действует с первого пакета. Туннель поднимается и при ошибке, но она видна в
-// журнале и в интерфейсе.
+// имени интерфейса действует с первого пакета. Если правила не встали совсем, ошибка — errOpenInbound, и
+// туннель не поднимается. В ядре без conntrack закрывается только TCP: это видно в журнале и в консоли.
 func (m *Manager) blockInbound(ctx context.Context, name string, chains ...string) error {
 	var first error
 	for _, tool := range m.filterTools() {
-		if err := m.blockInboundWith(ctx, tool, name, chains); err != nil && first == nil {
+		err := m.blockInboundWith(ctx, tool, name, chains)
+		if err != nil && !errors.Is(err, errPartialInbound) {
+			err = fmt.Errorf("%w: %w", errOpenInbound, err)
+		}
+		if err != nil && (first == nil || errors.Is(err, errOpenInbound)) {
 			first = err // второй протокол закрывается в любом случае
 		}
 	}
@@ -65,7 +75,7 @@ func (m *Manager) blockInboundWith(ctx context.Context, tool, name string, chain
 					}
 				}
 			}
-			return fmt.Errorf("%s: в ядре нет модуля conntrack, закрыт только TCP", tool)
+			return fmt.Errorf("%s: %w", tool, errPartialInbound)
 		}
 		if err := run("-A", inboundChain, "-j", "DROP"); err != nil {
 			return err
@@ -223,7 +233,7 @@ func (m *Manager) applyInbound(ctx context.Context, name string, table int) erro
 	home, console := m.InboundAllowed(name), m.InboundConsole(name)
 	var first error
 	keep := func(err error) {
-		if err != nil && first == nil {
+		if err != nil && (first == nil || errors.Is(err, errOpenInbound)) {
 			first = err
 		}
 	}

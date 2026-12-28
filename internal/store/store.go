@@ -329,6 +329,8 @@ func (s State) UpdateSettings() UpdateState {
 
 // State — содержимое state.json.
 type State struct {
+	RestoreID string `json:"restore_id,omitempty"` // метка последнего восстановления (replace.go)
+
 	User     string          `json:"user,omitempty"`
 	PassHash string          `json:"pass_hash,omitempty"`
 	Subs     map[string]Sub  `json:"subs,omitempty"`
@@ -364,6 +366,10 @@ type State struct {
 	BGPFeeds []BGPFeed `json:"bgp_feeds,omitempty"`
 	// Pause — VPN на паузе; nil — нет.
 	Pause *Pause `json:"pause,omitempty"`
+	// Schedule — расписание сценариев (schedule.go). ScheduleOff — до какого времени оно не действует:
+	// человек сам выбрал другое, и до конца текущей строки остаётся его выбор.
+	Schedule    []Slot    `json:"schedule,omitempty"`
+	ScheduleOff time.Time `json:"schedule_off,omitzero"`
 	// LoginSeen — адреса, с которых уже входили в консоль (последний — первым).
 	LoginSeen []string `json:"login_seen,omitempty"`
 }
@@ -385,10 +391,10 @@ func (s State) FailoverSettings() Failover {
 func (s State) Configured() bool { return s.User != "" && s.PassHash != "" }
 
 func (s State) clone() State {
-	c := State{User: s.User, PassHash: s.PassHash, Subs: map[string]Sub{}, Up: map[string]bool{},
+	c := State{RestoreID: s.RestoreID, User: s.User, PassHash: s.PassHash, Subs: map[string]Sub{}, Up: map[string]bool{},
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
 		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...),
-		LoginSeen: append([]string(nil), s.LoginSeen...)}
+		LoginSeen: append([]string(nil), s.LoginSeen...), Schedule: append([]Slot(nil), s.Schedule...), ScheduleOff: s.ScheduleOff}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f
@@ -440,7 +446,9 @@ type Store struct {
 	mu   sync.RWMutex
 	st   State
 	aead cipher.AEAD // ключ секретов (secrets.go), читается лениво
-	lost []string    // секреты, которые не удалось расшифровать при открытии
+	// profMu — каталог профилей: при восстановлении копии он меняется целиком
+	profMu sync.RWMutex
+	lost   []string // секреты, которые не удалось расшифровать при открытии
 }
 
 // Open открывает (и при необходимости создаёт) хранилище.
@@ -471,6 +479,9 @@ func Open(dir string) (*Store, error) {
 		s.st.Policy = newPolicy()
 	default:
 		return nil, err
+	}
+	if err := recoverProfiles(dir, s.st.RestoreID); err != nil {
+		return nil, fmt.Errorf("профили после прерванного восстановления: %w", err)
 	}
 	return s, nil
 }
@@ -517,6 +528,12 @@ func (s *Store) profilePath(name string) string {
 
 // ListProfiles возвращает имена профилей по алфавиту.
 func (s *Store) ListProfiles() ([]string, error) {
+	s.profMu.RLock()
+	defer s.profMu.RUnlock()
+	return s.listProfiles()
+}
+
+func (s *Store) listProfiles() ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(s.dir, "profiles"))
 	if err != nil {
 		return nil, err
@@ -537,6 +554,12 @@ func (s *Store) ReadProfile(name string) (string, error) {
 	if !ValidName(name) {
 		return "", fmt.Errorf("недопустимое имя профиля (разрешено [a-zA-Z0-9_-], до %d символов)", MaxNameLen)
 	}
+	s.profMu.RLock()
+	defer s.profMu.RUnlock()
+	return s.readProfile(name)
+}
+
+func (s *Store) readProfile(name string) (string, error) {
 	raw, err := os.ReadFile(s.profilePath(name))
 	if errors.Is(err, os.ErrNotExist) {
 		return "", ErrNotFound
@@ -555,6 +578,15 @@ func (s *Store) WriteProfile(name, content string) error {
 	if _, ok := s.Snapshot().Group(name); ok {
 		return fmt.Errorf("имя «%s» занято группой туннелей", name)
 	}
+	s.profMu.Lock()
+	defer s.profMu.Unlock()
+	if _, err := os.Stat(s.profilePath(name)); errors.Is(err, os.ErrNotExist) {
+		if names, err := s.listProfiles(); err != nil {
+			return err
+		} else if len(names) >= MaxProfiles {
+			return fmt.Errorf("профилей уже %d, больше завести нельзя", len(names))
+		}
+	}
 	return writeFileAtomic(s.profilePath(name), []byte(content))
 }
 
@@ -563,6 +595,8 @@ func (s *Store) DeleteProfile(name string) error {
 	if !ValidName(name) {
 		return fmt.Errorf("недопустимое имя профиля")
 	}
+	s.profMu.Lock()
+	defer s.profMu.Unlock()
 	if err := os.Remove(s.profilePath(name)); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ErrNotFound

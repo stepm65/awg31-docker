@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"awg31/internal/policy"
@@ -11,7 +12,9 @@ import (
 )
 
 func (s *Server) devicesView() map[string]any {
-	devs := s.cfg.Store.Snapshot().Devices
+	st := s.cfg.Store.Snapshot()
+	st.Settle(time.Now())
+	devs := st.Devices
 	if devs == nil {
 		devs = []store.Device{}
 	}
@@ -26,17 +29,41 @@ func (s *Server) handleGetDevices(w http.ResponseWriter, _ *http.Request, _ stri
 // правила (src=@id), удалить нельзя: правило молча стало бы общим.
 func (s *Server) handlePutDevices(w http.ResponseWriter, r *http.Request, _ string) {
 	var body struct {
-		Devices []store.Device `json:"devices"`
+		Devices []struct {
+			store.Device
+			Term string `json:"term"` // срок режима: минуты или morning; пусто — как было
+		} `json:"devices"`
 	}
 	if !decode(w, r, &body, 128<<10) {
 		return
 	}
-	devs, err := store.NormalizeDevices(body.Devices)
+	snap, now := s.cfg.Store.Snapshot(), time.Now()
+	snap.Settle(now)
+	in := make([]store.Device, len(body.Devices))
+	for i, d := range body.Devices {
+		old, _ := snap.DeviceByID(d.ID)
+		in[i] = d.Device
+		in[i].Until, in[i].Back = time.Time{}, ""
+		if d.Term == "" && old.Mode == d.Mode {
+			in[i].Until, in[i].Back = old.Until, old.Back
+		}
+		if d.Term != "" {
+			until, ok := termEnd(d.Term, now)
+			if !ok {
+				writeErr(w, http.StatusBadRequest, "неизвестный срок режима")
+				return
+			}
+			in[i].Until, in[i].Back = until, old.Mode
+			if !old.Until.IsZero() { // прежний режим и сам был временным
+				in[i].Back = old.Back
+			}
+		}
+	}
+	devs, err := store.NormalizeDevices(in)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	snap := s.cfg.Store.Snapshot()
 	names, _ := s.cfg.Store.ListProfiles()
 	for _, d := range devs {
 		old, _ := snap.DeviceByID(d.ID) // туннель, удалённый раньше, сохранению других устройств не мешает
@@ -65,6 +92,23 @@ func (s *Server) handlePutDevices(w http.ResponseWriter, r *http.Request, _ stri
 	}
 	s.cfg.Logf("devices: %d saved", len(devs))
 	writeJSON(w, http.StatusOK, s.devicesView())
+}
+
+// termEnd — когда кончится срок: 60, 120 или 360 минут либо ближайшие 07:00 по часам роутера.
+func termEnd(term string, now time.Time) (time.Time, bool) {
+	switch term {
+	case "60", "120", "360":
+		n, _ := strconv.Atoi(term)
+		return now.Add(time.Duration(n) * time.Minute).UTC().Truncate(time.Second), true
+	case "morning":
+		y, m, d := now.Date()
+		at := time.Date(y, m, d, 7, 0, 0, 0, now.Location())
+		if !at.After(now) {
+			at = time.Date(y, m, d+1, 7, 0, 0, 0, now.Location())
+		}
+		return at.UTC(), true
+	}
+	return time.Time{}, false
 }
 
 // handleDeviceLeases отдаёт аренды DHCP роутера, чтобы добавить устройства из них.

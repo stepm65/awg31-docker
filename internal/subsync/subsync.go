@@ -232,13 +232,19 @@ func (s *Service) Sync(ctx context.Context, name string) (changed bool, err erro
 		wasReopened := reopened
 		reopened = false
 		if err := s.restart(ctx, name, clean, !wasReopened); err != nil {
-			// Новый конфиг не поднялся: возвращаем прежний профиль и туннель.
-			if changed && cur != "" {
-				_ = s.Store.WriteProfile(name, cur)
-			}
+			// Новый конфиг не поднялся: возвращаем прежний профиль и туннель. Срок свой: исходный запрос
+			// мог кончиться как раз на неудачном запуске.
+			rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)
+			defer cancel()
 			msg := fmt.Errorf("новый конфиг не поднялся (%v)", err)
+			if changed && cur != "" {
+				if werr := s.Store.WriteProfile(name, cur); werr != nil {
+					// в файле остался новый конфиг: после перезапуска контейнер взял бы его
+					msg = fmt.Errorf("%w; прежний файл профиля не записался: %v", msg, werr)
+				}
+			}
 			if cur != "" {
-				if rerr := s.restart(ctx, name, cur, false); rerr != nil && !errors.Is(rerr, tunnel.ErrAlreadyUp) {
+				if rerr := s.restart(rctx, name, cur, false); rerr != nil && !errors.Is(rerr, tunnel.ErrAlreadyUp) {
 					msg = fmt.Errorf("%w; прежний конфиг тоже не поднялся: %v", msg, rerr)
 				} else {
 					msg = fmt.Errorf("%w; возвращён прежний конфиг", msg)

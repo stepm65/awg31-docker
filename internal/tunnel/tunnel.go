@@ -154,6 +154,8 @@ type Manager struct {
 	mu   sync.Mutex
 
 	routingErr  string            // последняя ошибка EnsureRouting (для UI)
+	dnsMarkBad  bool              // правило метки DNS или blackhole не встали
+	guard       map[string]bool   // семейства, где пересылка LAN мимо VPN закрыта в iptables
 	inboundErrs map[string]string // последние ошибки фильтра по туннелям (для UI)
 	clients     map[string]bool   // поднятые клиентские туннели (без профилей-серверов)
 	onChange    []func()          // вызываются после подъёма и остановки туннеля
@@ -183,6 +185,9 @@ func (m *Manager) changed() {
 func (m *Manager) RoutingError() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.opts.AutoRoute && m.opts.LanIface == "" {
+		return "не найден интерфейс LAN: маршрутизация и kill switch не работают (AWG_LAN_IFACE)"
+	}
 	return m.routingErr
 }
 
@@ -197,7 +202,7 @@ func New(r Runner, o Options) *Manager {
 	if o.RunDir == "" {
 		o.RunDir = "/run/awg31"
 	}
-	return &Manager{r: r, opts: o, tables: map[string]int{}, clients: map[string]bool{}, inboundErrs: map[string]string{}}
+	return &Manager{r: r, opts: o, tables: map[string]int{}, clients: map[string]bool{}, guard: map[string]bool{}, inboundErrs: map[string]string{}}
 }
 
 func (m *Manager) logf(format string, args ...any) {
@@ -284,7 +289,14 @@ func (m *Manager) up(ctx context.Context, name, content string) error {
 	}
 	filter := m.opts.AutoRoute && !server
 	if filter {
-		_ = m.applyInbound(ctx, name, table)
+		if err := m.applyInbound(ctx, name, table); errors.Is(err, errOpenInbound) {
+			_ = os.Remove(path)
+			release()
+			m.closeInbound(context.WithoutCancel(ctx), name, table)
+			m.unlimitInbound(context.WithoutCancel(ctx), name)
+			m.unblockInbound(context.WithoutCancel(ctx), name, "INPUT", "FORWARD")
+			return err
+		}
 	}
 	if _, err := m.r.Run(ctx, m.opts.AwgQuick, "up", path); err != nil {
 		_ = os.Remove(path)

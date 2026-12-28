@@ -34,8 +34,9 @@ type devMode struct {
 	target string
 }
 
-func devModes(devs []store.Device) (out []devMode) {
+func devModes(devs []store.Device, now time.Time) (out []devMode) {
 	for _, d := range devs {
+		d.Mode = d.ModeAt(now)
 		p, ok := d.Prefix()
 		if !ok || d.Mode == "" {
 			continue
@@ -71,6 +72,11 @@ func (e *Engine) deviceMode(src netip.Addr) (devMode, bool) {
 
 // pausedAt — VPN на паузе (под e.mu).
 func (e *Engine) pausedAt(now time.Time) bool {
+	return now.Before(e.slotPause) || e.manualPause(now)
+}
+
+// manualPause — на паузу поставил человек (под e.mu).
+func (e *Engine) manualPause(now time.Time) bool {
 	return e.pause != nil && (e.pause.Until.IsZero() || (now.Before(e.pause.Until) && e.pause.Until.Sub(now) <= maxPause))
 }
 
@@ -79,10 +85,70 @@ func (e *Engine) Paused() (bool, time.Time) {
 	e.init()
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	if !e.pausedAt(e.Now()) {
-		return false, time.Time{}
+	switch now := e.Now(); {
+	case e.manualPause(now):
+		return true, e.pause.Until
+	case now.Before(e.slotPause):
+		return true, e.slotPause
 	}
-	return true, e.pause.Until
+	return false, time.Time{}
+}
+
+// slotKey — что сейчас зависит от времени: строка расписания и временные режимы устройств.
+func slotKey(st store.State, now time.Time) string {
+	k := ""
+	if x, end, ok := st.SlotAt(now); ok {
+		k = x.What + " " + end.String()
+	}
+	for _, d := range st.Devices {
+		if !d.Until.IsZero() {
+			k += "|" + d.ID + d.ModeAt(now)
+		}
+	}
+	return k
+}
+
+// Tick перечитывает настройки, если наступило время расписания или кончился временный режим устройства.
+// Возвращает true, когда что-то поменялось.
+func (e *Engine) Tick() bool {
+	e.init()
+	now := e.Now()
+	st := e.Store.Snapshot()
+	e.mu.RLock()
+	key, old := slotKey(st, now), e.slot
+	e.mu.RUnlock()
+	if st.Settle(now) { // истёкшие сроки убираем и из справочника
+		_ = e.Store.Update(func(s *store.State) error { s.Settle(now); return nil })
+	}
+	if key == old {
+		return false
+	}
+	was, _, _ := strings.Cut(old, "|")
+	is, _, _ := strings.Cut(key, "|")
+	x, end, ok := st.SlotAt(now)
+	switch {
+	case was == is:
+		e.logf("devices: a temporary mode is over")
+	case ok:
+		e.logf("schedule: %s until %s", x.What, end.Format("15:04"))
+	default:
+		e.logf("schedule: nothing is active, the chosen settings are in force")
+	}
+	if err := e.Reload(); err != nil {
+		e.logf("policy: geo databases: %v", err)
+	}
+	if e.OnTime != nil {
+		e.OnTime()
+	}
+	return true
+}
+
+// setTimed запоминает то, что зависит от времени (под e.mu).
+func (e *Engine) setTimed(st store.State, now time.Time) {
+	e.devs, e.pause, e.slot, e.slotPause = devModes(st.Devices, now), st.Pause, slotKey(st, now), time.Time{}
+	if x, end, ok := st.SlotAt(now); ok && x.What == store.SlotPause {
+		e.slotPause = end
+	}
 }
 
 // Refresh перечитывает паузу и режимы устройств, не трогая правила и базы.
@@ -90,7 +156,7 @@ func (e *Engine) Refresh() {
 	e.init()
 	snap := e.Store.Snapshot()
 	e.mu.Lock()
-	e.devs, e.pause = devModes(snap.Devices), snap.Pause
+	e.setTimed(snap, e.Now())
 	e.mu.Unlock()
 	e.MarkDirty()
 }

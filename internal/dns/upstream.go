@@ -333,6 +333,9 @@ func (s *Server) Lookup(ctx context.Context, name string, proxy bool) ([]netip.A
 			return nil, err
 		}
 		if o.AutoRoute && o.LanIface != "" {
+			if o.KillSwitch && !s.viaVPN() {
+				return nil, errors.New("правила маршрутизации контейнера не на месте: DNS через VPN недоступен")
+			}
 			mark = tunnel.PrimaryMark
 		}
 	}

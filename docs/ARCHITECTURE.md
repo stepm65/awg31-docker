@@ -30,7 +30,8 @@ internal/
   notify           уведомления о событиях: исходящий POST (Telegram sendMessage, JSON, текст), очередь,
                    ограничение частоты, повтор после 5xx, Watcher состояний туннелей и Streak сбоев
   update           раз в сутки номер последнего выпуска с GitHub; только сообщает, не обновляет
-  group            группы туннелей: балансировка (ECMP) и «по порядку», таблицы 150–169, основной выход = группа
+  group            группы туннелей: балансировка (ECMP), «по порядку» и «самый быстрый», таблицы 150–169, основной выход = группа
+  usage            расход трафика по дням: счётчики iptables и интерфейсов, файл на месяц
   version          версия сборки (ldflags из файла VERSION)
 routeros/          скрипты для роутера (install.rsc — меню, install-container.rsc, router-setup.rsc, uninstall.rsc, check.rsc — проверка), app.yaml и store.yaml;
                    их логику проверяет имитатор scripts/rsc_sim.py (сценарии — scripts/test-rsc-sim.py);

@@ -41,6 +41,11 @@ func (f *fakeROS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"error":401,"message":"Unauthorized"}`))
 		return
 	}
+	if strings.Contains(r.RequestURI, "%") { // настоящий RouterOS не раскодирует %2A в .id
+		w.WriteHeader(400)
+		_, _ = w.Write([]byte(`{"error":400,"message":"Bad Request","detail":"missing or invalid resource identifier"}`))
+		return
+	}
 	path := strings.TrimPrefix(r.URL.Path, "/rest")
 	f.calls = append(f.calls, r.Method+" "+path)
 	write := func(v any) { w.Header().Set("Content-Type", "application/json"); _ = json.NewEncoder(w).Encode(v) }

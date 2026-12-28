@@ -12,12 +12,15 @@ import (
 	"awg31/internal/tunnel"
 )
 
-// remember сохраняет настройки перед изменением. Неудача (кончилось место) изменению не мешает.
-func (s *Server) remember(kind, name string) {
+// remember сохраняет настройки перед изменением. Неудача (кончилось место) обычному изменению не мешает,
+// а восстановление из копии без неё не начинается.
+func (s *Server) remember(kind, name string) error {
 	_, rules := policy.Blocks(s.cfg.Store.Snapshot().PolicySettings().Rules)
-	if err := s.cfg.Store.Remember(kind, name, rules); err != nil {
+	err := s.cfg.Store.Remember(kind, name, rules)
+	if err != nil {
 		s.cfg.Logf("settings copy not saved: %v", err)
 	}
+	return err
 }
 
 // policyChange — что меняют: сами правила или списки и DNS (хранятся они вместе).
@@ -44,7 +47,10 @@ func (s *Server) handleRestoreCopy(w http.ResponseWriter, r *http.Request, _ str
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
-	s.remember("rollback", "")
+	if err := s.remember("rollback", ""); err != nil {
+		writeErr(w, http.StatusInternalServerError, "восстановление: копия нынешних настроек не сохранилась, ничего не изменено: "+err.Error())
+		return
+	}
 	// Как и восстановление из файла, начатое доводится до конца, даже если страницу закрыли.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 4*time.Minute)
 	defer cancel()
@@ -107,6 +113,7 @@ func (s *Server) rollback(ctx context.Context, b store.CopyBody) error {
 	if err := s.cfg.Store.Update(func(st *store.State) error {
 		next := b.State
 		next.User, next.PassHash, next.LoginSeen, next.Update, next.Pause = st.User, st.PassHash, st.LoginSeen, st.Update, st.Pause
+		next.Settle(time.Now())
 		if next.Subs == nil {
 			next.Subs = map[string]store.Sub{}
 		}

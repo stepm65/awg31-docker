@@ -217,6 +217,8 @@ type scriptRunner struct {
 	ups       int
 	downs     int
 	upped     []string
+	onFail    func() // вызывается при неудачном up
+	needCtx   bool   // команда с отменённым ctx не выполняется, как настоящая
 }
 
 func (r *scriptRunner) isUp() bool {
@@ -225,13 +227,19 @@ func (r *scriptRunner) isUp() bool {
 	return r.up
 }
 
-func (r *scriptRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+func (r *scriptRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.needCtx && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	switch {
 	case strings.HasSuffix(name, "awg-quick") && args[0] == "up":
 		raw, _ := os.ReadFile(args[1])
 		if r.failUpIf != "" && strings.Contains(string(raw), r.failUpIf) {
+			if r.onFail != nil {
+				r.onFail()
+			}
 			return []byte("boom"), errors.New("exit status 1")
 		}
 		r.up = true
@@ -310,6 +318,30 @@ func TestSyncRollsBackWhenNewConfigDoesNotComeUp(t *testing.T) {
 	sub := st.Snapshot().Subs["wg0"]
 	if sub.ETag != etagBefore || sub.LastError == "" {
 		t.Fatalf("ETag не должен продвигаться после неудачи (чтобы повторить попытку): %q -> %q, err=%q", etagBefore, sub.ETag, sub.LastError)
+	}
+}
+
+// Запрос оборвался, пока поднимался новый конфиг: прежний туннель всё равно возвращается.
+func TestSyncRollsBackAfterRequestIsCancelled(t *testing.T) {
+	oldConf := confWith("192.0.2.1:51820")
+	var serve atomic.Value
+	serve.Store(oldConf)
+	svc, st, run, _ := scripted(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(serve.Load().(string)))
+	})
+	if _, err := svc.Sync(context.Background(), "wg0"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	run.mu.Lock()
+	run.failUpIf, run.onFail, run.needCtx = "198.51.100.7", cancel, true
+	run.mu.Unlock()
+	serve.Store(confWith("198.51.100.7:443"))
+	if _, err := svc.Sync(ctx, "wg0"); err == nil || !strings.Contains(err.Error(), "возвращён прежний") {
+		t.Fatalf("%v", err)
+	}
+	if got, _ := st.ReadProfile("wg0"); got != oldConf || !run.isUp() {
+		t.Fatalf("прежний туннель не вернулся (поднят: %v)", run.isUp())
 	}
 }
 

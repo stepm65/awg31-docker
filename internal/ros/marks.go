@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/netip"
 	"strings"
+	"time"
 
 	"awg31/internal/store"
 )
@@ -80,7 +81,7 @@ func syncSources(ctx context.Context, c *Client, list string, devs []netip.Prefi
 }
 
 func (m *Manager) sources(ctx context.Context, c *Client, r store.Router, st *Status) error {
-	if err := syncSources(ctx, c, r.AddressList, m.Policy.DeviceAddrs(), m.Store.Snapshot().PolicySettings().WholeLAN()); err != nil {
+	if err := syncSources(ctx, c, r.AddressList, m.Policy.DeviceAddrs(), m.Store.Snapshot().PolicyAt(time.Now()).WholeLAN()); err != nil {
 		return err
 	}
 	marks, err := readMarks(ctx, c, r.AddressList)

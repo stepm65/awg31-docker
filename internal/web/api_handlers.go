@@ -63,6 +63,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"gateway":     o.AutoRoute,
 		"lan_iface":   o.LanIface,
 		"kill_switch": o.AutoRoute && o.LanIface != "" && o.KillSwitch,
+		"kill_state":  s.cfg.Tunnels.KillSwitchState(), // on, partial (правила не на месте), off
+		"dns_error":   s.dnsError(),
 		"ipv6":        o.IPv6,
 		"table":       tunnel.RouteTable,
 		"error":       s.cfg.Tunnels.RoutingError(),
@@ -70,9 +72,11 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"inbound_locked": o.InboundLocked,
 		"inbound_all":    o.InboundAll,
 	}}
+	st0 := s.cfg.Store.Snapshot()
+	resp["scenario"] = s.scenarioView().Now // сработало расписание: страница перечитает правила
 	if s.cfg.Policy != nil {
 		if on, until := s.cfg.Policy.Paused(); on {
-			resp["pause"] = map[string]any{"until": until, "forever": until.IsZero()}
+			resp["pause"] = map[string]any{"until": until, "forever": until.IsZero(), "scheduled": st0.Pause == nil}
 		}
 	}
 	if s.cfg.Router != nil {

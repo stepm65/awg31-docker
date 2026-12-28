@@ -5,7 +5,7 @@
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.14.1/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -22,12 +22,13 @@
 #                                    настройки (после перезагрузки образ скачивается снова сам).
 #                                    По умолчанию auto: где контейнер стоит сейчас, иначе первый диск
 #                                    не tmpfs со 100 МиБ свободного места, иначе встроенная память
-#    :global AWG31TAR "awg31-0.14.1-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#    :global AWG31TAR "awg31-0.15.0-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
 #                                    уже лежащий на роутере (скачайте его на компьютере со страницы
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
 #    :global AWG31DATADIR "awg31/data"   куда класть данные (профили, пароль, сертификат)
 #    :global AWG31IMAGE "<имя:тег>"  другой образ из реестра (своё зеркало, другая версия)
+#    :global AWG31NOCHECK true       не проверять заранее, что образ есть в реестре
 #    :global AWG31UPGRADE true       обновить существующий контейнер образом из реестра
 #    :global AWG31KEEPTAR true       не удалять .tar после распаковки (нужно, если root-dir на tmpfs)
 #    :global AWG31ARMV5 true     образ для EN7562CT (hEX refresh, hEX S 2025); обычно определяется сам
@@ -115,12 +116,12 @@
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.14.1"
+:local ver "0.15.0"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.14.1"
+:local image "ghcr.io/stepm65/awg31-docker:0.15.0"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
@@ -423,6 +424,33 @@
 }
 :if ([:len $clash] > 0) do={
   :error ("the container subnet " . $net . " overlaps with " . $clash . ": choose another one (:global AWG31NET \"10.99.0.0/30\") or remove that address, then run the script again. Nothing was changed")
+}
+# Образ новой версии должен уже лежать в реестре: старый контейнер удаляется раньше, чем скачивается
+# новый, и без этой проверки роутер остался бы без VPN (сборка ещё идёт, реестр недоступен). Проверяется
+# только ghcr.io; :global AWG31NOCHECK true пропускает проверку.
+:global AWG31NOCHECK
+:global AWG31UPGRADE
+:local chk true
+:if ([:typeof $AWG31NOCHECK] = "bool") do={ :if ($AWG31NOCHECK) do={ :set chk false } }
+:if (([:len $tarfile] > 0) || ([:pick $image 0 8] != "ghcr.io/")) do={ :set chk false }
+:if (([:len [/container/find name=$cname]] > 0) && ($AWG31UPGRADE != true)) do={ :set chk false }
+:if ($chk) do={
+  :local ref [:pick $image 8 [:len $image]]
+  :local sep [:find $ref ":"]
+  :local itag "latest"
+  :if ([:typeof $sep] = "num") do={ :set itag [:pick $ref ($sep + 1) [:len $ref]]; :set ref [:pick $ref 0 $sep] }
+  :local found false
+  :do {
+    :local ans [/tool/fetch url=("https://ghcr.io/token?scope=repository:" . $ref . ":pull") check-certificate=yes-without-crl output=user as-value]
+    :local tkn ([:deserialize from=json value=($ans->"data")]->"token")
+    :local hdr ("Authorization: Bearer " . $tkn . ",Accept: application/vnd.oci.image.index.v1+json")
+    :local man [/tool/fetch url=("https://ghcr.io/v2/" . $ref . "/manifests/" . $itag) check-certificate=yes-without-crl http-header-field=$hdr output=user as-value]
+    :if ([:len ($man->"data")] > 0) do={ :set found true }
+  } on-error={}
+  :if (!$found) do={
+    :error ("image " . $image . " cannot be taken from the registry: this version is still being built (it takes up to 30 minutes after the release) or ghcr.io does not answer. Try again later; :global AWG31NOCHECK true skips this check. Nothing was changed")
+  }
+  :put ("image " . $image . " is in the registry")
 }
 
 # --- 1. RAM-диск, veth и адрес роутера ---

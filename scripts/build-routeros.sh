@@ -17,9 +17,10 @@ for p in "${PLATFORMS[@]}"; do
     esac
     out="dist/awg31-${VERSION}-${p//\//-}.tar"
     echo ">> $p -> $out"
+    # уровень сжатия 9: тот же gzip, но архив меньше на 20-30 КБ
     # type=docker даёт архив в формате «docker save»: его понимает /container/add file=
     file=Dockerfile; [ "$p" = linux/arm/v5 ] && file=Dockerfile.armv5
     docker buildx build --platform "$p" -f "$file" --build-arg VERSION="$VERSION" \
-        -t "awg31:${VERSION}" --output "type=docker,dest=${out}" .
+        -t "awg31:${VERSION}" --output "type=docker,dest=${out},compression=gzip,compression-level=9,force-compression=true" .
 done
 (cd dist && sha256sum awg31-"${VERSION}"-*.tar > SHA256SUMS && cat SHA256SUMS)

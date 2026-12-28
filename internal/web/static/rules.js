@@ -201,7 +201,7 @@
     m.items.forEach(function (it) {
       if (it.t === "raw") { n++; return; }
       n += it.pre.length;
-      if (it.head) n++;
+      if (it.head) { n++; it.hln = n; }
       it.lines.forEach(function (l) { n += l.pre.length; n++; l.ln = n; });
       n += it.trail;
     });
