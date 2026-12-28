@@ -1,8 +1,15 @@
+:put "x"
+/interface/veth/set [find name="x"] no-such-field=1
 /interface/veth/set [find name="x"] gateway6=""
 /interface/veth/set [find name="x"] gateway6=::
 /interface/veth/set [find name="x"] !gateway6
 /interface/veth/unset [find name="x"] gateway6
-/interface/veth/set [find name="x"] no-such-field=1
+/no/such/menu/print
+:put (1 + 
+/ip/firewall/mangle/set [find comment="x"] !in-interface-list
+/ip/firewall/mangle/set [find comment="x"] in-interface-list=""
+/ip/firewall/mangle/unset [find comment="x"] in-interface-list
+/import x.rsc verbose=yes dry-run
 :local f do={}; $f 1 "a=\"x\" b"
 :local f do={}; $f "a=\"x\" b"
 :local f do={}; $f 1 "a x b"
@@ -419,5 +426,3 @@
 :local job; :set job ($job . ":delay 30s\r\n:local total [:len [/system/package/find where name=\"container\"]]\r\n:local avail 0\r\n")
 :local avail; :local job; :set job ($job . ":do { :set avail [:len [/system/package/find where name=\"container\" available=yes]] } on-error={}\r\n")
 :local job; :set job ($job . ":local mode false\r\n:do { :set mode ([:tostr [/system/device-mode/get container]] = \"true\") } on-error={}\r\n")
-:local job; :set job ($job . ":local task [/system/scheduler/find name=\"awg31-continue\"]\r\n")
-:local job; :local mode; :set job ($job . ":if (!\$mode) do={ :log warning \"awg31: container mode is off. Run /system/device-mode/update container=yes and press the button; the installation will go on after the reboot\" } else={\r\n")

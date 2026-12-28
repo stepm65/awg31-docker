@@ -1,3 +1,10 @@
+/routing/bgp/connection/remove [find name="awg31"]
+/routing/bgp/instance/remove [find name="awg31"]
+/routing/filter/rule/remove [find chain="awg31-in"]
+/routing/rule/remove [find comment="awg31_bgp"]
+/routing/table/remove [find name="awg31-bgp"]
+:do {} on-error={ :put "BGP: check /routing/bgp/connection/print" }
+:local cname; :local cid [/container/find name=$cname]
 :local cid; :if ([:len $cid] > 0) do={}
 :local cid; :do { /container/stop $cid } on-error={}
 :local t 0

@@ -1,3 +1,5 @@
+:local job; :set job ($job . ":local task [/system/scheduler/find name=\"awg31-continue\"]\r\n")
+:local job; :local mode; :set job ($job . ":if (!\$mode) do={ :log warning \"awg31: container mode is off. Run /system/device-mode/update container=yes and press the button; the installation will go on after the reboot\" } else={\r\n")
 :local avail; :local job; :local self; :local task; :local total; :set job ($job . "  :if (\$total > \$avail) do={\r\n    /system/scheduler/remove \$task\r\n    :log info \"awg31: installing\"\r\n    /import file-name=" . $self . "\r\n    :log warning \"awg31: installed. The address and the token: /log/print where message~\\\"SETUP TOKEN\\\"\"\r\n  } else={\r\n")
 :local job; :local task; :set job ($job . "    :if ([/system/scheduler/get \$task comment] = \"awg31: package requested\") do={\r\n      /system/scheduler/remove \$task\r\n      :log error \"awg31: the container package did not install. Install it by hand (System - Packages) and run install.rsc again\"\r\n    } else={\r\n")
 :local job; :local task; :set job ($job . "      /system/scheduler/set \$task comment=\"awg31: package requested\"\r\n      :log info \"awg31: installing the container package, the router will reboot\"\r\n      :do { /system/package/update/check-for-updates once } on-error={}\r\n      :delay 15s\r\n      /system/package/enable container\r\n      /system/package/apply-changes\r\n    }\r\n  }\r\n}\r\n")
@@ -363,7 +365,3 @@
 :local cname; :local setPriv [:parse ("/container/set " . $cname . " privileged=yes")]
 :local setPriv; $setPriv
 :local cname; :put ("+ container " . $cname . ": privileged=yes")
-:local cname; :do {} on-error={ :put ("could not set privileged=yes: run /container/stop " . $cname . "; /container/set " . $cname . " privileged=yes; /container/start " . $cname) }
-:local cname; :put ("container " . $cname . " already runs in privileged mode")
-:local wantPriv; :if (!$wantPriv) do={ :put "privileged mode is off (AWG31PRIVILEGED false)" }
-:put "[3/4] starting"
