@@ -5,7 +5,7 @@
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -22,7 +22,7 @@
 #                                    настройки (после перезагрузки образ скачивается снова сам).
 #                                    По умолчанию auto: где контейнер стоит сейчас, иначе первый диск
 #                                    не tmpfs со 100 МиБ свободного места, иначе встроенная память
-#    :global AWG31TAR "awg31-0.15.0-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#    :global AWG31TAR "awg31-0.15.1-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
 #                                    уже лежащий на роутере (скачайте его на компьютере со страницы
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
@@ -116,12 +116,12 @@
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.15.0"
+:local ver "0.15.1"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.15.0"
+:local image "ghcr.io/stepm65/awg31-docker:0.15.1"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
@@ -756,12 +756,7 @@
     :global AWG31LIST
     :global AWG31IIFLIST
     :global AWG31LAST
-    :local q "v=1"
-    :if ([:typeof $AWG31ALL] = "bool") do={ :if ($AWG31ALL) do={ :set q ($q . "&all=1") } }
-    :if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set q ($q . "&list=" . $AWG31LIST) } }
-    :if ([:typeof $AWG31IIFLIST] = "str") do={ :if ([:len $AWG31IIFLIST] > 0) do={ :set q ($q . "&iif=" . $AWG31IIFLIST) } }
-    :if ([:typeof $AWG31LAST] = "bool") do={ :if ($AWG31LAST) do={ :set q ($q . "&last=1") } }
-    :local su ("https://" . $cip . ":" . $port . "/router-setup.rsc?" . $q)
+    :local su ("https://" . $cip . ":" . $port . "/router-setup.rsc?plain=1")
     :put "asking the container for its router-setup.rsc (it needs a few seconds to start, up to 90 s) ..."
     :local got false
     :local n 0
@@ -770,12 +765,33 @@
       :if (!$got) do={ :delay 5s; :set n ($n + 1) }
     }
     :if ($got) do={
-      :put "applying the router-setup script from the container ..."
+      # Сертификат контейнера самоподписанный, поэтому скрипт проверяем по содержимому: сумма записана
+      # здесь, в файле с GitHub. Команда лежит в строке: старая RouterOS не разобрала бы весь блок.
+      # После правки router-setup.rsc: scripts/router_setup_sum.py --write
+      :local rsum "1e4b1c28464c3fd4e2a00834509db9cfec153e24788cc6f49ccd6538da07c361422b65e39cb901264d5824388d54e3f6b3767797eb80b3433bfe93a565ec9160"
+      :local sum ""
       :do {
-        /import file-name="awg31-router-setup.rsc"
-        :set setupDone true
+        :local hash [:parse ":return [:convert \$1 transform=sha512 to=hex]"]
+        :set sum [:tostr [$hash [/file/get [find name="awg31-router-setup.rsc"] contents]]]
+      } on-error={}
+      :if (([:len $sum] = 128) && ($sum != $rsum)) do={
         :do { /file/remove [find name="awg31-router-setup.rsc"] } on-error={}
-      } on-error={ :put "router-setup failed: read its messages above; the file awg31-router-setup.rsc is kept, /import it again after fixing the cause" }
+        :put ("ERROR: router-setup.rsc from the container is not the one of version " . $ver . ": it was NOT applied. If the image is of another version, use install-container.rsc of that version; otherwise download router-setup.rsc from the release " . $ver . " and run /import router-setup.rsc")
+      } else={
+        :if ([:len $sum] = 128) do={ :put "router-setup.rsc: checksum is correct" } else={ :put "NOTE: this RouterOS cannot check the checksum of router-setup.rsc" }
+        # настройки, которые раньше дописывал контейнер
+        :global AWG31IPHINT $cip
+        :if ([:typeof $AWG31ALL] != "bool") do={ :set AWG31ALL false }
+        :if ([:typeof $AWG31LIST] != "str") do={ :set AWG31LIST "" }
+        :if ([:typeof $AWG31IIFLIST] != "str") do={ :set AWG31IIFLIST "" }
+        :if ([:typeof $AWG31LAST] != "bool") do={ :set AWG31LAST false }
+        :put "applying the router-setup script from the container ..."
+        :do {
+          /import file-name="awg31-router-setup.rsc"
+          :set setupDone true
+          :do { /file/remove [find name="awg31-router-setup.rsc"] } on-error={}
+        } on-error={ :put "router-setup failed: read its messages above; the file awg31-router-setup.rsc is kept, /import it again after fixing the cause" }
+      }
     } else={
       :if ([:len [/ip/firewall/nat/find comment=($pfx . "nat")]] > 0) do={
         :put "the container did not answer, but the container rules are already on the router: nothing to do"

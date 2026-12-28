@@ -48,6 +48,7 @@ jobs:
         run: |
           python3 scripts/check-rsc.py
           bash scripts/test-check-rsc.sh
+          python3 scripts/router_setup_sum.py
       - name: Установка на имитаторе роутера
         run: python3 scripts/test-rsc-sim.py
 
@@ -185,7 +186,7 @@ jobs:
             VERSION=${{ steps.ver.outputs.version }}
           tags: awg31:smoke
           cache-from: type=gha
-      - name: Запуск образа (tini, веб-консоль, ip rule, остановка)
+      - name: Запуск образа (PID 1, веб-консоль, ip rule, остановка)
         run: |
           set -eu
           # таблицы legacy-iptables на раннере не загружены, а из контейнера modprobe недоступен
@@ -200,7 +201,10 @@ jobs:
           docker logs smoke
           [ -n "$ok" ] || { echo "веб-консоль не ответила" >&2; exit 1; }
           pid1="$(docker exec smoke cat /proc/1/comm)"
-          [ "$pid1" = "tini" ] || { echo "PID 1: $pid1, ожидался tini" >&2; exit 1; }
+          [ "$pid1" = "init.sh" ] || { echo "PID 1: $pid1, ожидался init.sh" >&2; exit 1; }
+          # RouterOS даёт время на остановку, только если у PID 1 есть обработчик SIGTERM (бит 15 в SigCgt)
+          cgt="$(docker exec smoke awk '/^SigCgt/ {print $2}' /proc/1/status)"
+          [ $(( 0x$cgt & 0x4000 )) != 0 ] || { echo "PID 1 не обрабатывает SIGTERM: $cgt" >&2; exit 1; }
           docker exec smoke ip -4 rule show | grep -q 'lookup local' || { echo "нет ip rule lookup local" >&2; exit 1; }
           if docker exec smoke sh -c 'cat /proc/[0-9]*/stat' | awk '$3 == "Z"' | grep -q .; then echo "есть зомби-процессы" >&2; exit 1; fi
           # всё, что образ делает с iptables и ip (после ужатия ничего не должно пропасть)
@@ -269,7 +273,8 @@ jobs:
           took=$(( $(date +%s) - start ))
           code="$(docker inspect -f '{{.State.ExitCode}}' smoke)"
           echo "остановка: ${took} с, код $code"
-          [ "$took" -lt 15 ] || { echo "контейнер не остановился по SIGTERM" >&2; exit 1; }
+          docker logs smoke 2>&1 | grep -q ' stopped$' || { echo "awgd не завершил работу сам" >&2; exit 1; }
+          [ "$took" -lt 9 ] || { echo "контейнер не остановился по SIGTERM" >&2; exit 1; }
       - name: Вход в GHCR (только для тегов)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

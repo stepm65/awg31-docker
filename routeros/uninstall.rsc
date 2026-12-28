@@ -7,17 +7,20 @@
 #  таблицу маршрутизации awg31, Netwatch awg31_health, список адресов awg31-local и записи списка
 #  awg31 с комментарием awg31*. Остальные контейнеры, правила и маркировка роутера не затрагиваются.
 #
-#  Файлы (образ .tar, каталог данных awg31/data с профилями и ключами) и ВСЕ записи списка awg31
-#  (в том числе добавленные вручную) удаляются только с флагом:
+#  Полное удаление, без следов и без возможности вернуть туннели, ключи и пароль консоли:
 #    :global AWG31PURGE true
+#  Дополнительно удаляются: файлы (образ, данные, скачанные скрипты awg31), все записи списка awg31, в том
+#  числе добавленные вручную, пользователь и группа awg31, сертификат awg31-www (служба www-ssl с ним
+#  выключается), условие connection-mark=no-mark у fasttrack (если меток соединений больше никто не
+#  ставит), наши записи в списках интерфейсов и сами списки WAN/LAN, если они пусты и не используются.
 #  Если список адресов назывался иначе, задайте то же имя: :global AWG31LIST "my-vpn"
 #  Запуск: /import uninstall.rsc
 #
-#  Не трогает (скрипты могли это изменить, прежнее состояние им неизвестно):
-#   - правило fasttrack: router-setup.rsc добавил ему connection-mark=no-mark; посмотрите
-#     /ip/firewall/filter/print where action=fasttrack-connection и уберите условие, если его не
-#     было раньше: /ip/firewall/filter/set <номер> !connection-mark
-#   - /ipv6/settings forward=yes, списки интерфейсов WAN/LAN и RAM-диск tmp1.
+#  Не трогает никогда:
+#   - /ipv6/settings forward (прежнее значение неизвестно) и RAM-диск tmp1;
+#   - пакет container и device-mode: ими могут пользоваться другие контейнеры;
+#   - журнал RouterOS и профиль на VPS: его удаляют в панели, иначе ключ продолжит действовать.
+#  Без AWG31PURGE остаются и fasttrack, и списки интерфейсов, и подключение консоли (awg31, www-ssl).
 #  Установленное через /app удаляется командами /app/print и /app/remove.
 # ============================================================================
 {
@@ -72,6 +75,9 @@
   }
 } on-error={ :put "home DNS: check /ip/dns/print, the servers were not restored" }
 :do { /system/scheduler/remove [find where name="awg31-boot" or name="awg31-continue"] } on-error={}
+:do { /system/script/remove [find name="awg31-continue"] } on-error={}
+# Записи FWD ведут на контейнер: без него эти имена не открывались бы
+:do { /ip/dns/static/remove [find comment~"^awg31"] } on-error={ :put "DNS: check /ip/dns/static/print where comment~\"awg31\"" }
 
 # BGP из консоли («RouterOS», режим BGP): сосед, фильтр, правила и таблица
 :do {
@@ -139,7 +145,10 @@
   :put ("address list " . $alist . ": removed entries with an awg31 comment (your own entries are kept; AWG31PURGE true removes all)")
 }
 
-:foreach k in={"-dev"; "-all"} do={ :do { /ip/firewall/address-list/remove [find where list=($alist . $k) comment~"^awg31"] } on-error={} }
+:foreach k in={"-dev"; "-all"} do={
+  :do { /ip/firewall/address-list/remove [find where list=($alist . $k) comment~"^awg31"] } on-error={}
+  :if ($purge) do={ :do { /ip/firewall/address-list/remove [find where list=($alist . $k) dynamic=no] } on-error={} }
+}
 
 # --- 6. Параметры контейнера и veth ---
 :do { /container/envs/remove [find list=$cname] } on-error={}
@@ -159,10 +168,68 @@
       :do { /file/remove $f } on-error={}
     }
   }
+  # скачанные скрипты: имена общие, поэтому смотрим, что внутри
+  :foreach n in={"install.rsc"; "install-container.rsc"; "router-setup.rsc"; "check.rsc"; "uninstall.rsc"} do={
+    :do {
+      :local id [/file/find name=$n]
+      :if ([:len $id] > 0) do={
+        :if ([:typeof [:find [/file/get $id contents] "awg31"]] = "num") do={ /file/remove $id } else={ :put ("file " . $n . " is not ours, kept") }
+      }
+    } on-error={ :put ("file " . $n . ": check it in Files and remove it by hand") }
+  }
   :local rest [:len [/file/find where name~"^awg31" or name~"/awg31"]]
   :if ($rest = 0) do={ :put "files: removed" } else={ :put ("files: " . $rest . " left, remove them in Winbox -> Files (or reboot: tmp1 is cleared)") }
 } else={
   :put "files (image .tar, awg31/data with profiles and keys) are kept; to delete them: :global AWG31PURGE true, then /import uninstall.rsc"
+}
+
+# --- 7a. Остальные следы (только с AWG31PURGE true) ---
+:local kept ""
+:if ($purge) do={
+  # подключение консоли к роутеру: служба, сертификат, пользователь
+  :foreach id in=[/ip/service/find where name="www-ssl"] do={
+    :do {
+      :if ([:tostr [/ip/service/get $id certificate]] = "awg31-www") do={
+        /ip/service/set $id disabled=yes certificate=none address=""
+        :put "service www-ssl: switched off, it used the certificate awg31-www"
+      }
+    } on-error={}
+  }
+  :do { /certificate/remove [find name="awg31-www"] } on-error={ :put "certificate awg31-www: remove it by hand, something else uses it" }
+  :do { /user/remove [find name="awg31"] } on-error={}
+  :do { /user/group/remove [find name="awg31"] } on-error={ :put "user group awg31: kept, other users are in it" }
+  :put "user, group and certificate of the console: removed"
+  # fasttrack: условие добавил router-setup.rsc, оно нужно, только пока кто-то метит соединения
+  :if ([:len [/ip/firewall/mangle/find where action=mark-connection]] = 0) do={
+    :foreach id in=[/ip/firewall/filter/find where action=fasttrack-connection] do={
+      :do { :if ([:tostr [/ip/firewall/filter/get $id connection-mark]] = "no-mark") do={ /ip/firewall/filter/set $id !connection-mark } } on-error={}
+    }
+  } else={ :set kept ($kept . " fasttrack rule (connection marks are still used);") }
+  # списки интерфейсов: если на список ссылается чужое правило, не трогаем и свою запись в нём
+  :global AWG31IIFLIST
+  :local lists {"WAN"; "LAN"}
+  :if ([:typeof $AWG31IIFLIST] = "str") do={ :if (([:pick $AWG31IIFLIST 0 5] = "awg31") && ([:len $AWG31IIFLIST] > 5)) do={ :set lists ($lists, $AWG31IIFLIST) } }
+  :foreach l in=$lists do={
+    :if ([:len [/interface/list/find name=$l]] > 0) do={
+      :local used 0
+      :do { :set used ($used + [:len [/ip/firewall/filter/find where in-interface-list~$l or out-interface-list~$l]]) } on-error={}
+      :do { :set used ($used + [:len [/ip/firewall/nat/find where in-interface-list~$l or out-interface-list~$l]]) } on-error={}
+      :do { :set used ($used + [:len [/ip/firewall/mangle/find where in-interface-list~$l or out-interface-list~$l]]) } on-error={}
+      :do { :set used ($used + [:len [/ip/firewall/raw/find where in-interface-list~$l or out-interface-list~$l]]) } on-error={}
+      :do { :set used ($used + [:len [/ipv6/firewall/filter/find where in-interface-list~$l or out-interface-list~$l]]) } on-error={}
+      :do { :set used ($used + [:len [/ipv6/firewall/nat/find where in-interface-list~$l or out-interface-list~$l]]) } on-error={}
+      :do { :set used ($used + [:len [/ipv6/firewall/mangle/find where in-interface-list~$l or out-interface-list~$l]]) } on-error={}
+      :do { :if ([:tostr [/ip/neighbor/discovery-settings/get discover-interface-list]] ~ $l) do={ :set used ($used + 1) } } on-error={}
+      :do { :if ([:tostr [/tool/mac-server/get allowed-interface-list]] ~ $l) do={ :set used ($used + 1) } } on-error={}
+      :do { :if ([:tostr [/tool/mac-server/mac-winbox/get allowed-interface-list]] ~ $l) do={ :set used ($used + 1) } } on-error={}
+      :if ($used = 0) do={
+        :do { /interface/list/member/remove [find where list=$l comment~"^awg31"] } on-error={}
+        :if ([:len [/interface/list/member/find list=$l]] = 0) do={ :do { /interface/list/remove [find name=$l]; :put ("interface list " . $l . ": removed, it was empty") } on-error={} }
+      } else={
+        :if ([:len [/interface/list/member/find where list=$l comment~"^awg31"]] > 0) do={ :set kept ($kept . " our entry in the interface list " . $l . " (your rules use the list);") }
+      }
+    }
+  }
 }
 
 # --- 8. Проверка ---
@@ -179,13 +246,26 @@
 :do { :set left ($left + [:len [/ipv6/firewall/nat/find comment~("^" . $pfx)]]) } on-error={}
 :do { :set left ($left + [:len [/ipv6/firewall/filter/find comment~("^" . $pfx)]]) } on-error={}
 :do { :set left ($left + [:len [/ipv6/route/find comment~("^" . $pfx)]]) } on-error={}
+:do { :set left ($left + [:len [/ip/dns/static/find comment~"^awg31"]]) } on-error={}
+:if ($purge) do={
+  :do { :set left ($left + [:len [/user/find name="awg31"]] + [:len [/user/group/find name="awg31"]]) } on-error={}
+  :do { :set left ($left + [:len [/certificate/find name="awg31-www"]]) } on-error={}
+  :do { :set left ($left + [:len [/ip/firewall/address-list/find where list~("^" . $alist . "(-dev|-all|-local)?\$")]]) } on-error={}
+  :do { :set left ($left + [:len [/file/find where name~"^awg31" or name~"/awg31"]]) } on-error={}
+}
 :put "==="
 :if ($left = 0) do={
-  :put "DONE: no awg31 objects left (container, veth, mangle/nat/filter, routes, table, netwatch)"
+  :if ($purge) do={ :put "DONE: awg31 is removed completely" } else={ :put "DONE: no awg31 objects left (container, veth, mangle/nat/filter, routes, table, netwatch)" }
 } else={
   :put ("WARNING: " . $left . " awg31 objects left: /container/print, /interface/veth/print, /ip/firewall/mangle/print where comment~\"awg31\"")
 }
-:put "Not changed: fasttrack rule, /ipv6/settings, interface lists WAN/LAN, disk tmp1 (see the header of uninstall.rsc)"
+:if ($purge) do={
+  :if ([:len $kept] > 0) do={ :put ("Kept:" . $kept) }
+  :put "Not touched: container package and device-mode, /ipv6/settings, old lines in /log"
+  :put "Delete the client profile in the panel of your VPS too: its key works until then"
+} else={
+  :put "Not changed: fasttrack rule, /ipv6/settings, interface lists WAN/LAN, user awg31 and www-ssl, disk tmp1. To leave no traces: :global AWG31PURGE true, then /import uninstall.rsc"
+}
 
 # Настройки меню остаются, пока меню само переставляет контейнер (AWG31KEEPSET true)
 :global AWG31KEEPSET

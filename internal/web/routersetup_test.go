@@ -271,3 +271,14 @@ func TestRouterViewTellsWhereTheRouterShouldFetchFrom(t *testing.T) {
 		}
 	}
 }
+
+// install-container.rsc сверяет скрипт с контрольной суммой: plain отдаёт его байт в байт, без настроек.
+func TestRouterSetupPlain(t *testing.T) {
+	p, err := parseSetupQuery(url.Values{"plain": {"1"}})
+	if err != nil || routerSetupScript(p) != routeros.RouterSetup {
+		t.Fatalf("%v", err)
+	}
+	if p, _ = parseSetupQuery(url.Values{}); routerSetupScript(p) == routeros.RouterSetup {
+		t.Fatal("без plain впереди должны быть настройки")
+	}
+}

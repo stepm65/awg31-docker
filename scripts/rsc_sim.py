@@ -6,9 +6,13 @@
 хранит таблицы роутера и отвечает на вопросы меню. Необъявленная переменная, неизвестное меню или
 незнакомое свойство — ошибка. Он не доказывает, что RouterOS примет команду, но ловит ошибки логики.
 """
+import functools
+import hashlib
 import json
 import ipaddress
 import re
+
+import router_setup_sum
 
 
 class RscError(Exception):
@@ -349,7 +353,12 @@ PROPS = {
     "/system/scheduler": "name start-time on-event comment",
     "/system/package": "name available",
     "/log": "message",
-    "/ip/service": "name disabled",
+    "/ip/service": "name disabled certificate address",
+    "/ip/dns/static": "name type forward-to comment",
+    "/ip/firewall/raw": "action in-interface-list out-interface-list",
+    "/user": "name group",
+    "/user/group": "name policy",
+    "/certificate": "name",
 }
 FW = "chain action src-address dst-address src-address-list in-interface in-interface-list out-interface-list connection-mark connection-state " \
      "dst-address-type dst-address-list new-connection-mark new-routing-mark passthrough comment protocol dst-port to-addresses " \
@@ -357,6 +366,12 @@ FW = "chain action src-address dst-address src-address-list in-interface in-inte
 for _f in ("ip", "ipv6"):
     for _t in ("mangle", "nat", "filter"):
         PROPS[f"/{_f}/firewall/{_t}"] = FW
+
+
+@functools.lru_cache(maxsize=None)
+def parse(src):
+    """Разбор файла; одни и те же скрипты выполняются в тестах десятки раз."""
+    return P(src).block()
 
 
 class Router:
@@ -369,6 +384,8 @@ class Router:
         self.pkg, self.pkg_ready, self.mode, self.fw_flash = pkg, True, mode, flash
         self.confirm = True
         self.registry_down, self.missing_tags = False, set()
+        self.served = None  # что контейнер отдаёт вместо своего router-setup.rsc
+        self.can_hash = True
         self.veth_keeps_gw6 = False  # gateway6="" отвергнут: скрипт должен справиться через unset
         self.online = True
         self.reboots = 0
@@ -377,6 +394,9 @@ class Router:
             "/system/resource": {"version": ros, "architecture-name": arch, "board-name": "TestBoard", "free-memory": ram << 20, "free-hdd-space": hdd << 20},
             "/system/clock": {"time-zone-name": "Asia/Novosibirsk", "gmt-offset": 25200},
             "/ipv6/settings": {"disable-ipv6": not v6, "forward": True},
+            "/ip/neighbor/discovery-settings": {"discover-interface-list": "static"},
+            "/tool/mac-server": {"allowed-interface-list": "all"},
+            "/tool/mac-server/mac-winbox": {"allowed-interface-list": "all"},
             "/ip/dns": {"servers": [ipaddress.IPv4Address("8.8.8.8"), ipaddress.IPv4Address("77.88.8.8")], "use-doh-server": "", "allow-remote-requests": True},
         }
         self.add("/ip/address", {"address": "192.168.88.1/24", "interface": "bridge", "disabled": False})
@@ -434,7 +454,7 @@ class Router:
         """whole — /system/script, планировщик, Netwatch: одна область видимости на весь текст. У импорта
         и терминала каждая команда верхнего уровня — сама по себе."""
         scope = Scope()
-        for _, cmd, raw in P(src).block():
+        for _, cmd, raw in parse(src):
             code = re.sub(r'"(?:\\.|[^"\\])*"', '""', "\n".join(l for l in raw.split("\n") if not l.lstrip().startswith("#")))
             if not self.pkg and re.search(r"/container/|/interface/veth", code):
                 raise RscError("syntax error: bad command name container")
@@ -487,10 +507,9 @@ class Router:
             env = {e["key"]: text(e["value"]) for e in self.t["/container/envs"]}
             if not c or c[0]["state"] != "running" or env.get("UI_LISTEN") != ":" + m.group(2):
                 raise RscError("connection refused")
-            q = dict(x.split("=") for x in m.group(3).split("&"))
-            pre = f':global AWG31IPHINT "{m.group(1)}"\n:global AWG31ALL {"true" if q.get("all") else "false"}\n:global AWG31LIST "{q.get("list", "")}"\n' \
-                  f':global AWG31IIFLIST "{q.get("iif", "")}"\n:global AWG31LAST {"true" if q.get("last") else "false"}\n'
-            return self.put_file(dst, pre + open(f"{self.repo}/routeros/router-setup.rsc", encoding="utf-8").read())
+            if m.group(3) != "plain=1":
+                raise SimBug("скрипт запрашивается без plain=1: " + m.group(3))
+            return self.put_file(dst, self.served or router_setup_sum.slim().decode())
         want = f"https://raw.githubusercontent.com/stepm65/awg31-docker/v{self.version}/routeros/"
         if not self.online or not url.startswith(want):
             raise RscError(f"fetch failed: {url}")
@@ -863,6 +882,12 @@ class Interp:
                 else "ip" if isinstance(a, ipaddress.IPv4Address) else "nil" if a == () else "array"
         elif name == ":tostr":
             return text(a)
+        elif name == ":convert":
+            if not self.r.can_hash:
+                raise RscError("syntax error")
+            if w != {"transform": "sha512", "to": "hex"}:
+                raise SimBug(f":convert {w}")
+            return hashlib.sha512(a.encode()).hexdigest()
         elif name == ":deserialize":
             return json.loads(w["value"])
         elif name == ":tonum":
@@ -938,5 +963,7 @@ class Interp:
         x, y = int(a), int(b)
         if op in ("<", ">", "<=", ">="):
             return {"<": x < y, ">": x > y, "<=": x <= y, ">=": x >= y}[op]
-        res = {"+": x + y, "-": x - y, "*": x * y, "/": x // y if y else 0, "&": x & y, "|": x | y, "<<": x << y, ">>": x >> y}[op]
+        # только нужное действие: «адрес << маска» — это число на полгигабайта
+        res = {"+": lambda: x + y, "-": lambda: x - y, "*": lambda: x * y, "/": lambda: x // y if y else 0,
+               "&": lambda: x & y, "|": lambda: x | y, "<<": lambda: x << y, ">>": lambda: x >> y}[op]()
         return ipaddress.IPv4Address(res & 0xFFFFFFFF) if ip else res

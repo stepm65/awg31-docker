@@ -76,8 +76,8 @@ RUN make -C src && strip src/wg
 #
 # iptables-legacy: он работает и на ядрах без nf_tables (например, на RouterOS).
 # conntrack-tools: мониторинг соединений, если ядро не отдаёт /proc/net/nf_conntrack.
-# tini — PID 1: подбирает осиротевшие процессы (amneziawg-go уходит в фон и после
-# выключения туннеля оставался зомби у awgd) и передаёт сигналы остановки.
+# tini (под init.sh, см. там же): подбирает осиротевшие процессы (amneziawg-go уходит в фон и после
+# выключения туннеля оставался зомби у awgd). Сигналы остановки ему передаёт init.sh.
 # iproute2-minimal: только «ip», без tc/ss/bridge и без libelf/libzstd.
 FROM ${ALPINE_IMAGE} AS rootfs
 RUN apk add --no-cache binutils
@@ -91,11 +91,11 @@ COPY --from=build-awg-go /out/amneziawg-go /rootfs/usr/bin/amneziawg-go
 COPY --from=build-awgd /out/awgd /rootfs/usr/bin/awgd
 COPY --from=build-tools /src/src/wg /rootfs/usr/bin/awg
 COPY --from=build-tools /src/src/wg-quick/linux.bash /rootfs/usr/bin/awg-quick
-COPY entrypoint.sh /rootfs/entrypoint.sh
-RUN sed -i -e '1!{/^[[:space:]]*#/d;}' /rootfs/entrypoint.sh
+COPY entrypoint.sh init.sh /rootfs/
+RUN sed -i -e '1!{/^[[:space:]]*#/d;}' /rootfs/entrypoint.sh /rootfs/init.sh
 COPY scripts/slim-rootfs.sh /slim-rootfs.sh
 RUN set -eux; \
-    chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh; \
+    chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh /rootfs/init.sh; \
     mkdir -p /rootfs/data /rootfs/run/awg31; \
     chmod 700 /rootfs/data /rootfs/run/awg31; \
     sh /slim-rootfs.sh /rootfs; \
@@ -124,4 +124,4 @@ EXPOSE 8443/tcp
 HEALTHCHECK --interval=60s --timeout=5s --start-period=15s --retries=3 \
     CMD ["/usr/bin/awgd", "healthcheck"]
 
-ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
+ENTRYPOINT ["/init.sh"]

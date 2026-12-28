@@ -41,8 +41,9 @@ qemu=""; trap '[ -z "$qemu" ] || kill "$qemu" 2>/dev/null || true' EXIT
 boot() { qemu-system-x86_64 -m 1024 -smp 2 -accel kvm -display none -serial "file:$W/serial.log" -monitor none -drive "file=$W/chr-$ROS.img,format=raw,if=virtio" \
     -netdev "user,id=n,hostfwd=tcp:127.0.0.1:$PORT-:22" -device virtio-net-pci,netdev=n -netdev tap,id=l,ifname=tap0,script=no,downscript=no -device virtio-net-pci,netdev=l & qemu=$!; }
 O=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o PubkeyAuthentication=no)
-ros() { timeout "${T:-120}" sshpass -p '' ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
-put() { timeout 120 sshpass -p '' scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
+PW='' # пароль admin; у нового CHR пустой
+ros() { timeout "${T:-120}" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
+put() { timeout 120 sshpass -p "$PW" scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
 wait_up() { for _ in $(seq 60); do ros ':put up' 2>/dev/null | grep -q up && return 0; sleep 3; done; echo "RouterOS не ответил" >&2; exit 1; }
 boot; wait_up; put "$(ls "$W"/container-*.npk | head -1)" container.npk; ros '/system/reboot' || true; sleep 15; wait_up
 T=8 ros '/system/device-mode/update container=yes' >/dev/null || true; kill -9 "$qemu"; sleep 1; boot; wait_up
@@ -55,7 +56,25 @@ see() { # название ожидаемый-адрес: ждём до 40 с, �
     if [ "$got" = "$2" ]; then echo "OK   $1: $got"; else echo "FAIL $1: $got вместо $2"; fail=1; fi
 }
 con() { ip netns exec client python3 scripts/traffic-api.py "$@"; }
+# Настройки роутера и всё, чего нет в export: пользователи, сертификаты, файлы, диски, списки, переменные
+snap() {
+    ros '/export show-sensitive terse' | tr -d '\r' | grep -v '^#' >"$1"
+    ros ':foreach i in=[/user/find] do={ :put ("user " . [/user/get $i name]) }; :foreach i in=[/user/group/find] do={ :put ("group " . [/user/group/get $i name]) }; :foreach i in=[/certificate/find] do={ :put ("cert " . [/certificate/get $i name]) }; :foreach i in=[/file/find] do={ :put ("file " . [/file/get $i name]) }; :foreach i in=[/system/script/environment/find] do={ :put ("env " . [/system/script/environment/get $i name]) }; :foreach i in=[/disk/find] do={ :put ("disk " . [/disk/get $i slot]) }; :foreach i in=[/ip/firewall/address-list/find] do={ :put ("list " . [/ip/firewall/address-list/get $i list]) }' | tr -d '\r' | sort >>"$1"
+}
+traces() { # название файл-до [menu]: удалить всё (командой или через меню) и сравнить
+    if [ "${3:-}" = menu ]; then
+        put routeros/install.rsc install.rsc; put routeros/uninstall.rsc awg31-uninstall.rsc
+        python3 scripts/chr-menu.py "$PORT" "$PW" 3 y 2 DELETE >"$W/un.txt" 2>&1 || true
+    else
+        put routeros/uninstall.rsc uninstall.rsc; T=300 ros ':global AWG31PURGE true; /import uninstall.rsc' >"$W/un.txt" 2>&1 || true
+    fi
+    snap "$W/after"
+    if diff "$2" "$W/after" >"$W/diff.txt" && grep -q 'removed completely' "$W/un.txt"; then echo "OK   $1: следов нет"; else echo "FAIL $1"; cat "$W/diff.txt"; tail -25 "$W/un.txt"; fail=1; fi
+}
 see "до установки" $DIRECT
+# стандартное правило, которому установка добавляет условие
+ros '/ip/firewall/filter/add chain=forward action=fasttrack-connection connection-state=established,related comment="defconf: fasttrack"'
+snap "$W/clean"
 V=$(tr -d ' \n' < VERSION); put "$TAR" "awg31-$V-linux-amd64.tar"; for f in install-container check; do put routeros/$f.rsc $f.rsc; done
 # образа с таким тегом в реестре нет: установка останавливается, ничего не изменив
 sed "s/$V/9.9.9/g" routeros/install-container.rsc >"$W/ic.rsc"; put "$W/ic.rsc" ic.rsc
@@ -65,7 +84,12 @@ sed "s/$V/0.14.1/g" routeros/install-container.rsc >"$W/ic.rsc"; put "$W/ic.rsc"
 echo "--- 0.14.1 из реестра"
 T=600 ros '/import ic.rsc' | tail -4 || true
 echo "--- обновление на $V из архива"
+# испорченная контрольная сумма: скрипт от контейнера не выполняется
+sed 's/:local rsum "./:local rsum "x/' routeros/install-container.rsc >"$W/bad.rsc"; put "$W/bad.rsc" bad.rsc
+T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; :global AWG31KEEPTAR true; /import bad.rsc" >"$W/bad.txt" 2>&1 || true
+if grep -q 'was NOT applied' "$W/bad.txt" && ! grep -q '^applying' "$W/bad.txt"; then echo "OK   чужой router-setup.rsc не выполнен"; else echo "FAIL чужой router-setup.rsc"; tail -20 "$W/bad.txt"; fail=1; fi
 T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; /import install-container.rsc" | tee "$W/inst.txt" | tail -12 || true
+if grep -q 'checksum is correct' "$W/inst.txt"; then echo "OK   контрольная сумма router-setup.rsc сошлась"; else echo "FAIL контрольная сумма"; fail=1; fi
 TOKEN=$(grep -oE '[0-9a-f]{32}' "$W/inst.txt" | tail -1); sleep 12
 con setup "$TOKEN"; con profile "$W/cli.conf"
 ros '/user/group/add name=awg31 policy=read,write,api,rest-api; /user/add name=awg31 group=awg31 address=192.168.253.2/32 password="chr-test-rest"; /certificate/add name=awg31-www common-name=router days-valid=3650; /certificate/sign awg31-www; :if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=awg31-www address=192.168.253.2/32 disabled=no }' || true
@@ -95,19 +119,36 @@ leak() { # название: 25 с запросов; сайт не должен 
 }
 docker pause vps >/dev/null; leak "сервер VPN не отвечает"; docker unpause vps >/dev/null; see "сервер вернулся" $VPN
 con down; leak "туннель выключен"; con up; see "туннель включён" $VPN
-T=300 ros '/container/stop [find name="awg31"]'; sleep 5; leak "контейнер остановлен"
+# расход считается раз в минуту: ждём, пока появится
+for _ in $(seq 40); do get >/dev/null; con traffic >"$W/u0.txt"; grep -q '^0 ' "$W/u0.txt" || break; sleep 3; done
+T=300 ros '/container/stop [find name="awg31"]'; sleep 12
+# только последняя остановка: раньше в журнале есть и остановка 0.14.1, где PID 1 сигнал не ловил
+ros '/log/print where topics~"container"' | tac | sed '/\*\*\* stop/q' >"$W/stop.txt" || true
+if grep -q 'shutdown signal received' "$W/stop.txt" && grep -qE 'awg31: .* stopped' "$W/stop.txt" && ! grep -q 'not caught' "$W/stop.txt"; then echo "OK   контейнер остановился сам"; else echo "FAIL остановка контейнера"; tail -12 "$W/stop.txt" | cut -c1-180; fail=1; fi
+ leak "контейнер остановлен"
 ros '/container/start [find name="awg31"]'
-n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); see "контейнер запущен снова" $VPN
+n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); see "контейнер запущен снова" $VPN; con login; con traffic >"$W/u1.txt"
+echo "     расход до остановки: $(cat "$W/u0.txt"), после запуска: $(cat "$W/u1.txt")"
+if [ "$(cut -d' ' -f1 "$W/u1.txt")" -ge "$(cut -d' ' -f1 "$W/u0.txt")" ] && [ "$(cut -d' ' -f1 "$W/u0.txt")" -gt 0 ]; then echo "OK   расход пережил остановку"; else echo "FAIL расход потерян"; fail=1; fi
 echo "     прямых запросов за время запуска: $(( $(docker logs site 2>&1 | grep -c "^$DIRECT$" || true) - n0 ))"
 echo "--- правило kill switch удалено изнутри"
 ros '/container/shell awg31 cmd="ip rule show"' || true
 ros '/container/shell awg31 cmd="ip rule del priority 300"' || true
 n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); for _ in $(seq 30); do M=1 get | tr '\n' ' '; sleep 0.5; done; echo
 n1=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); if [ "$n0" = "$n1" ]; then echo "OK   без правила прямых запросов 0"; else echo "FAIL без правила прямых запросов $((n1 - n0))"; fail=1; fi
-see "правило вернулось" $VPN; con login; con status
+see "правило вернулось" $VPN; con status
 ros '/container/shell awg31 cmd="ip rule show"' || true
 ros '/import check.rsc' | grep -v 'SEQ\|sent=\|status:\|code:\|downl\|durat\|^ *0 192' || true
 ros '/log/print where topics~"container"' >"$W/log.txt" || true
 if grep -q 'RouterOS 400' "$W/log.txt"; then echo "FAIL роутер отверг запрос консоли"; fail=1; fi
+ros '/file/remove [find where name="ic.rsc" or name="bad.rsc"]' || true # файлы самого теста
+traces "полное удаление" "$W/clean"
+# роутер без списков WAN и LAN: их создаёт установка
+ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN]; /interface/list/remove [find name=LAN]; /ip/firewall/nat/remove [find]; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface=ether1' || true
+# с пустым паролем RouterOS в терминале первым делом просит его сменить, а меню нужен терминал
+ros '/user/set admin password=chr-test-only' || true; PW=chr-test-only
+snap "$W/clean2"; put "$TAR" "awg31-$V-linux-amd64.tar"; put routeros/install-container.rsc install-container.rsc
+T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
+if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление через меню, со списками WAN и LAN" "$W/clean2" menu; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi
 [ "$fail" = 0 ] || { tail -40 "$W/log.txt" | cut -c1-200; exit 1; }
 echo "все проверки трафика пройдены"
