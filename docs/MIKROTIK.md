@@ -239,7 +239,6 @@ awg31 работает контейнером на роутерах MikroTik с 
 
 ```sh
 docker compose down --rmi all --volumes
-rm -rf ./data
 ```
 
 ## Маршрутизация

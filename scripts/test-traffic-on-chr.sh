@@ -41,8 +41,9 @@ qemu=""; trap '[ -z "$qemu" ] || kill "$qemu" 2>/dev/null || true' EXIT
 boot() { qemu-system-x86_64 -m 1024 -smp 2 -accel kvm -display none -serial "file:$W/serial.log" -monitor none -drive "file=$W/chr-$ROS.img,format=raw,if=virtio" \
     -netdev "user,id=n,hostfwd=tcp:127.0.0.1:$PORT-:22" -device virtio-net-pci,netdev=n -netdev tap,id=l,ifname=tap0,script=no,downscript=no -device virtio-net-pci,netdev=l & qemu=$!; }
 O=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o PubkeyAuthentication=no)
-ros() { timeout "${T:-120}" sshpass -p '' ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
-put() { timeout 120 sshpass -p '' scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
+PW='' # пароль admin; у нового CHR пустой
+ros() { timeout "${T:-120}" sshpass -p "$PW" ssh "${O[@]}" -p "$PORT" admin@127.0.0.1 "$@" </dev/null; }
+put() { timeout 120 sshpass -p "$PW" scp "${O[@]}" -P "$PORT" "$1" "admin@127.0.0.1:$2"; }
 wait_up() { for _ in $(seq 60); do ros ':put up' 2>/dev/null | grep -q up && return 0; sleep 3; done; echo "RouterOS не ответил" >&2; exit 1; }
 boot; wait_up; put "$(ls "$W"/container-*.npk | head -1)" container.npk; ros '/system/reboot' || true; sleep 15; wait_up
 T=8 ros '/system/device-mode/update container=yes' >/dev/null || true; kill -9 "$qemu"; sleep 1; boot; wait_up
@@ -60,8 +61,13 @@ snap() {
     ros '/export show-sensitive terse' | tr -d '\r' | grep -v '^#' >"$1"
     ros ':foreach i in=[/user/find] do={ :put ("user " . [/user/get $i name]) }; :foreach i in=[/user/group/find] do={ :put ("group " . [/user/group/get $i name]) }; :foreach i in=[/certificate/find] do={ :put ("cert " . [/certificate/get $i name]) }; :foreach i in=[/file/find] do={ :put ("file " . [/file/get $i name]) }; :foreach i in=[/system/script/environment/find] do={ :put ("env " . [/system/script/environment/get $i name]) }; :foreach i in=[/disk/find] do={ :put ("disk " . [/disk/get $i slot]) }; :foreach i in=[/ip/firewall/address-list/find] do={ :put ("list " . [/ip/firewall/address-list/get $i list]) }' | tr -d '\r' | sort >>"$1"
 }
-traces() { # название файл-до: удалить всё и сравнить
-    put routeros/uninstall.rsc uninstall.rsc; T=300 ros ':global AWG31PURGE true; /import uninstall.rsc' >"$W/un.txt" 2>&1 || true
+traces() { # название файл-до [menu]: удалить всё (командой или через меню) и сравнить
+    if [ "${3:-}" = menu ]; then
+        put routeros/install.rsc install.rsc; put routeros/uninstall.rsc awg31-uninstall.rsc
+        python3 scripts/chr-menu.py "$PORT" "$PW" 3 y 2 DELETE >"$W/un.txt" 2>&1 || true
+    else
+        put routeros/uninstall.rsc uninstall.rsc; T=300 ros ':global AWG31PURGE true; /import uninstall.rsc' >"$W/un.txt" 2>&1 || true
+    fi
     snap "$W/after"
     if diff "$2" "$W/after" >"$W/diff.txt" && grep -q 'removed completely' "$W/un.txt"; then echo "OK   $1: следов нет"; else echo "FAIL $1"; cat "$W/diff.txt"; tail -25 "$W/un.txt"; fail=1; fi
 }
@@ -139,8 +145,10 @@ ros '/file/remove [find where name="ic.rsc" or name="bad.rsc"]' || true # фай
 traces "полное удаление" "$W/clean"
 # роутер без списков WAN и LAN: их создаёт установка
 ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN]; /interface/list/remove [find name=LAN]; /ip/firewall/nat/remove [find]; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface=ether1' || true
+# с пустым паролем RouterOS в терминале первым делом просит его сменить, а меню нужен терминал
+ros '/user/set admin password=chr-test-only' || true; PW=chr-test-only
 snap "$W/clean2"; put "$TAR" "awg31-$V-linux-amd64.tar"; put routeros/install-container.rsc install-container.rsc
 T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
-if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление со списками WAN и LAN" "$W/clean2"; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi
+if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление через меню, со списками WAN и LAN" "$W/clean2" menu; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi
 [ "$fail" = 0 ] || { tail -40 "$W/log.txt" | cut -c1-200; exit 1; }
 echo "все проверки трафика пройдены"
