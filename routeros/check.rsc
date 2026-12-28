@@ -1,7 +1,7 @@
 # ============================================================================
 #  check.rsc — проверка установки awg31 на роутере. Только читает настройки, ничего не меняет.
 #
-#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.14.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
+#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.14.1/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
 #
 #  Строки: [ OK ] всё хорошо, [FAIL] не работает (справа — что сделать), [WARN] стоит посмотреть,
 #  [ -- ] сведения, [ ?? ] роутер не ответил на вопрос (другая версия RouterOS).
@@ -44,8 +44,8 @@
 :global AWG31HOMEDNS
 :local home "off"
 :if ([:typeof $AWG31HOMEDNS] = "str") do={ :if ($AWG31HOMEDNS = "router") do={ :set home "router" } }
-:local ver "0.14.0"
-:local image "ghcr.io/stepm65/awg31-docker:0.14.0"
+:local ver "0.14.1"
+:local image "ghcr.io/stepm65/awg31-docker:0.14.1"
 :local fail 0
 :local warn 0
 :local skip 0
@@ -65,7 +65,8 @@
       :if ([:typeof ($r->$k)] != "nil") do={ :if ([:tostr ($r->$k)] = "true") do={ :set running false } }
     }
     :if ([:typeof ($r->"tag")] != "nil") do={ :set tag [:tostr ($r->"tag")] }
-    :if ([:typeof ($r->"privileged")] != "nil") do={ :if (([:tostr ($r->"privileged")] = "true") || ([:tostr ($r->"privileged")] = "yes")) do={ :set priv "yes" } }
+    # в print этого свойства нет, есть только в get
+    :do { :if ([:tostr [/container/get [find name=$cname] privileged]] = "true") do={ :set priv "yes" } } on-error={ :set priv "unknown" }
     :if ($running) do={
       :put ("[ OK ]  container " . $cname . " is running, privileged: " . $priv)
     } else={
@@ -103,7 +104,15 @@
 } else={ :put ("[ OK ]  " . $vname . ", container address " . $ip) }
 :if ($running) do={
   :do {
-    :if ([/ping address=$ip count=2] > 0) do={ :put "[ OK ]  the container answers ping" } else={
+    # первые секунд десять после запуска контейнер ещё не отвечает
+    :local pong 0
+    :local tries 0
+    :while (($pong = 0) && ($tries < 10)) do={
+      :if ($tries > 0) do={ :delay 1s }
+      :set pong [/ping address=$ip count=1]
+      :set tries ($tries + 1)
+    }
+    :if ($pong > 0) do={ :put "[ OK ]  the container answers ping" } else={
       :put "[FAIL]  the container does not answer ping -> /container/print, /log/print"
       :set fail ($fail + 1)
     }
@@ -209,9 +218,9 @@
 } on-error={ :put "[ ?? ]  fasttrack"; :set skip ($skip + 1) }
 :do {
   :local missing ""
-  :if ([:len [/ip/firewall/nat/find where comment=($pfx . "nat") and disabled=no]] = 0) do={ :set missing ($missing . " nat") }
+  :if ([:len [/ip/firewall/nat/find where comment=($pfx . "nat") and !disabled]] = 0) do={ :set missing ($missing . " nat") }
   :foreach c in={"icmp"; "out"; "api"; "no_wan"} do={
-    :if ([:len [/ip/firewall/filter/find where comment=($pfx . $c) and disabled=no]] = 0) do={ :set missing ($missing . " " . $c) }
+    :if ([:len [/ip/firewall/filter/find where comment=($pfx . $c) and !disabled]] = 0) do={ :set missing ($missing . " " . $c) }
   }
   :if ([:len $missing] > 0) do={
     :put ("[FAIL]  firewall rules missing or disabled:" . $missing . " -> run router-setup.rsc")
@@ -240,7 +249,7 @@
 # --- DNS дома (только если выбран) ---
 :if ($home = "router") do={
   :do {
-    :local n [:len [/ip/firewall/nat/find where comment~("^" . $pfx . "dns_") and disabled=no]]
+    :local n [:len [/ip/firewall/nat/find where comment~("^" . $pfx . "dns_") and !disabled]]
     :if ([:len [/tool/netwatch/find comment=($pfx . "homedns")]] = 0) do={
       :put "[FAIL]  home DNS: no netwatch probe -> run router-setup.rsc"
       :set fail ($fail + 1)

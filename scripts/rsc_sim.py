@@ -122,7 +122,10 @@ class P:
             self.i = m.end()
             _, kw, _, _ = self.args()
             return (name[1:], m.group(1), m.group(2), kw)
-        return ("cmd", name) + self.args(name.split("/")[-1] in ("find", "print"))
+        got = self.args(name.split("/")[-1] in ("find", "print"))
+        if got[3] and name.startswith("/interface/veth/"):
+            raise RscError(f"syntax error: !{got[3][0]}")  # настоящий RouterOS 7.25 не разбирает весь блок
+        return ("cmd", name) + got
 
     def args(self, where=False):
         pos, kw, cond, unset = [], {}, [], []
@@ -146,13 +149,19 @@ class P:
                     continue
                 v = self.value()
                 if where:
+                    if k == "disabled":
+                        # настоящий RouterOS 7.25 по disabled=yes/no не находит ничего, только «disabled» и «!disabled»
+                        raise SimBug("find по disabled=…: пишите disabled или !disabled")
                     cond.append((k, m.group(3), v))
                 else:
                     kw[k] = v
                 continue
             if m and m.group(1) and not m.group(3):
                 self.i = m.end()
-                unset.append(m.group(2))
+                if where:
+                    cond.append((m.group(2), "=", ("lit", False)))
+                else:
+                    unset.append(m.group(2))
                 continue
             v = self.value()
             if where and v[0] == "lit" and v[1] not in ("as-value",):
@@ -331,7 +340,7 @@ PROPS = {
     "/tool/netwatch": "type host port interval disabled comment up-script down-script",
     "/container/envs": "list key value",
     "/container/mounts": "list src dst",
-    "/container": "name file remote-image interface root-dir envlist mountlists hostname dns start-on-boot logging privileged",
+    "/container": "name file remote-image interface root-dir envlists mountlists hostname dns start-on-boot logging privileged",
     "/disk": "type tmpfs-max-size slot free",
     "/file": "name size contents",
     "/system/script": "name source comment",
@@ -358,6 +367,7 @@ class Router:
         self.out, self.answers, self.jobs, self.asked = [], [], [], []
         self.pkg, self.pkg_ready, self.mode, self.fw_flash = pkg, True, mode, flash
         self.confirm = True
+        self.veth_keeps_gw6 = False  # gateway6="" отвергнут: скрипт должен справиться через unset
         self.online = True
         self.reboots = 0
         self.vpn_up = False
@@ -761,7 +771,16 @@ class Interp:
             for h in hit:
                 h["disabled"] = act == "disable"
             return None
+        if act == "unset":
+            for h in hit:
+                h.pop(p[1], None)
+            return None
         if act == "set":
+            if path == "/interface/veth" and w.get("gateway6") == "":
+                if self.r.veth_keeps_gw6:
+                    raise RscError("invalid value for argument gateway6")
+                w.pop("gateway6")
+                unset = unset + ["gateway6"]
             for h in hit:
                 h.update(w)
                 for u in unset:
