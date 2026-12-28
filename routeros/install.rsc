@@ -2,13 +2,15 @@
 #  install.rsc — установка awg31 с меню: все настройки видны сразу, любую можно поменять.
 #  arm64, arm (ARMv7) и x86_64 (CHR), RouterOS 7.20+.
 #
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 #
 #  Enter — установить с тем, что показано; номер — поменять строку. Повторный запуск предлагает
 #  обновить, изменить настройки или удалить.
 #
 #  Что делает сам файл: проверяет роутер, спрашивает, сохраняет ответы в /system/script
 #  "awg31-settings" и запускает install-container.rsc (он ставит контейнер и правила) или uninstall.rsc.
+#  Перед Enter показывает, что изменится на роутере (plan.rsc). После установки спрашивает, работает ли
+#  связь: нет ответа 5 минут — роутер сам выключает правила awg31 (:global AWG31NOUNDO true — не надо).
 #  Без вопросов (из планировщика, Ansible и т. п.) — install-container.rsc с переменными AWG31*.
 #
 #  Для проверки другой ветки: :global AWG31SRC "https://raw.githubusercontent.com/<...>/routeros/"
@@ -17,7 +19,7 @@
 #  RouterOS не разбирает весь блок. Поэтому здесь они встречаются только внутри :parse.
 # ============================================================================
 {
-:local ver "0.15.1"
+:local ver "0.16.0"
 :local src ("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/")
 :global AWG31SRC
 :if ([:typeof $AWG31SRC] = "str") do={ :if ([:len $AWG31SRC] > 0) do={ :set src $AWG31SRC } }
@@ -121,7 +123,7 @@
 :global AWG31BOOT
 :global AWG31DISK
 :global AWG31DATADIR
-:local s {"name"="awg31"; "table"="awg31"; "prefix"="awg31_"; "alist"="awg31"; "net"="192.168.253.0/30"; "v6"="on"; "dns"="127.0.0.1"; "port"="8443"; "all"=false; "iif"=""; "home"="off"; "mem"="64"; "priv"=true; "tz"="router"; "boot"="yes"; "place"="auto"; "data"=""}
+:local s {"name"="awg31"; "table"="awg31"; "prefix"="awg31_"; "alist"="awg31"; "net"="192.168.253.0/30"; "v6"="on"; "dns"="127.0.0.1"; "port"="8443"; "all"=false; "iif"=""; "home"="off"; "mem"="64"; "priv"=true; "tz"="router"; "boot"="yes"; "place"="auto"; "data"=""; "ver"=""; "inst"=false; "wname"=""; "wtable"=""; "wprefix"=""; "renamed"=false}
 :if ([:len $AWG31NAME] > 0) do={ :set ($s->"name") $AWG31NAME }
 :if ([:len $AWG31TABLE] > 0) do={ :set ($s->"table") $AWG31TABLE }
 :if ([:len $AWG31PREFIX] > 0) do={ :set ($s->"prefix") $AWG31PREFIX }
@@ -224,6 +226,17 @@
     :if ([:len [$busy ($s->"net") ("veth-" . ($s->"name"))]] > 0) do={ :set ($s->"net") $c }
   }
 }
+# Не выключать правила самому, если на вопрос после установки никто не ответил
+:global AWG31NOUNDO
+:local undo true
+# свой архив вместо образа из реестра: чистка переменных перед установкой не должна его потерять
+:global AWG31TAR
+:global AWG31KEEPTAR
+:local tarfile $AWG31TAR
+:local keeptar $AWG31KEEPTAR
+:if ([:typeof $AWG31NOUNDO] = "bool") do={ :if ($AWG31NOUNDO) do={ :set undo false } }
+# План изменений считает plan.rsc: один раз скачиваем, дальше запускаем тот же файл
+:local planned false
 # То, от чего зависят имена объектов: если это поменяли, старые объекты надо убрать
 :local was {"name"=($s->"name"); "table"=($s->"table"); "prefix"=($s->"prefix"); "alist"=($s->"alist")}
 
@@ -248,8 +261,8 @@
 
 # --- Меню настроек ---
 :local show true
-:while (($act = "install") || ($act = "change")) do={
-  :if ($show) do={
+:while (($act = "install") || ($act = "change") || ($act = "update")) do={
+  :if ($show && ($act != "update")) do={
     :local pl ("disk " . ($s->"place"))
     :if (($s->"place") = "") do={ :set pl ("internal, " . $hddMB . " MiB free") }
     :if (($s->"place") = "ram") do={ :set pl "image in RAM, settings on internal storage" }
@@ -297,7 +310,8 @@
     :put " Number = change, p = show again, Enter = continue, q = quit"
     :set show false
   }
-  :local a [$ask " > "]
+  :local a ""
+  :if ($act != "update") do={ :set a [$ask " > "] }
   :local seen false
   :if ($a = "q") do={ :set act "quit"; :set seen true }
   :if ($a = "p") do={ :set show true; :set seen true }
@@ -533,24 +547,51 @@
     :put (" ok  " . ($s->"boot"))
   }
 
-  # Enter: что появится на роутере, и подтверждение
+  # Enter: что изменится на роутере, и подтверждение
   :if ($a = "") do={
     :set seen true
-    :local sl [:find ($s->"net") "/"]
-    :local nb [:toip [:pick ($s->"net") 0 $sl]]
+    :if (!$planned) do={ :set planned [$grab $src "plan.rsc" "awg31-plan.rsc"] }
+    :global AWG31PLANIN $s
+    :set ($AWG31PLANIN->"ver") $ver
+    :set ($AWG31PLANIN->"inst") $inst
+    :set ($AWG31PLANIN->"wname") ($was->"name")
+    :set ($AWG31PLANIN->"wtable") ($was->"table")
+    :set ($AWG31PLANIN->"wprefix") ($was->"prefix")
+    :set ($AWG31PLANIN->"renamed") ($inst && ((($s->"name") != ($was->"name")) || (($s->"table") != ($was->"table")) || (($s->"prefix") != ($was->"prefix")) || (($s->"alist") != ($was->"alist"))))
+    :global AWG31PLANOUT ""
+    :if ($planned) do={ :do { /import file-name="awg31-plan.rsc" } on-error={} }
     :put ""
-    :put " On the router:"
-    :put ("   veth-" . ($s->"name") . ", address " . [:tostr ($nb + 1)] . "; container " . ($s->"name") . " at " . [:tostr ($nb + 2)])
-    :if (($s->"place") = "") do={ :put "   image on internal storage, about 20 MiB; temporary files in RAM" }
-    :if (($s->"place") = "ram") do={ :put "   image in RAM, about 30 MiB; settings on internal storage; a startup task" }
-    :if ((($s->"place") != "") && (($s->"place") != "ram")) do={ :put ("   image on disk " . ($s->"place") . ", about 20 MiB") }
-    :put ("   routing table " . ($s->"table") . ", mangle, nat and filter rules with comment \"" . ($s->"prefix") . "...\"")
-    :if (($s->"v6") = "on") do={ :put "   the same for IPv6" } else={ :put "   IPv6: nothing is added" }
-    :put " Existing rules stay as they are, except fasttrack: it will skip VPN connections"
-    :if (($s->"home") = "router") do={ :put " DNS requests of your devices to the router go to the container while the VPN works" }
-    :put " IP - DNS of the router is not changed"
-    :local c [$ask " Install? [Y/n]: "]
-    :if (($c = "") || ($c = "y") || ($c = "Y") || ($c = "yes")) do={ :if ($act = "install") do={ :set act "go" } else={ :set act "rego" } } else={ :set show true }
+    :local more false
+    :if ([:typeof $AWG31PLANOUT] = "array") do={
+      :set more true
+      :put (" WHAT WILL CHANGE ON THE ROUTER   awg31 " . $ver)
+      :put ""
+      :foreach k,t in={"add"="+ add   "; "change"="~ change"; "remove"="- remove"; "same"="= same  "} do={
+        :local n [:tostr ($AWG31PLANOUT->("n" . $k))]
+        :while ([:len $n] < 4) do={ :set n (" " . $n) }
+        :put ("   " . $t . $n . "   " . ($AWG31PLANOUT->$k))
+      }
+    } else={ :put " Could not compare the settings with the router: the list of changes is not shown" }
+    :put ""
+    :if (($s->"place") = "") do={ :put "   Image on internal storage, about 20 MiB; temporary files in RAM" }
+    :if (($s->"place") = "ram") do={ :put "   Image in RAM, about 30 MiB; settings on internal storage" }
+    :if ((($s->"place") != "") && (($s->"place") != "ram")) do={ :put ("   Image on disk " . ($s->"place") . ", about 20 MiB") }
+    :if (($s->"home") = "router") do={ :put "   DNS requests of your devices to the router go to the container while the VPN works" }
+    :if ($inst) do={ :put "   The VPN stops for a few minutes. Profiles and settings are kept" }
+    :put "   Not touched: IP - DNS and DoH of the router, your own rules"
+    :put ""
+    :local hint " Enter = apply, q = quit"
+    :if ($act != "update") do={ :set hint " Enter = apply, q = back to the settings" }
+    :if ($more) do={ :set hint (" d = all lines," . $hint) }
+    :put $hint
+    :local c "d"
+    :while ($c = "d") do={
+      :set c [$ask " > "]
+      :if (($c = "d") && $more) do={ :foreach l in=($AWG31PLANOUT->"all") do={ :put ("   " . $l) } }
+    }
+    :if (($c = "") || ($c = "y") || ($c = "Y") || ($c = "yes")) do={
+      :if ($act = "install") do={ :set act "go" } else={ :set act "rego" }
+    } else={ :if ($act = "update") do={ :set act "quit" } else={ :set show true } }
   }
   :if (!$seen) do={ :put " Type a number from 1 to 16, p, q or just Enter" }
 }
@@ -581,7 +622,7 @@
 }
 
 # --- Установка, изменение, обновление ---
-:if (($act = "go") || ($act = "rego") || ($act = "update")) do={
+:if (($act = "go") || ($act = "rego")) do={
   :local flash ""
   :if ([:len [/file/find where name="flash"]] > 0) do={ :set flash "flash/" }
   :local self ($flash . "awg31-install.rsc")
@@ -617,9 +658,75 @@
   :do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC" and name!="AWG31ARMV5"] } on-error={}
 
   :if ($pkg && $mode) do={
+    # Автоотмена. Два скрипта: выключить правила и включить обратно. Планировщик ставит
+    # install-container.rsc прямо перед правилами роутера, а срок после установки задаём ниже.
+    :local px ($s->"prefix")
+    :local wascut false
+    :if ([:len [/system/script/find name="awg31-rules-on"]] > 0) do={ :set wascut ([:len [/ip/firewall/mangle/find where comment=($px . "mark_conn") and disabled]] > 0) }
+    :do { /system/scheduler/remove [find name="awg31-undo"] } on-error={}
+    :do { /system/script/remove [find where name="awg31-undo" or name="awg31-rules-on"] } on-error={}
+    :local setwan ([:len [/interface/list/member/find list="WAN"]] = 0)
+    :local sw do={
+      # $1 enable или disable, $2 начало комментариев, $3 наша запись в списке WAN появилась сейчас
+      :local w $1
+      :local t ("/ip/firewall/mangle/" . $w . " [find comment~\"^" . $2 . "\"]\r\n")
+      :set t ($t . ":do { /ipv6/firewall/mangle/" . $w . " [find comment~\"^" . $2 . "\"] } on-error={}\r\n")
+      :set t ($t . ":do { /routing/rule/" . $w . " [find comment=\"awg31_bgp\"] } on-error={}\r\n")
+      :set t ($t . ":do { /ip/dns/static/" . $w . " [find comment~\"^awg31\"] } on-error={}\r\n")
+      :if ($3) do={ :set t ($t . ":do { /interface/list/member/" . $w . " [find list=\"WAN\" comment=\"awg31: default route interface\"] } on-error={}\r\n") }
+      :return $t
+    }
+    :local toff ("# awg31: turns the rules off, the traffic goes past the VPN\r\n:do { /tool/netwatch/disable [find comment=\"" . $px . "homedns\"] } on-error={}\r\n/ip/firewall/nat/disable [find comment~\"^" . $px . "dns_\"]\r\n")
+    :set toff ($toff . [$sw "disable" $px $setwan])
+    :set toff ($toff . ":log warning \"awg31: no answer in 5 minutes, the rules are turned off. Traffic goes past the VPN. To turn them on: /system/script/run awg31-rules-on\"\r\n/system/scheduler/remove [find name=\"awg31-undo\"]\r\n")
+    :local ton ("# awg31: turns the rules on again after awg31-undo\r\n" . [$sw "enable" $px $setwan])
+    :set ton ($ton . ":do { /tool/netwatch/enable [find comment=\"" . $px . "homedns\"] } on-error={}\r\n:log info \"awg31: the rules are turned on\"\r\n:do { /system/script/remove [find name=\"awg31-undo\"] } on-error={}\r\n:do { /system/script/remove [find name=\"awg31-rules-on\"] } on-error={}\r\n")
+    :if ($undo) do={
+      /system/script/add name="awg31-undo" source=$toff comment="awg31: turns the rules off if nobody answers after the installation"
+      /system/script/add name="awg31-rules-on" source=$ton comment="awg31: turns the rules on again"
+    }
     :global AWG31UPGRADE $inst
+    :if ([:typeof $tarfile] = "str") do={ :global AWG31TAR $tarfile }
+    :if ([:typeof $keeptar] = "bool") do={ :global AWG31KEEPTAR $keeptar }
     /import file-name=$self
     :do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC"] } on-error={}
+    :if ($wascut) do={
+      # прошлая установка кончилась автоотменой: правила остались выключенными
+      :local again [:parse $ton]
+      :if (!$undo) do={ $again } else={
+        :local first [:pick $ton 0 [:find $ton ":do { /system/script/remove"]]
+        :set again [:parse $first]
+        $again
+      }
+      :put "The rules were turned off after the previous installation: they are on again"
+    }
+    :if ([:len [/system/scheduler/find name="awg31-undo"]] > 0) do={
+      /system/scheduler/remove [find name="awg31-undo"]
+      /system/scheduler/add name="awg31-undo" interval=5m on-event="/system/script/run awg31-undo" comment="awg31: turns the rules off if nobody answers"
+      :put ""
+      :put " Done. Can you still reach the router, is the internet still working for you?"
+      :if (($s->"all") && !$inst) do={ :put " All traffic goes through the VPN, so there is no internet until you add a tunnel in the console: that is expected" }
+      :put ""
+      :put " Type y within 5 minutes. No answer: the rules of awg31 are turned off"
+      :put " and the router works as it did without the VPN."
+      :local k ""
+      :while (($k != "y") && ($k != "n")) do={ :set k [$ask " Keep the changes? [y = keep, n = undo now]: "] }
+      :local late ([:len [/system/scheduler/find name="awg31-undo"]] = 0)
+      :if ($k = "y") do={
+        :if ($late) do={
+          /system/script/run awg31-rules-on
+          :put " The rules were already turned off, now they are on again"
+        } else={
+          /system/scheduler/remove [find name="awg31-undo"]
+          /system/script/remove [find where name="awg31-undo" or name="awg31-rules-on"]
+          :put " Kept"
+        }
+      } else={
+        :if (!$late) do={ /system/script/run awg31-undo }
+        :put " The rules are turned off, the traffic goes past the VPN. The container and your settings are kept"
+        :put " To turn the rules on: /system/script/run awg31-rules-on"
+      }
+    } else={ :do { /system/script/remove [find where name="awg31-undo" or name="awg31-rules-on"] } on-error={} }
   } else={
     # Не хватает пакета или режима: остальное доделает планировщик после перезагрузки. Сначала режим
     # (нужен человек у роутера), потом пакет (роутер ставит его сам и перезагружается).
@@ -651,5 +758,7 @@
     }
   }
 }
+:do { /file/remove [find name="awg31-plan.rsc"] } on-error={}
+:do { /system/script/environment/remove [find where name="AWG31PLANIN" or name="AWG31PLANOUT"] } on-error={}
 :if ($act = "quit") do={ :put " Bye" }
 }

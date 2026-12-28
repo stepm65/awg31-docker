@@ -5,7 +5,7 @@
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -22,7 +22,7 @@
 #                                    настройки (после перезагрузки образ скачивается снова сам).
 #                                    По умолчанию auto: где контейнер стоит сейчас, иначе первый диск
 #                                    не tmpfs со 100 МиБ свободного места, иначе встроенная память
-#    :global AWG31TAR "awg31-0.15.1-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#    :global AWG31TAR "awg31-0.16.0-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
 #                                    уже лежащий на роутере (скачайте его на компьютере со страницы
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
@@ -116,12 +116,12 @@
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.15.1"
+:local ver "0.16.0"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.15.1"
+:local image "ghcr.io/stepm65/awg31-docker:0.16.0"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
@@ -745,6 +745,11 @@
   :foreach f in={"router-setup.rsc"; ($base . "/router-setup.rsc"); ($disk . "/router-setup.rsc")} do={
     :if (([:len $rs] = 0) && ([:len [/file/find name=$f]] > 0)) do={ :set rs $f }
   }
+  # Меню install.rsc приготовило автоотмену: правила сейчас появятся, поэтому взводим её здесь. После
+  # установки меню сократит срок до 5 минут и спросит, работает ли связь.
+  :if (([:len [/system/script/find name="awg31-undo"]] > 0) && ([:len [/system/scheduler/find name="awg31-undo"]] = 0)) do={
+    /system/scheduler/add name="awg31-undo" interval=15m on-event="/system/script/run awg31-undo" comment="awg31: turns the rules off if nobody answers"
+  }
   :local applied false
   :if ($localfirst && ([:len $rs] > 0)) do={
     :set applied true
@@ -811,8 +816,11 @@
 # --- 7. Адрес консоли и токен первичной настройки ---
 :local token ""
 :local tw 0
-:put "waiting for the container to print the one-time setup token (up to 2 minutes) ..."
-:while (([:len $token] = 0) && ($tw < 24)) do={
+# контейнер уже ответил, значит, запустился: если токен нужен, он вот-вот появится
+:local tmax 24
+:if ($setupDone) do={ :set tmax 4 }
+:put "waiting for the container to print the one-time setup token ..."
+:while (([:len $token] = 0) && ($tw < $tmax)) do={
   :do {
     :local ids [/log/find where message~"SETUP TOKEN"]
     :if ([:len $ids] > $tokensBefore) do={

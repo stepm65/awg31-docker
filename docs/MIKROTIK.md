@@ -27,10 +27,12 @@ awg31 работает контейнером на роутерах MikroTik с 
 ## Вариант 1: меню (RouterOS 7.20+)
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 ```
 
-Меню показывает все настройки сразу. Номер меняет строку, `p` показывает таблицу снова, Enter показывает, что появится на роутере, и спрашивает подтверждение. До подтверждения на роутере ничего не меняется.
+Меню показывает все настройки сразу. Номер меняет строку, `p` показывает таблицу снова, Enter показывает, что изменится на роутере: сколько объектов добавится, изменится, уйдёт и останется (`d` — все строки). До второго Enter ничего не меняется.
+
+**Автоотмена.** После установки меню спрашивает, работает ли связь. `y` — оставить. Если ответа нет 5 минут (например, вы потеряли доступ к удалённому роутеру), роутер сам выключает правила awg31: mangle, перехват DNS, записи DNS FWD, правило BGP и свою запись в списке WAN, если она появилась при этой установке. **Трафик при этом идёт мимо VPN**, kill switch на роутере не действует; контейнер, туннели и настройки остаются. Включить обратно: `/system/script/run awg31-rules-on` или новое обновление через меню. Не нужна автоотмена: `:global AWG31NOUNDO true` перед запуском меню. При установке без меню и при продолжении после перезагрузки её нет: спросить некого.
 
 | № | Настройка | Переменная для установки без меню |
 |---|---|---|
@@ -68,10 +70,10 @@ awg31 работает контейнером на роутерах MikroTik с 
 Вставьте в терминал RouterOS (WinBox: New Terminal, SSH или serial):
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 ```
 
-Ссылка ведёт на файл фиксированной версии (тег `v0.15.1`), без перенаправлений. Скрипт сам:
+Ссылка ведёт на файл фиксированной версии (тег `v0.16.0`), без перенаправлений. Скрипт сам:
 
 1. проверяет всё заранее, до первого изменения на роутере: пакет `container` и режим контейнеров, версию RouterOS (7.20+), свободное место (35 МиБ на выбранном диске или во внутренней памяти), пересечение подсети контейнера с адресами на других интерфейсах; предупреждает, если в device-mode выключен `fetch`. Если чего-то не хватает, говорит, что сделать, и останавливается;
 2. выбирает место: где контейнер стоит сейчас, иначе первый диск не tmpfs со свободными 100 МиБ и более, иначе внутреннюю память с предупреждением (вручную: `:global AWG31DISK "usb1"` перед запуском);
@@ -92,8 +94,8 @@ awg31 работает контейнером на роутерах MikroTik с 
 
 С 0.13.0 GitHub подписывает, что файлы и образ собраны именно этим репозиторием и из какого коммита. Подмену файла в релизе видно так (нужен [GitHub CLI](https://cli.github.com) и вход в него):
 
-- файл: `gh attestation verify awg31-0.15.1-linux-arm64.tar --repo stepm65/awg31-docker`
-- образ: `gh attestation verify oci://ghcr.io/stepm65/awg31-docker:0.15.1 --repo stepm65/awg31-docker`
+- файл: `gh attestation verify awg31-0.16.0-linux-arm64.tar --repo stepm65/awg31-docker`
+- образ: `gh attestation verify oci://ghcr.io/stepm65/awg31-docker:0.16.0 --repo stepm65/awg31-docker`
 
 **Привилегированный режим (RouterOS 7.24+).** Скрипт создаёт контейнер с `privileged=yes` и включает этот режим уже существующему контейнеру при повторном запуске (работающий контейнер для этого останавливается и запускается снова). В привилегированном режиме RouterOS не урезает контейнеру права: `ip rule`, iptables, sysctl и `/dev/net/tun` работают так, как задумано образом. Цена — изоляция: по словам MikroTik, уязвимый привилегированный контейнер может менять firewall роутера и работать с дисками, так что консоль держите закрытой от WAN (правило `awg31_no_wan`) и не публикуйте порт 8443. Отключить: `:global AWG31PRIVILEGED false` перед запуском (для уже созданного контейнера: `/container/stop awg31; /container/set awg31 privileged=no; /container/start awg31`). На RouterOS до 7.24 параметра нет, скрипт пишет об этом и ставит контейнер как раньше. Вручную: `/container/stop awg31; /container/set awg31 privileged=yes; /container/start awg31`.
 
@@ -110,13 +112,13 @@ awg31 работает контейнером на роутерах MikroTik с 
 Добавьте магазин с приложением и установите его из WebFig или WinBox (раздел Apps):
 
 ```
-/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/store.yaml"
+/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/store.yaml"
 ```
 
 `store.yaml` — тот же `app.yaml`, но массивом из одного приложения (так RouterOS ждёт магазин; файл собирает `scripts/gen-store-yaml.py`, CI проверяет, что они не расходятся). Для одного приложения без магазина:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
 ```
 
 Параметра `yaml-url=` у `/app/add` в документации MikroTik нет: в версиях до 0.9.9 здесь стояла именно такая команда, на неё не стоит полагаться. Если образ с `ghcr.io` не скачивается (таймаут), укажите зеркало: `/app/settings/set registry-mirrors=...`.
@@ -185,7 +187,7 @@ awg31 работает контейнером на роутерах MikroTik с 
 Скрипт `check.rsc` смотрит всё, что должно быть на роутере: контейнер, маршруты, порядок правил mangle, fasttrack, firewall, списки, связь консоли с роутером, DNS дома. Он только читает настройки и ничего не меняет.
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
 ```
 
 В каждой строке итог: `[ OK ]`, `[FAIL]` (не работает, справа что сделать), `[WARN]` (стоит посмотреть), `[ -- ]` (сведения), `[ ?? ]` (эта версия RouterOS не ответила на вопрос). Паролей, ключей и внешних адресов в выводе нет, поэтому его можно приложить к сообщению об ошибке целиком. Для установки через `/app` скрипт не подходит: там другие имена. Проверен на имитаторе, на роутере ещё нет.

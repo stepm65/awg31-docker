@@ -141,6 +141,31 @@ delay vps 200; delay vps2 1; see "первый стал медленным: пе
 docker pause vps2 >/dev/null; see "второй пропал: возврат на первый" $VPN 150; docker unpause vps2 >/dev/null; delay vps 1
 con nogroup; see "группы нет, основной — первый" $VPN
 
+echo "--- меню: список изменений и автоотмена"
+menu() { # файл ответ ...: обновление через меню из того же архива
+    local out=$1; shift
+    put routeros/install.rsc install.rsc; put routeros/install-container.rsc awg31-install.rsc; put routeros/plan.rsc awg31-plan.rsc
+    MENU_PRE=":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; :global AWG31KEEPTAR true" python3 scripts/chr-menu.py "$PORT" "$PW" "$@" >"$out" 2>&1 || { echo "FAIL меню"; tail -30 "$out"; fail=1; }
+}
+left() { ros ':put ("left " . ([:len [/system/script/find where name="awg31-undo" or name="awg31-rules-on"]] + [:len [/system/scheduler/find name="awg31-undo"]] + [:len [/file/find name="awg31-plan.rsc"]]))' | tr -d '\r'; }
+[ "$(ros ":put [:len [/file/find name=\"awg31-$V-linux-$arch.tar\"]]" | tr -d '\r')" = 1 ] || put "$TAR" "awg31-$V-linux-$arch.tar"
+menu "$W/m1.txt" 1 d "" n
+sed -n '/WHAT WILL CHANGE/,/router architecture/p' "$W/m1.txt"
+see "ответ n: правила выключены, трафик мимо VPN" $DIRECT
+ros '/system/script/run awg31-rules-on'; see "awg31-rules-on: снова через VPN" $VPN
+menu "$W/m2.txt" 1 d "" HANGUP
+# после первого обновления через меню менять больше нечего: только сам контейнер
+if grep -qE '\+ add +1 ' "$W/m2.txt" && grep -qE '~ change +0' "$W/m2.txt" && grep -qE -- '- remove +1 ' "$W/m2.txt"; then echo "OK   план: меняется только контейнер"; else echo "FAIL план изменений"; sed -n '/WHAT WILL CHANGE/,/router architecture/p' "$W/m2.txt"; fail=1; fi
+see "связь пропала, правила ещё действуют" $VPN
+t0=$SECONDS; while [ "$(get)" != $DIRECT ] && [ $((SECONDS - t0)) -lt 420 ]; do sleep 5; done
+see "ответа нет: роутер сам выключил правила через $((SECONDS - t0)) с" $DIRECT 5
+[ $((SECONDS - t0)) -gt 200 ] || { echo "FAIL автоотмена сработала слишком рано"; fail=1; }
+ros '/log/print where message~"no answer in 5 minutes"' | tail -1
+menu "$W/m3.txt" 1 "" y
+if grep -q 'rules are turned off now' "$W/m3.txt" || grep -q 'they are on again' "$W/m3.txt"; then echo "OK   обновление включило правила"; else echo "FAIL правила после автоотмены"; tail -20 "$W/m3.txt"; fail=1; fi
+see "ответ y: через VPN" $VPN
+if left | grep -q 'left 0'; then echo "OK   от автоотмены и плана ничего не осталось"; else echo "FAIL остатки: $(left)"; fail=1; fi
+
 echo "--- туннель пропал: наружу напрямую не должно уйти ничего"
 leak() { # название: 25 с запросов; сайт не должен увидеть прямой адрес
     local n0 n1; n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true)

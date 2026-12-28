@@ -9,7 +9,7 @@ from rsc_sim import RscError, Router, norm, text  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VER = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip()
-RUN = {n: open(os.path.join(ROOT, "routeros", n + ".rsc"), encoding="utf-8").read() for n in ("install", "install-container", "uninstall", "check", "router-setup")}
+RUN = {n: open(os.path.join(ROOT, "routeros", n + ".rsc"), encoding="utf-8").read() for n in ("install", "install-container", "uninstall", "check", "router-setup", "plan")}
 FW = [f"/{f}/firewall/{t}" for f in ("ip", "ipv6") for t in ("mangle", "nat", "filter")] + ["/ip/route", "/ipv6/route"]
 
 
@@ -101,7 +101,7 @@ def test_update_old():
     r = old_install()
     assert r.t["/ipv6/route"]
     r.add("/disk", {"slot": "a-usb", "type": "hardware", "free": 9 << 30})
-    r.run(RUN["install"], ["1"])
+    r.run(RUN["install"], ["1", ""])
     c = r.t["/container"][0]
     eq((c["root-dir"], c["state"]), ("pcie1/awg31/root", "running"))
     eq([(m["src"], m["dst"]) for m in r.t["/container/mounts"]], [("pcie1/awg31/data", "/data")])
@@ -168,7 +168,7 @@ def test_change_names():
     eq(r.t["/container"][0]["state"], "running")
     eq(sorted(m["src"] for m in r.t["/container/mounts"]), ["awg31/data", "awg31ram/cache"])
     eq(r.rows("/ip/route", comment="vpn_default")[0]["gateway"], "10.50.0.2")
-    r.run(RUN["install"], ["1"])  # обновление с сохранёнными именами
+    r.run(RUN["install"], ["1", ""])  # обновление с сохранёнными именами
     eq([x for x in comments(r) if not x.startswith("vpn_")], [])
     n = len(comments(r))
     eq(n, len(set((m, text(x.get("comment"))) for m in FW for x in r.t[m] if text(x.get("comment")).startswith("vpn_"))), "дубли")
@@ -361,7 +361,7 @@ def test_home_dns():
     r.vpn(True)
     eq({x[1] for x in dns_rules(r)}, {"no"}, "VPN работает")
     same()
-    r.run(RUN["install"], ["1"])
+    r.run(RUN["install"], ["1", ""])
     eq((len(dns_rules(r)), len(r.rows("/tool/netwatch", comment="awg31_homedns"))), (2, 1), "обновление не дублирует")
     r.vpn(False)
     eq({x[1] for x in dns_rules(r)}, {"yes"}, "VPN упал")
@@ -404,7 +404,7 @@ def test_home_dns_after_0_10_0():
         d["servers"] = type(d["servers"])([type(d["servers"][0])(cur)])
         r.add("/tool/netwatch", {"type": "http-get", "host": "192.168.253.2", "port": 8081, "comment": "awg31_dns",
                                  "up-script": '/ip/dns/set use-doh-server="" servers=192.168.253.2', "down-script": f'/ip/dns/set servers="9.9.9.9" use-doh-server="{DOH}"'})
-        r.run(RUN["install"], ["1"])
+        r.run(RUN["install"], ["1", ""])
         eq((text(d["servers"]), d["use-doh-server"]), want)
         eq((r.rows("/tool/netwatch", comment="awg31_dns"), dns_rules(r), text(r.t["/container"][0]["dns"])), ([], [], "1.1.1.1"))
 
@@ -414,7 +414,7 @@ def test_firewall_api():
     r = router()
     r.add("/ip/firewall/filter", {"chain": "input", "action": "drop", "in-interface-list": "!LAN", "comment": "mine"})
     r.run(RUN["install"], ["", ""])
-    r.run(RUN["install"], ["1"])
+    r.run(RUN["install"], ["1", ""])
     f = [text(x["comment"]) for x in r.t["/ip/firewall/filter"]]
     eq(f.count("awg31_api"), 1)
     assert f.index("awg31_api") < f.index("mine")
@@ -481,11 +481,160 @@ def test_check():
     assert "Result: 0 fail" in out and "container vpn is running" in out and "my-vpn-dev 0" in out, out
 
 
+PLANNED = FW + ["/tool/netwatch", "/routing/table", "/interface/veth", "/ip/address", "/ipv6/address", "/system/script", "/system/scheduler", "/disk", "/interface/list/member"]
+
+
+def kept_promise(r, what):
+    """Обещанное в плане и случившееся на роутере — одно и то же."""
+    def rows(t, m):
+        out = {}
+        for x in t[m]:
+            key = text(x.get("comment") if m in FW or m == "/tool/netwatch" else x.get("name") or x.get("slot") or x.get("interface"))
+            if m == "/interface/list/member":
+                key = f"{x['list']}: {x['interface']}"
+            key = "fasttrack" if x.get("action") == "fasttrack-connection" else key
+            if key not in ("", "mine", "bridge"):
+                out[key] = {k: text(v) for k, v in x.items() if text(v) not in ("", "false") and k not in (".id", "source", "disabled", "up-script", "down-script", "tmpfs-max-size")}
+        return out
+
+    said, gone = {"+": set(), "~": set()}, {}
+    for line in r.plan["all"]:
+        sign, rest = line[0], line[2:].split(None, 1)
+        if rest[0] in PLANNED:
+            if sign == "-":
+                n = [w for w in rest[1].replace(",", "").split() if w.isdigit()]
+                gone[rest[0]] = gone.get(rest[0], 0) + (int(n[0]) if n else 1)
+            elif sign != "=":
+                said[sign].add((rest[0], rest[1].split("  ")[0].split(",")[0]))
+    done, lost = {"+": set(), "~": set()}, {}
+    for m in PLANNED:
+        a, b = rows(r.before, m), rows(r.t, m)
+        done["+"] |= {(m, k) for k in b if k not in a}
+        done["~"] |= {(m, k) for k in b if k in a and a[k] != b[k]}
+        if set(a) - set(b):
+            lost[m] = len(set(a) - set(b))
+    eq((said, gone), (done, lost), what)
+    n = {k: sum(l[0] == c for l in r.plan["all"]) for k, c in (("nadd", "+"), ("nchange", "~"), ("nremove", "-"), ("nsame", "="))}
+    eq({k: r.plan[k] for k in n}, n, what)
+
+
+def test_plan():
+    """Список изменений перед установкой совпадает с тем, что потом происходит."""
+    for v6 in (True, False):
+        r = router(v6=v6)
+        out = r.run(RUN["install"], ["", "d", ""])
+        kept_promise(r, "новая установка")
+        assert "+ /ip/firewall/mangle         awg31_mark_conn" in out and r.plan["nremove"] == 0, out
+        steps = [("обновление", ["1", ""]), ("ничего не поменяли", ["2", "", ""]), ("весь трафик", ["2", "6", "2", "", ""]), ("обратно", ["2", "6", "1", "", ""]),
+                 ("DNS дома", ["2", "8", "2", "", ""]), ("DNS дома, другие интерфейсы", ["2", "7", "LAN", "", ""]), ("обновление с DNS", ["1", ""]),
+                 ("DNS не трогать", ["2", "8", "1", "7", "any", "", ""]), ("подсеть и порт", ["2", "2", "10.50.0.0/30", "5", "9000", "", ""]), ("список", ["2", "7", "!WAN", "", ""])]
+        if v6:
+            steps.append(("IPv6 выключен", ["2", "3", "", ""]))
+        for what, answers in steps:
+            r.run(RUN["install"], answers)
+            kept_promise(r, what)
+            if what in ("обновление", "ничего не поменяли"):
+                eq((r.plan["nadd"], r.plan["nchange"], r.plan["nremove"]), (1, 0, 1), what + ": меняется только образ")
+            if what == "подсеть и порт":
+                assert "UI_LISTEN: :8443 -> :9000" in "\n".join(r.plan["all"])
+    # смена имён: старого не остаётся, всё новое обещано
+    r.run(RUN["install"], ["2", "12", "vpn_", "11", "t2", "", ""])
+    said = {tuple(l[2:].split(None, 1)) for l in r.plan["all"] if l[0] == "+"}
+    eq({(m, text(x["comment"])) for m in FW + ["/tool/netwatch"] for x in r.t[m] if text(x.get("comment")).startswith("vpn_")} - said, set(), "новые имена")
+    assert "with the old names" in "\n".join(r.plan["all"])
+    eq((r.g, r.file("awg31-plan.rsc")), ({}, None), "за планом убрано")
+
+
+def test_plan_quit():
+    """Отказ после просмотра ничего не меняет, а без plan.rsc установка всё равно возможна."""
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    r.out.clear()
+    before = state(r)
+    out = r.run(RUN["install"], ["1", "d", "q"])
+    assert "WHAT WILL CHANGE" in out and "Bye" in out
+    eq(state(r), before)
+    eq([k for k in r.g if "PLAN" in k], [], "переменные плана")
+
+
+def off(r):
+    return [text(x["comment"]) for m in ("/ip/firewall/mangle", "/ipv6/firewall/mangle") for x in r.t[m] if norm(x.get("disabled", False)) == "yes"]
+
+
+def undo_objects(r):
+    return [x["name"] for m in ("/system/script", "/system/scheduler") for x in r.t[m] if x["name"] in ("awg31-undo", "awg31-rules-on")]
+
+
+def test_undo():
+    """Нет ответа 5 минут — правила выключены, а свои правила пользователя целы; обратно — одной командой."""
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    eq((off(r), undo_objects(r)), ([], []), "ответили y")
+
+    def silent():
+        r.wait()
+        assert r.t["/ip/firewall/mangle"] and all(norm(x.get("disabled", False)) == "yes" for x in r.t["/ip/firewall/mangle"] if x["comment"] != "mine")
+        return "y"
+    # ответ пришёл поздно: правила уже выключены, y включает их снова
+    r.keep = silent
+    assert "were already turned off" in r.run(RUN["install"], ["1", ""])
+    eq((off(r), undo_objects(r)), ([], []), "поздний y")
+    # n — выключить сразу
+    r.keep = "n"
+    r.add("/ip/dns/static", {"name": "a.b", "type": "FWD", "comment": "awg31 dns"})
+    r.run(RUN["install"], ["1", ""])
+    eq(len(off(r)), 10, "n")
+    eq((norm(r.t["/ip/dns/static"][0]["disabled"]), norm(r.rows("/ip/firewall/mangle", comment="mine")[0].get("disabled", False)), r.t["/container"][0]["state"]), ("yes", "no", "running"))
+    assert any("rules are turned off" in x["message"] for x in r.t["/log"])
+    assert "awg31-rules-on" in r.run(RUN["check"])
+    # следующая установка видит это и включает правила
+    r.keep = "y"
+    r.run(RUN["install"], ["1", ""])
+    assert "rules are turned off now" in "\n".join(r.plan["all"])
+    eq((off(r), undo_objects(r)), ([], []), "после обновления")
+    # руками, и полное удаление после автоотмены
+    r.keep = "n"
+    r.run(RUN["install"], ["1", ""])
+    r.run("/system/script/run awg31-rules-on")
+    eq((off(r), undo_objects(r)), ([], []), "awg31-rules-on")
+    r.run(RUN["install"], ["1", ""])
+    r.run(RUN["install"], ["3", "y", "2", "DELETE"])
+    eq((undo_objects(r), comments(r)), ([], []), "удаление")
+
+
+def test_undo_wan_and_dns():
+    """Запись в пустом списке WAN и перехват DNS тоже выключаются: на них могли сработать чужие правила."""
+    r = router()
+    r.keep = "n"
+    r.run(RUN["install"], ["8", "2", "", ""])
+    m = r.rows("/interface/list/member", list="WAN")[0]
+    eq(norm(m["disabled"]), "yes")
+    r.vpn(True)
+    eq({x[1] for x in dns_rules(r)}, {"yes"}, "проба выключена и DNS не включает")
+    r.run("/system/script/run awg31-rules-on")
+    eq((norm(m["disabled"]), off(r)), ("no", []))
+    r.vpn(True)
+    eq({x[1] for x in dns_rules(r)}, {"no"})
+
+
+def test_undo_off_and_failed():
+    """AWG31NOUNDO — без вопроса; неудачная установка (образа нет) автоотмену не взводит."""
+    r = router()
+    r.run(":global AWG31NOUNDO true\n" + RUN["install"], ["", ""])
+    eq([a for a in r.asked if "Keep" in a[0]], [])
+    eq(undo_objects(r), [])
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    r.missing_tags = {VER}
+    fails(r, RUN["install"], "Nothing was changed", ["1", ""])
+    eq((off(r), r.t["/system/scheduler"]), ([], []))
+
+
 def test_refuse():
     fails(router(arch="mipsbe"), RUN["install"], "cannot run containers")
     fails(router(ros="7.19.4 (stable)"), RUN["install"], "too old")
     r = router()
-    r.run(RUN["install"], ["", "n", "q"])
+    r.run(RUN["install"], ["", "q", "q"])
     eq(r.t["/container"], [])
 
 

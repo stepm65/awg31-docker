@@ -74,8 +74,8 @@
     :put "home DNS: previous servers are restored"
   }
 } on-error={ :put "home DNS: check /ip/dns/print, the servers were not restored" }
-:do { /system/scheduler/remove [find where name="awg31-boot" or name="awg31-continue"] } on-error={}
-:do { /system/script/remove [find name="awg31-continue"] } on-error={}
+:do { /system/scheduler/remove [find where name="awg31-boot" or name="awg31-continue" or name="awg31-undo"] } on-error={}
+:do { /system/script/remove [find where name="awg31-continue" or name="awg31-undo" or name="awg31-rules-on"] } on-error={}
 # Записи FWD ведут на контейнер: без него эти имена не открывались бы
 :do { /ip/dns/static/remove [find comment~"^awg31"] } on-error={ :put "DNS: check /ip/dns/static/print where comment~\"awg31\"" }
 
