@@ -143,8 +143,8 @@ func TestInboundWithoutConntrack(t *testing.T) {
 	}
 	f = &filterRunner{broken: true}
 	m = inboundMgr(t, f, Options{})
-	if err := m.Up(context.Background(), "wg0", goodConf); err != nil || m.InboundError("wg0") == "" {
-		t.Errorf("туннель поднимается, ошибка видна: %v, %q", err, m.InboundError("wg0"))
+	if err := m.Up(context.Background(), "wg0", goodConf); !errors.Is(err, errOpenInbound) || strings.Contains(strings.Join(f.order, " "), "up") {
+		t.Errorf("без фильтра туннель не поднимается: %v, %v", err, f.order)
 	}
 }
 
@@ -286,8 +286,9 @@ func TestInboundIsLimitedToHome(t *testing.T) {
 	}
 	// ограничить нечем — доступ не открывается
 	f = &filterRunner{broken: true}
-	if m = up(Options{}, f); m.InboundError("wg0") == "" {
-		t.Error("ошибка должна быть видна")
+	m = inboundMgr(t, f, Options{LanIface: "eth0", IPv6: true, Inbound: func(string) bool { return true }})
+	if err := m.Up(ctx, "wg0", goodConf); !errors.Is(err, errOpenInbound) {
+		t.Errorf("туннель не поднимается: %v", err)
 	}
 }
 

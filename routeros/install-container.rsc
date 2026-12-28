@@ -28,6 +28,7 @@
 #                                    не может: /tool/fetch не принимает ответ github.com)
 #    :global AWG31DATADIR "awg31/data"   куда класть данные (профили, пароль, сертификат)
 #    :global AWG31IMAGE "<имя:тег>"  другой образ из реестра (своё зеркало, другая версия)
+#    :global AWG31NOCHECK true       не проверять заранее, что образ есть в реестре
 #    :global AWG31UPGRADE true       обновить существующий контейнер образом из реестра
 #    :global AWG31KEEPTAR true       не удалять .tar после распаковки (нужно, если root-dir на tmpfs)
 #    :global AWG31ARMV5 true     образ для EN7562CT (hEX refresh, hEX S 2025); обычно определяется сам
@@ -423,6 +424,33 @@
 }
 :if ([:len $clash] > 0) do={
   :error ("the container subnet " . $net . " overlaps with " . $clash . ": choose another one (:global AWG31NET \"10.99.0.0/30\") or remove that address, then run the script again. Nothing was changed")
+}
+# Образ новой версии должен уже лежать в реестре: старый контейнер удаляется раньше, чем скачивается
+# новый, и без этой проверки роутер остался бы без VPN (сборка ещё идёт, реестр недоступен). Проверяется
+# только ghcr.io; :global AWG31NOCHECK true пропускает проверку.
+:global AWG31NOCHECK
+:global AWG31UPGRADE
+:local chk true
+:if ([:typeof $AWG31NOCHECK] = "bool") do={ :if ($AWG31NOCHECK) do={ :set chk false } }
+:if (([:len $tarfile] > 0) || ([:pick $image 0 8] != "ghcr.io/")) do={ :set chk false }
+:if (([:len [/container/find name=$cname]] > 0) && ($AWG31UPGRADE != true)) do={ :set chk false }
+:if ($chk) do={
+  :local ref [:pick $image 8 [:len $image]]
+  :local sep [:find $ref ":"]
+  :local itag "latest"
+  :if ([:typeof $sep] = "num") do={ :set itag [:pick $ref ($sep + 1) [:len $ref]]; :set ref [:pick $ref 0 $sep] }
+  :local found false
+  :do {
+    :local ans [/tool/fetch url=("https://ghcr.io/token?scope=repository:" . $ref . ":pull") check-certificate=yes-without-crl output=user as-value]
+    :local tkn ([:deserialize from=json value=($ans->"data")]->"token")
+    :local hdr ("Authorization: Bearer " . $tkn . ",Accept: application/vnd.oci.image.index.v1+json")
+    :local man [/tool/fetch url=("https://ghcr.io/v2/" . $ref . "/manifests/" . $itag) check-certificate=yes-without-crl http-header-field=$hdr output=user as-value]
+    :if ([:len ($man->"data")] > 0) do={ :set found true }
+  } on-error={}
+  :if (!$found) do={
+    :error ("image " . $image . " cannot be taken from the registry: this version is still being built (it takes up to 30 minutes after the release) or ghcr.io does not answer. Try again later; :global AWG31NOCHECK true skips this check. Nothing was changed")
+  }
+  :put ("image " . $image . " is in the registry")
 }
 
 # --- 1. RAM-диск, veth и адрес роутера ---

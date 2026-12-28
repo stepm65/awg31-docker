@@ -149,7 +149,7 @@ def prechecks(text, name):
         return [f"{name}: не найдено ни одного изменения (проверка устарела)"]
     late = [m for m in re.finditer(r"Nothing was changed", code) if m.start() > change.start()]
     errs = [f"{name}: предпроверка стоит после первого изменения" for _ in late]
-    if len(re.findall(r"Nothing was changed", code)) < 6:
+    if len(re.findall(r"Nothing was changed", code)) < 7:
         errs.append(f"{name}: пропала предпроверка (версия, место на диске или подсеть)")
     return errs
 

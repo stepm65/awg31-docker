@@ -240,7 +240,10 @@
 
 # --- Связь консоли с роутером (REST API) ---
 :do {
-  :if ([:tostr [/ip/service/get [find name="www-ssl"] disabled]] = "true") do={
+  # пока консоль подключена, RouterOS показывает и вторую, временную строку с тем же именем
+  :local off false
+  :foreach id in=[/ip/service/find where name="www-ssl"] do={ :if ([:tostr [/ip/service/get $id disabled]] = "true") do={ :set off true } }
+  :if ($off) do={
     :put "[WARN]  service www-ssl is off: the console cannot fill the address lists -> console, RouterOS"
     :set warn ($warn + 1)
   } else={ :put "[ OK ]  service www-ssl is on" }

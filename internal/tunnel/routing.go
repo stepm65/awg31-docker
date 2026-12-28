@@ -325,7 +325,8 @@ func (m *Manager) lanRuleLocked(ctx context.Context, on bool) {
 // EnsureRouting приводит постоянную часть маршрутизации в соответствие с
 // настройками: при включённом kill switch правило и blackhole существуют всегда,
 // при выключенном — убираются (их вернут хуки поднятого туннеля). Команды
-// выполняются без shell.
+// выполняются без shell. Где правила не встали, пересылка LAN мимо VPN закрывается
+// в iptables (guardLocked), а ошибка видна в RoutingError.
 func (m *Manager) EnsureRouting(ctx context.Context) error {
 	if !m.gateway() {
 		return nil
@@ -335,28 +336,42 @@ func (m *Manager) EnsureRouting(ctx context.Context) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.ensureRoutingLocked(ctx)
+}
+
+func (m *Manager) ensureRoutingLocked(ctx context.Context) error {
 	tbl, prio, metric := strconv.Itoa(RouteTable), strconv.Itoa(RulePriority), strconv.Itoa(blackholeMetic)
-	fams := []string{"-4"}
-	if m.opts.IPv6 {
-		fams = append(fams, "-6")
-	}
 	var firstErr error
 	markPrio := strconv.Itoa(probeRuleBase + RouteTable)
-	for _, fam := range fams {
-		// метка PrimaryMark -> таблица основного туннеля (для DNS «через VPN»)
-		_, _ = m.r.Run(ctx, "ip", fam, "rule", "del", "priority", markPrio)
-		_, _ = m.r.Run(ctx, "ip", fam, "rule", "add", "priority", markPrio, "fwmark", fmt.Sprintf("0x%x", PrimaryMark), "lookup", tbl)
-		_, _ = m.r.Run(ctx, "ip", fam, "rule", "del", "priority", prio)
-		if m.opts.KillSwitch {
-			_, err := m.r.Run(ctx, "ip", fam, "rule", "add", "priority", prio, "from", "all", "iif", m.opts.LanIface, "lookup", tbl)
-			if err == nil {
-				_, err = m.r.Run(ctx, "ip", fam, "route", "replace", "blackhole", "default", "table", tbl, "metric", metric)
-			}
-			if err != nil && fam == "-4" && firstErr == nil {
-				firstErr = fmt.Errorf("kill switch не включён: %w", err)
-			}
+	m.dnsMarkBad = false
+	for _, fam := range m.families() {
+		var err error
+		if m.opts.KillSwitch { // blackhole раньше правила: между ними трафику некуда уйти
+			_, err = m.r.Run(ctx, "ip", fam, "route", "replace", "blackhole", "default", "table", tbl, "metric", metric)
 		} else {
 			_, _ = m.r.Run(ctx, "ip", fam, "route", "del", "blackhole", "default", "table", tbl, "metric", metric)
+		}
+		// метка PrimaryMark -> таблица основного туннеля (для DNS «через VPN»)
+		_, _ = m.r.Run(ctx, "ip", fam, "rule", "del", "priority", markPrio)
+		_, markErr := m.r.Run(ctx, "ip", fam, "rule", "add", "priority", markPrio, "fwmark", fmt.Sprintf("0x%x", PrimaryMark), "lookup", tbl)
+		_, _ = m.r.Run(ctx, "ip", fam, "rule", "del", "priority", prio)
+		if m.opts.KillSwitch {
+			if _, e := m.r.Run(ctx, "ip", fam, "rule", "add", "priority", prio, "from", "all", "iif", m.opts.LanIface, "lookup", tbl); e != nil && err == nil {
+				err = e
+			}
+			m.guardLocked(ctx, fam, err != nil)
+			if err != nil {
+				err = fmt.Errorf("kill switch не включён (IPv%s): %w", fam[1:], err)
+			}
+		}
+		if markErr != nil || err != nil {
+			m.dnsMarkBad = true // без правила метки или blackhole запрос «через VPN» ушёл бы напрямую
+		}
+		if err == nil && markErr != nil {
+			err = fmt.Errorf("правило для DNS через VPN не применилось (IPv%s): %w", fam[1:], markErr)
+		}
+		if err != nil && firstErr == nil {
+			firstErr = err
 		}
 	}
 	m.routingErr = ""
@@ -364,6 +379,112 @@ func (m *Manager) EnsureRouting(ctx context.Context) error {
 		m.routingErr = Redact(firstErr.Error())
 	}
 	return firstErr
+}
+
+// guardLocked закрывает пересылку «из LAN обратно в LAN» — единственный путь трафика устройств мимо
+// VPN, когда правила kill switch не встали. Закрывается и то, что должно идти напрямую: пока правил
+// нет, одно от другого не отличить. Трафик самого контейнера и консоль не затронуты.
+func (m *Manager) guardLocked(ctx context.Context, fam string, on bool) {
+	if m.guard[fam] == on {
+		return
+	}
+	tool, op := "iptables", []string{"-D", "FORWARD"}
+	if fam == "-6" {
+		tool = "ip6tables"
+	}
+	if on {
+		op = []string{"-I", "FORWARD", "1"}
+	}
+	args := append(append([]string{"-w"}, op...), "-i", m.opts.LanIface, "-o", m.opts.LanIface, "-m", "comment", "--comment", "awg31-killswitch", "-j", "DROP")
+	if _, err := m.r.Run(ctx, tool, args...); err != nil {
+		m.logf("kill switch guard (%s): %v", tool, err)
+		return
+	}
+	m.guard[fam] = on
+}
+
+// RepairRouting проверяет, на месте ли постоянные правила, и возвращает пропавшие: RouterOS может
+// удалить правила в сетевом пространстве контейнера (так пропадало «lookup local»). true — пришлось чинить.
+func (m *Manager) RepairRouting(ctx context.Context) (bool, error) {
+	if !m.gateway() || !ValidIfaceName(m.opts.LanIface) {
+		return false, nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.routingErr == "" && m.routingMissingLocked(ctx) == "" {
+		return false, nil
+	}
+	err := m.ensureRoutingLocked(ctx)
+	if err == nil {
+		if what := m.routingMissingLocked(ctx); what != "" {
+			err = fmt.Errorf("правило не удержалось: %s", what)
+			m.routingErr = err.Error()
+			if m.opts.KillSwitch {
+				for _, fam := range m.families() {
+					m.guardLocked(ctx, fam, true)
+				}
+			}
+		}
+	}
+	return err == nil, err
+}
+
+// routingMissingLocked называет первое пропавшее правило; не удалось спросить — считаем, что всё на месте.
+func (m *Manager) routingMissingLocked(ctx context.Context) string {
+	for _, fam := range m.families() {
+		out, err := m.r.Run(ctx, "ip", fam, "rule", "show")
+		if err != nil {
+			continue
+		}
+		rules := string(out)
+		want := []string{fmt.Sprintf("fwmark 0x%x", PrimaryMark)}
+		if m.opts.KillSwitch {
+			want = append(want, "iif "+m.opts.LanIface)
+		}
+		for _, w := range want {
+			if !hasRule(rules, w, RouteTable) {
+				return "ip " + fam + " rule " + w
+			}
+		}
+		if m.opts.KillSwitch {
+			out, err := m.r.Run(ctx, "ip", fam, "route", "show", "table", strconv.Itoa(RouteTable))
+			if err == nil && !strings.Contains(string(out), "blackhole default") {
+				return "ip " + fam + " blackhole"
+			}
+		}
+	}
+	return ""
+}
+
+// hasRule ищет в выводе «ip rule show» строку с условием cond, ведущую в таблицу table.
+func hasRule(show, cond string, table int) bool {
+	for _, line := range strings.Split(show, "\n") {
+		line = strings.Join(strings.Fields(line), " ") + " "
+		if strings.Contains(line, " "+cond+" ") && strings.Contains(line, " lookup "+strconv.Itoa(table)+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// KillSwitchState — «off» (выключен или не режим шлюза), «on» (правила на месте) или «partial».
+func (m *Manager) KillSwitchState() string {
+	if !m.opts.AutoRoute || !m.opts.KillSwitch {
+		return "off"
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.opts.LanIface == "" || m.routingErr != "" {
+		return "partial"
+	}
+	return "on"
+}
+
+// DNSViaVPN сообщает, что запрос с меткой PrimaryMark не может уйти мимо VPN.
+func (m *Manager) DNSViaVPN() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return !m.dnsMarkBad
 }
 
 // prepare превращает проверенный профиль в рабочий конфиг для этого

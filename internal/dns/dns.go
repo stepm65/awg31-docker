@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -46,6 +47,8 @@ type Exchanger func(ctx context.Context, query []byte, up Upstream, mark int) ([
 
 // Server — форвардер.
 type Server struct {
+	bindErr atomic.Pointer[string]
+
 	Listen  string // адрес, например ":53"
 	Store   *store.Store
 	Policy  *policy.Engine
@@ -185,6 +188,10 @@ func (s *Server) Decide(name string) Route {
 	}
 	// основной туннель: метка ведёт в таблицу 103, где при kill switch без
 	// туннеля только blackhole — запрос не уйдёт мимо VPN
+	if o.KillSwitch && !s.viaVPN() {
+		r.Refuse = dnswire.RcodeServFail // правило метки не встало: запрос ушёл бы мимо VPN
+		return r
+	}
 	r.Mark = tunnel.PrimaryMark
 	return r
 }
@@ -316,6 +323,44 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	}
 	serve()
 	return nil
+}
+
+// Run открывает порт и обслуживает запросы; порт занят — повторяет каждые retry, причина видна в
+// BindError. up вызывается один раз, когда порт открылся.
+func (s *Server) Run(ctx context.Context, retry time.Duration, up func()) {
+	for {
+		serve, err := s.Bind(ctx)
+		if err == nil {
+			s.bindErr.Store(nil)
+			s.logf("DNS forwarder: %s (UDP/TCP)", s.Listen)
+			up()
+			serve()
+			return
+		}
+		msg := err.Error()
+		if old := s.bindErr.Swap(&msg); old == nil || *old != msg {
+			s.logf("WARNING: DNS forwarder not started: %v (needs NET_BIND_SERVICE for port 53, or DNS_LISTEN with a port above 1024)", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(retry):
+		}
+	}
+}
+
+// BindError — почему форвардер не слушает порт ("" — слушает или ещё запускается).
+func (s *Server) BindError() string {
+	if e := s.bindErr.Load(); e != nil {
+		return *e
+	}
+	return ""
+}
+
+// viaVPN — правила, ведущие запросы с меткой в туннель, на месте.
+func (s *Server) viaVPN() bool {
+	v, ok := s.Tunnels.(interface{ DNSViaVPN() bool })
+	return !ok || v.DNSViaVPN()
 }
 
 // Bind занимает порты и возвращает функцию обслуживания. Отдельно от неё — чтобы контейнер, который

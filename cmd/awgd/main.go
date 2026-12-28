@@ -439,7 +439,7 @@ func run() error {
 		}()
 	}
 
-	go guardLocalRule(ctx, runner, topts.IPv6, logf)
+	go guardLocalRule(ctx, runner, tm, topts.IPv6, pol.Invalidate, logf)
 	go subs.Run(ctx)
 	go pol.Run(ctx)
 	if feeds != nil {
@@ -458,13 +458,9 @@ func run() error {
 	go geoUpdater(ctx, st, geoStore)
 	if dnsSrv != nil {
 		dnsSrv.Router = cachedAddr(func() netip.Addr { return rosMgr.RouterIP(ctx) })
-		if serve, err := dnsSrv.Bind(ctx); err != nil {
-			logf("DNS forwarder not started: %v (needs NET_BIND_SERVICE for port 53, or DNS_LISTEN with a port above 1024)", err)
-		} else {
-			logf("DNS forwarder: %s (UDP/TCP)", dnsSrv.Listen)
-			go serve()
+		go dnsSrv.Run(ctx, 30*time.Second, func() {
 			go pol.RunResolve(ctx, dnsSrv.Lookup, func() bool { return !st.Snapshot().PolicySettings().ResolveOff })
-		}
+		})
 	}
 	go func() {
 		autostart(ctx, st, tm, logf)
@@ -649,6 +645,10 @@ func networkOptions(ctx context.Context, r tunnel.Runner, logf func(string, ...a
 	if envBool("AWG_ENABLE_IPV6", true) {
 		if o.IPv6 = tunnel.IPv6Available(); !o.IPv6 {
 			logf("IPv6 is unavailable in the container (disable_ipv6=1): the tunnel works over IPv4 only")
+		} else if _, err := r.Run(ctx, "ip6tables", "-w", "-S", "FORWARD"); err != nil {
+			// без фильтра IPv6 туннель был бы открыт снаружи по IPv6
+			o.IPv6 = false
+			logf("WARNING: ip6tables does not work here (%v): the tunnel works over IPv4 only", err)
 		}
 	}
 	if v := env("AWG_LAN_IFACE", ""); v != "" {
@@ -656,13 +656,24 @@ func networkOptions(ctx context.Context, r tunnel.Runner, logf func(string, ...a
 			return o, fmt.Errorf("AWG_LAN_IFACE: недопустимое имя интерфейса %q", v)
 		}
 		o.LanIface = v
-	} else if v, err := tunnel.DetectLanIface(ctx, r); err == nil {
+	} else if v, err := detectLan(ctx, r); err == nil {
 		o.LanIface = v
 	} else {
-		logf("LAN interface not found (%v): NAT and MSS clamp only, no LAN routing and no kill switch", err)
+		logf("WARNING: LAN interface not found (%v): NAT and MSS clamp only, no LAN routing and no kill switch", err)
 	}
 	logf("gateway mode: LAN=%s, kill switch=%v, IPv6=%v, table %d", orDash(o.LanIface), o.KillSwitch, o.IPv6, tunnel.RouteTable)
 	return o, nil
+}
+
+// detectLan ждёт маршрут по умолчанию: сеть контейнера бывает готова на пару секунд позже него.
+func detectLan(ctx context.Context, r tunnel.Runner) (string, error) {
+	for try := 0; ; try++ {
+		v, err := tunnel.DetectLanIface(ctx, r)
+		if err == nil || try == 5 {
+			return v, err
+		}
+		time.Sleep(time.Second)
+	}
 }
 
 func orDash(s string) string {
@@ -795,14 +806,27 @@ func geoDone(pol *policy.Engine, nt *notify.Notifier, logf func(string, ...any))
 }
 
 // guardLocalRule следит, чтобы правило «lookup local» не пропадало (см.
-// tunnel.EnsureLocalRule): без него контейнер не отвечает ни роутеру, ни себе.
-func guardLocalRule(ctx context.Context, r tunnel.Runner, ipv6 bool, logf func(string, ...any)) {
+// tunnel.EnsureLocalRule): без него контейнер не отвечает ни роутеру, ни себе. Заодно
+// возвращает правила kill switch, если они пропали.
+func guardLocalRule(ctx context.Context, r tunnel.Runner, tm *tunnel.Manager, ipv6 bool, onFix func(), logf func(string, ...any)) {
 	t := time.NewTicker(10 * time.Second)
 	defer t.Stop()
+	last := tm.RoutingError() // об этом уже написано при запуске
 	for {
 		if fixed := tunnel.EnsureLocalRule(ctx, r, ipv6); len(fixed) > 0 {
 			logf("ip rule 'lookup local' was missing (%s), restored: without it the container does not answer on its own addresses", strings.Join(fixed, " "))
 		}
+		msg := ""
+		if fixed, err := tm.RepairRouting(ctx); err != nil {
+			msg = err.Error()
+		} else if fixed {
+			logf("routing rules of the container (kill switch, DNS) were missing, restored")
+			onFix() // вместе с ними могли пропасть и правила политики
+		}
+		if msg != "" && msg != last {
+			logf("WARNING: %s", msg)
+		}
+		last = msg
 		select {
 		case <-ctx.Done():
 			return

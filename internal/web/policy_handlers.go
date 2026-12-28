@@ -26,6 +26,7 @@ type policyView struct {
 	GeoBusy    bool               `json:"geo_busy"` // базы скачиваются в фоне
 	Gateway    bool               `json:"gateway"`
 	DNS        bool               `json:"dns"`
+	DNSError   string             `json:"dns_error,omitempty"` // включён, но порт не открылся
 	DNSCache   *dns.CacheStats    `json:"dns_cache,omitempty"`
 	// DNSProviders — публичные серверы со встроенными адресами; DNSStatus — как отвечали выбранные.
 	DNSProviders []dns.Provider            `json:"dns_providers"`
@@ -45,9 +46,17 @@ type routerOver struct {
 	Limit   int `json:"limit"`
 }
 
+// dnsError — почему включённый форвардер не работает.
+func (s *Server) dnsError() string {
+	if s.cfg.DNS == nil {
+		return ""
+	}
+	return s.cfg.DNS.BindError()
+}
+
 func (s *Server) policyView() policyView {
 	o := s.cfg.Tunnels.Options()
-	v := policyView{Settings: s.cfg.Store.Snapshot().PolicySettings(), Gateway: o.AutoRoute && o.LanIface != "", DNS: s.cfg.DNSEnabled, Scenario: s.scenarioView()}
+	v := policyView{Settings: s.cfg.Store.Snapshot().PolicySettings(), Gateway: o.AutoRoute && o.LanIface != "", DNS: s.cfg.DNSEnabled && s.dnsError() == "", DNSError: s.dnsError(), Scenario: s.scenarioView()}
 	if s.cfg.Policy != nil {
 		v.Stats, v.Cover, v.HardNames = s.cfg.Policy.Stats(), s.cfg.Policy.Cover(), policy.HardNames()
 	}

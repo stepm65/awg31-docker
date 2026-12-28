@@ -63,6 +63,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 		"gateway":     o.AutoRoute,
 		"lan_iface":   o.LanIface,
 		"kill_switch": o.AutoRoute && o.LanIface != "" && o.KillSwitch,
+		"kill_state":  s.cfg.Tunnels.KillSwitchState(), // on, partial (правила не на месте), off
+		"dns_error":   s.dnsError(),
 		"ipv6":        o.IPv6,
 		"table":       tunnel.RouteTable,
 		"error":       s.cfg.Tunnels.RoutingError(),

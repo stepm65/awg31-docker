@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
 	"time"
 
 	"awg31/internal/auth"
@@ -64,14 +63,22 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ string) 
 		return
 	}
 	st := s.cfg.Store.Snapshot()
-	st.User, st.PassHash, st.LoginSeen, st.Pause = "", "", nil, nil
+	st.User, st.PassHash, st.LoginSeen, st.Pause, st.RestoreID = "", "", nil, nil, ""
 	st.ScheduleOff = time.Time{}
 	b := backupFile{Format: backupFormat, Version: version.Version, Created: time.Now().UTC(), State: st, Profiles: map[string]string{}}
-	names, _ := s.cfg.Store.ListProfiles()
+	// Неполная копия хуже отказа: о пропаже узнали бы только при восстановлении.
+	names, err := s.cfg.Store.ListProfiles()
 	for _, n := range names {
-		if raw, err := s.cfg.Store.ReadProfile(n); err == nil {
-			b.Profiles[n] = raw
+		if err == nil {
+			b.Profiles[n], err = s.cfg.Store.ReadProfile(n)
 		}
+	}
+	if err == nil {
+		err = checkBackup(b, s.cfg.AllowHTTPSubs)
+	}
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "копия не сделана: "+err.Error())
+		return
 	}
 	sealed, err := sealBackup(b, body.BackupPassword)
 	if err != nil {
@@ -117,7 +124,10 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 4*time.Minute)
 	defer cancel()
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
-	s.remember("restore", "")
+	if err := s.remember("restore", ""); err != nil {
+		writeErr(w, http.StatusInternalServerError, "восстановление: копия нынешних настроек не сохранилась, ничего не изменено: "+err.Error())
+		return
+	}
 	if err := s.restore(ctx, b); err != nil {
 		writeErr(w, http.StatusInternalServerError, "восстановление: "+err.Error())
 		return
@@ -135,8 +145,8 @@ func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, passwor
 
 // checkBackup проверяет копию теми же правилами, что и ввод в интерфейсе: файл могли подменить.
 func checkBackup(b backupFile, allowHTTP bool) error {
-	if len(b.Profiles) > 64 {
-		return errors.New("в копии больше 64 профилей")
+	if len(b.Profiles) > store.MaxBackupProfiles {
+		return fmt.Errorf("в копии больше %d профилей", store.MaxBackupProfiles)
 	}
 	names := make([]string, 0, len(b.Profiles))
 	for n, raw := range b.Profiles {
@@ -197,40 +207,32 @@ func checkBackup(b backupFile, allowHTTP bool) error {
 	return nil
 }
 
+// restore меняет профили и настройки на набор из копии. Новый набор сначала записывается рядом: если
+// не хватило места или туннель не остановился, остаются прежние профили, настройки и туннели.
 func (s *Server) restore(ctx context.Context, b backupFile) error {
-	// 1. все туннели вниз
-	if ifs, err := s.cfg.Tunnels.Status(ctx); err == nil {
-		for _, i := range ifs {
-			if err := s.cfg.Tunnels.Down(ctx, i.Name); err != nil && !errors.Is(err, tunnel.ErrNotUp) {
-				s.cfg.Logf("restore: %s: %v", i.Name, err)
-			}
-		}
-	}
-	// 2. профили: лишние удаляются, из копии — записываются
-	cur, _ := s.cfg.Store.ListProfiles()
-	for _, n := range cur {
-		if _, keep := b.Profiles[n]; !keep {
-			if err := s.cfg.Store.DeleteProfile(n); err != nil && !errors.Is(err, store.ErrNotFound) {
-				return err
-			}
-		}
-	}
-	// группы с именами профилей мешают записи: сначала настройки без групп
-	if err := s.cfg.Store.Update(func(st *store.State) error { st.Groups = nil; return nil }); err != nil {
+	staged, err := s.cfg.Store.Stage(b.Profiles)
+	if err != nil {
 		return err
 	}
-	names := make([]string, 0, len(b.Profiles))
-	for n := range b.Profiles {
-		names = append(names, n)
+	// back поднимает прежние туннели: до замены на диске ничего не изменилось
+	back := func(err error) error {
+		staged.Discard()
+		if s.cfg.Autostart != nil {
+			s.cfg.Autostart(ctx)
+		}
+		return fmt.Errorf("%w; прежние профили и настройки не изменены", err)
 	}
-	sort.Strings(names)
-	for _, n := range names {
-		if err := s.cfg.Store.WriteProfile(n, b.Profiles[n]); err != nil {
-			return fmt.Errorf("профиль %s: %w", n, err)
+	ifs, err := s.cfg.Tunnels.Status(ctx)
+	if err != nil {
+		return back(err)
+	}
+	for _, i := range ifs {
+		if err := s.cfg.Tunnels.Down(ctx, i.Name); err != nil && !errors.Is(err, tunnel.ErrNotUp) {
+			return back(fmt.Errorf("туннель %s не остановился: %w", i.Name, err))
 		}
 	}
-	// 3. настройки целиком, кроме входа администратора
-	if err := s.cfg.Store.Update(func(st *store.State) error {
+	// настройки целиком, кроме входа администратора
+	if err := staged.Commit(func(st *store.State) error {
 		user, hash, seen, pause := st.User, st.PassHash, st.LoginSeen, st.Pause
 		*st = b.State
 		st.User, st.PassHash, st.LoginSeen, st.Pause = user, hash, seen, pause
@@ -245,7 +247,7 @@ func (s *Server) restore(ctx context.Context, b backupFile) error {
 		}
 		return nil
 	}); err != nil {
-		return err
+		return back(err)
 	}
 	if s.cfg.Policy != nil {
 		_ = s.cfg.Policy.Reload()

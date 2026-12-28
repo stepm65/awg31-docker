@@ -6,6 +6,7 @@
 хранит таблицы роутера и отвечает на вопросы меню. Необъявленная переменная, неизвестное меню или
 незнакомое свойство — ошибка. Он не доказывает, что RouterOS примет команду, но ловит ошибки логики.
 """
+import json
 import ipaddress
 import re
 
@@ -367,6 +368,7 @@ class Router:
         self.out, self.answers, self.jobs, self.asked = [], [], [], []
         self.pkg, self.pkg_ready, self.mode, self.fw_flash = pkg, True, mode, flash
         self.confirm = True
+        self.registry_down, self.missing_tags = False, set()
         self.veth_keeps_gw6 = False  # gateway6="" отвергнут: скрипт должен справиться через unset
         self.online = True
         self.reboots = 0
@@ -466,7 +468,19 @@ class Router:
 
     # --- особые команды
     def fetch(self, kw):
-        url, dst = kw["url"], kw["dst-path"]
+        url = kw["url"]
+        if url.startswith("https://ghcr.io/"):
+            if not self.online or self.registry_down:
+                raise RscError("connection timeout")
+            if kw.get("check-certificate") != "yes-without-crl" or kw.get("output") != "user":
+                raise SimBug("запрос к реестру без проверки сертификата")
+            if url == "https://ghcr.io/token?scope=repository:stepm65/awg31-docker:pull":
+                return {"status": "finished", "data": '{"token":"T0K"}'}
+            m = re.fullmatch(r"https://ghcr\.io/v2/stepm65/awg31-docker/manifests/(.+)", url)
+            if not m or "Bearer T0K" not in text(kw["http-header-field"]) or m.group(1) in self.missing_tags:
+                raise RscError("status 404")
+            return {"status": "finished", "data": "{}"}
+        dst = kw["dst-path"]
         m = re.fullmatch(r"https://([\d.]+):(\d+)/router-setup\.rsc\?(.*)", url)
         if m:
             c = self.t["/container"]
@@ -849,6 +863,8 @@ class Interp:
                 else "ip" if isinstance(a, ipaddress.IPv4Address) else "nil" if a == () else "array"
         elif name == ":tostr":
             return text(a)
+        elif name == ":deserialize":
+            return json.loads(w["value"])
         elif name == ":tonum":
             return int(text(a)) if re.fullmatch(r"\d+", text(a)) else ()
         elif name == ":toip":

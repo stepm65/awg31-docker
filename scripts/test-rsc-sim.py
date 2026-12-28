@@ -199,6 +199,21 @@ def test_veth_gateway6():
     fails(router(), ':put "a"; /interface/veth/set [find name="x"] !gateway6', "syntax error")
 
 
+def test_image_is_checked_before_upgrade():
+    """Нового образа в реестре нет: старый контейнер остаётся работать."""
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    old = dict(r.t["/container"][0])
+    for bad in ("missing", "down"):
+        r.missing_tags, r.registry_down = ({VER}, False) if bad == "missing" else (set(), True)
+        fails(r, ":global AWG31UPGRADE true\n" + RUN["install-container"], "Nothing was changed")
+        eq(dict(r.t["/container"][0]), old, bad)
+    r.run(":global AWG31NOCHECK true\n:global AWG31UPGRADE true\n" + RUN["install-container"])
+    r.registry_down = False
+    r.out.clear()
+    assert "is in the registry" in r.run(":global AWG31NOCHECK false\n:global AWG31UPGRADE true\n" + RUN["install-container"])
+
+
 def test_ram():
     """Образ в оперативной памяти: после перезагрузки возвращается сам, данные на флеше."""
     r = router(hdd=20, flash=True)

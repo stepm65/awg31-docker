@@ -65,7 +65,7 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	// AllowHTTPSubs разрешает http:// в URL подписок (по умолчанию запрещено).
 	AllowHTTPSubs bool
-	// DNSEnabled — DNS-форвардер запущен (для UI).
+	// DNSEnabled — DNS-форвардер включён в настройках; работает ли он, знает DNS.BindError.
 	DNSEnabled bool
 	// DNSCache — состояние кэша ответов форвардера (nil — форвардера нет).
 	DNSCache func() (dns.CacheStats, bool)
