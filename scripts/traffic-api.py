@@ -77,7 +77,7 @@ elif cmd == "pings":
     print("    ", json.dumps(api("GET", "/api/groups"), ensure_ascii=False)[:600])
 elif cmd == "router":
     pin = api("POST", "/api/router/pin", {"url": "https://192.168.253.1"})["pin"]
-    api("PUT", "/api/router", {"mode": "address_list", "url": "https://192.168.253.1", "user": "awg31", "pass": a[0], "pin_sha256": pin, "address_list": "awg31",
+    api("PUT", "/api/router", {"mode": "address_list", "url": "https://192.168.253.1", "user": "awg31", "pass": a[0], "pin_sha256": pin, "address_list": api("GET", "/api/router")["settings"]["address_list"],
                                "static_limit": 20000, "dynamic_minutes": 60, "domain_limit": 1000, "bgp_local_as": 65031, "bgp_remote_as": 65030})
 elif cmd == "device":
     api("PUT", "/api/devices", {"devices": [{"id": "pc", "name": "PC", "addr": "192.168.88.10", "kind": "pc", "mode": a[0] if a else ""}]})

@@ -459,11 +459,13 @@ def undo_switch(page, check):
     page.wait_for_selector("#un-on")
     expect(page.is_checked("#un-on") and page.evaluate(ask) == "on" and "awg31_…" in page.inner_text("#ros-undo"), "автоотмена по умолчанию")
     page.click("#un-on")
-    until(page, "!S.busy && document.querySelector('#ros-undo .note, #ros-undo .info-line') && !document.querySelector('#un-on').checked")
+    until(page, "!S.busy && document.querySelector('#ros-undo .flash.warn') && !document.querySelector('#un-on').checked")
     expect(page.evaluate(ask) == "off", "роутер не видит выключенную автоотмену")
     page.reload()
     page.wait_for_selector("#un-on")
     expect(not page.is_checked("#un-on"), "переключатель не сохранился")
+    page.evaluate("location.hash = '/backup'")
+    page.wait_for_selector("#copies")
 
 
 def transfer_file(tmp):

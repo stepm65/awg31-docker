@@ -261,6 +261,17 @@ def test_remove_leaves_no_traces():
     eq([v["name"] for v in r.t["/system/script/environment"] if v["name"].startswith("AWG31")], [])
 
 
+def test_remove_other_list():
+    """В консоли вписан другой список: записи контейнера уходят и оттуда, чужие остаются."""
+    for how in ("1", "2"):
+        r = router()
+        r.run(RUN["install"], ["", ""])
+        r.run('/ip/firewall/address-list/add list=other address=8.8.8.8 comment="awg31 rule"; /ip/firewall/address-list/add list=other-dev address=192.168.88.10 comment="awg31 device"; '
+              '/ip/firewall/address-list/add list=other address=9.9.9.9 comment="mine"')
+        r.run(RUN["install"], ["3", "y", how] + (["DELETE"] if how == "2" else []))
+        eq([(x["list"], text(x["address"])) for x in r.t["/ip/firewall/address-list"]], [("other", "9.9.9.9")], how)
+
+
 def test_remove_keeps_what_others_use():
     """Чужая маркировка и чужое правило со списком: fasttrack и наша запись в списке остаются, об этом сказано."""
     r = router()
