@@ -40,6 +40,7 @@ var staticFS embed.FS
 
 // Config — зависимости и настройки сервера.
 type Config struct {
+	Install  store.Install // имена из меню установки на роутере
 	Store    *store.Store
 	Tunnels  *tunnel.Manager
 	Subs     *subsync.Service
@@ -142,6 +143,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Скрипт для роутера без входа (RouterOS не логинится в консоль): только из частных сетей, см. routersetup.go.
 	mux.HandleFunc("GET /router-setup.rsc", s.handleRouterSetup)
+	mux.HandleFunc("GET /router-undo", s.handleRouterUndo)
 	mux.HandleFunc("GET /api/auth/status", s.handleAuthStatus)
 	mux.HandleFunc("POST /api/auth/setup", s.handleSetup)
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
@@ -204,6 +206,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/devices/leases", s.requireAuth(s.handleDeviceLeases))
 	mux.HandleFunc("GET /api/router", s.requireAuth(s.handleGetRouter))
 	mux.HandleFunc("PUT /api/router", s.requireAuth(s.handlePutRouter))
+	mux.HandleFunc("PUT /api/router/undo", s.requireAuth(s.handlePutUndo))
 	mux.HandleFunc("POST /api/router/pin", s.requireAuth(s.handleRouterPin))
 	mux.HandleFunc("POST /api/router/test", s.requireAuth(s.handleTestRouter))
 	mux.HandleFunc("POST /api/router/sync", s.requireAuth(s.handleSyncRouter))

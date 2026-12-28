@@ -211,6 +211,7 @@ var pairs = [...]struct{ ru, en string }{
 	{"нет шлюза IPv%d на %s: DIRECT для IPv%d не применяется", "no IPv%d gateway on %s: DIRECT is not applied for IPv%d"},
 	{"новый конфиг не поднялся (%v)", "the new config did not come up (%v)"},
 	{"нужен хотя бы один DNS-сервер", "at least one DNS server is required"},
+	{"нужно поле on", "the on field is required"},
 	{"нужна интеграция с RouterOS: на странице «RouterOS» задайте адрес, пользователя и пароль", "the RouterOS integration is required: set the address, user and password on the \"RouterOS\" page"},
 	{"ожидалось host:port", "host:port expected"},
 	{"ожидалось off, число или 0x-значение", "off, a number or a 0x value expected"},

@@ -233,9 +233,10 @@ func (s *Server) restore(ctx context.Context, b backupFile) error {
 	}
 	// настройки целиком, кроме входа администратора
 	if err := staged.Commit(func(st *store.State) error {
-		user, hash, seen, pause := st.User, st.PassHash, st.LoginSeen, st.Pause
+		user, hash, seen, pause, here := st.User, st.PassHash, st.LoginSeen, st.Pause, *st
 		*st = b.State
 		st.User, st.PassHash, st.LoginSeen, st.Pause = user, hash, seen, pause
+		st.AdoptInstall(here)
 		if st.Policy != nil { // копия могла быть снята до 0.9.18: теги без имени источника
 			st.Policy.Rules = geo.NameTags(st.Policy.Rules, st.Policy.GeoSiteURL, st.Policy.GeoIPURL)
 		}

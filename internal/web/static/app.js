@@ -407,6 +407,7 @@ const I18N = {
     rosScrPass: "пароль",
     rosScrRest: "REST API только для контейнера (https; сертификат самоподписанный — укажите пин)",
     rosScrBgp: "BGP: роутер принимает от контейнера только сети, без default",
+    unT: "Автоотмена после установки", unH: "Для обновления и смены настроек через меню install.rsc на роутере.", unRow: "Выключать правила, если связь пропала", unRowH: "Меню спрашивает, работает ли связь. Нет ответа 5 минут — роутер выключает правила контейнера ({p}…), и трафик идёт мимо VPN.", unOff: "Автоотмена выключена. Если после обновления связь с роутером пропадёт, правила сами не выключатся.", unSavedOn: "Автоотмена включена.", unSavedOff: "Автоотмена выключена.",
     rosSetupTitle: "Настроить роутер одной командой",
     rosSetupSub: "Выполните в терминале RouterOS. Скрипт отдаёт сам контейнер, настройки уже подставлены; повторный запуск безопасен.",
     rosSetupMode: "Что направлять в туннель", rosSetupModeList: "Адреса из списка {list}", rosSetupModeAll: "Весь трафик LAN (дальше решают правила)",
@@ -749,6 +750,7 @@ const I18N = {
     rosScrPass: "password",
     rosScrRest: "REST API for the container only (https; self-signed certificate, so set the pin)",
     rosScrBgp: "BGP: the router accepts only networks from the container, no default route",
+    unT: "Automatic undo after the installation", unH: "For updates and settings changed through the install.rsc menu on the router.", unRow: "Turn the rules off if the connection is lost", unRowH: "The menu asks whether the connection works. No answer for 5 minutes: the router turns the container rules ({p}…) off, and the traffic goes past the VPN.", unOff: "Automatic undo is off. If the router becomes unreachable after an update, the rules will not turn off by themselves.", unSavedOn: "Automatic undo is on.", unSavedOff: "Automatic undo is off.",
     rosSetupTitle: "Set up the router with one command",
     rosSetupSub: "Run it in the RouterOS terminal. The container serves the script with these settings filled in; running it again is safe.",
     rosSetupMode: "What goes into the tunnel", rosSetupModeList: "Addresses from the list {list}", rosSetupModeAll: "All LAN traffic (the rules decide the rest)",
@@ -3931,7 +3933,8 @@ async function loadRouter(quiet) {
 }
 
 const rosHost = (ed) => { const m = /^https?:\/\/(\d+(?:\.\d+){3})/.exec(ed.url || ""); return m ? m[1] : ""; };
-function rosScript(ed, st) {
+function rosScript(ed, st, inst) {
+  const api = ((inst && inst.prefix) || "awg31_") + "api";
   const cip = (st && st.container_ip) || ed.forward_to || "192.168.253.2";
   const lines = [
     "# " + t("rosScrUser"),
@@ -3951,7 +3954,7 @@ function rosScript(ed, st) {
       "/routing/filter/rule/add chain=awg31-in rule=\"if (dst-len > 0 && dst-len <= 32) { accept } else { reject }\"",
       "/routing/bgp/instance/add name=awg31 as=" + (ed.bgp_remote_as || 65030) + " router-id=" + (ed.bgp_peer || rosHost(ed) || "192.168.253.1") + " routing-table=awg31-bgp",
       "/routing/bgp/connection/add name=awg31 instance=awg31 remote.address=" + cip + " remote.as=" + (ed.bgp_local_as || 65031) + " local.role=ebgp input.filter=awg31-in",
-      ":if ([:len [/ip/firewall/filter/find comment=\"awg31_api\"]] = 0) do={ :local f [/ip/firewall/filter/find]; /ip/firewall/filter/add chain=input action=accept protocol=tcp dst-port=443,179 src-address=" + cip + " comment=awg31_api; :if ([:len $f] > 0) do={ /ip/firewall/filter/move numbers=[find comment=\"awg31_api\"] destination=[:pick $f 0] } }");
+      ":if ([:len [/ip/firewall/filter/find comment=\"" + api + "\"]] = 0) do={ :local f [/ip/firewall/filter/find]; /ip/firewall/filter/add chain=input action=accept protocol=tcp dst-port=443,179 src-address=" + cip + " comment=\"" + api + "\"; :if ([:len $f] > 0) do={ /ip/firewall/filter/move numbers=[find comment=\"" + api + "\"] destination=[:pick $f 0] } }");
   }
   return lines.join("\n");
 }
@@ -3960,14 +3963,14 @@ function rosScript(ed, st) {
    Адрес сервер называет по тому, на что пришёл запрос (ответ /api/router, поле setup); если запрос шёл по
    loopback, берём адрес контейнера из настроек. Имена списков проверяются так же, как на сервере. */
 const ROS_LIST_RE = /^[A-Za-z0-9_.-]{1,63}$/, ROS_IIF_RE = /^!?[A-Za-z0-9_.-]{1,63}$/;
-function rosFetchCmd(setup, ed, st, su) {
+function rosFetchCmd(setup, ed, st, su, inst) {
   const list = (ed.address_list || "").trim(), iif = (su.iif || "").trim();
   if ((list && !ROS_LIST_RE.test(list)) || (iif && !ROS_IIF_RE.test(iif))) return "";
   const scheme = setup && setup.addr ? setup.scheme : "https";
   const addr = setup && setup.addr ? setup.addr : ((st && st.container_ip) || ed.forward_to || "192.168.253.2") + ":8443";
   const q = [];
   if (su.all) q.push("all=1");
-  if (list && list !== "awg31") q.push("list=" + list);
+  if (list && (list !== "awg31" || (inst && inst.list !== "awg31"))) q.push("list=" + list);
   if (iif) q.push("iif=" + iif);
   return "/tool/fetch url=\"" + scheme + "://" + addr + "/router-setup.rsc" + (q.length ? "?" + q.join("&") : "") + "\" dst-path=awg31-router-setup.rsc" +
     (scheme === "https" ? " check-certificate=no" : "") + "; /import awg31-router-setup.rsc";
@@ -4019,7 +4022,7 @@ function pageRouter(r) {
         row("ros-pass", t("rosPass"), t("rosPassHint"), inp("ros-pass", "pass", { type: "password", ph: sv.pass_set ? t("rosPassKept") : "" })),
         row("ros-pin", t("rosPin"), t("rosPinHint"), inp("ros-pin", "pin_sha256", { ph: "sha256//…" })),
         row("ros-ins", t("rosInsecure"), t("rosInsecureHint"), sw("ros-ins", ed.insecure, (on) => { ed.insecure = on; dirty(); }))),
-      more("ros-user", t("rosOnRouter"), t("rosOnRouterSub"), h("pre", { class: "code" }, rosScript(ed, st)))),
+      more("ros-user", t("rosOnRouter"), t("rosOnRouterSub"), h("pre", { class: "code" }, rosScript(ed, st, v.install)))),
     sync: () => panel({ title: t("rosSyncT"), hint: t("rosModeHint_" + ed.mode) },
       rows(null, row("ros-mode", t("rosModeLabel"), null, h("select", { id: "ros-mode", onchange: (e) => { ed.mode = e.target.value; dirty(); renderMain(); } }, ["off", "address_list", "bgp"].map((m) => h("option", { value: m, selected: ed.mode === m }, modeName(m))))),
         row("ros-list", t("rosList"), t("rosListHint"), inp("ros-list", "address_list")),
@@ -4029,7 +4032,7 @@ function pageRouter(r) {
       more("ros-lim", t("moreLimits"), t("rosLimSum", { a: ed.static_limit, b: ed.domain_limit, c: ed.dynamic_minutes }), rows(null,
         row("ros-fwd", t("rosFwd"), t("rosFwdHint"), inp("ros-fwd", "forward_to", { ph: "192.168.253.2" })), row("ros-lim", t("rosLimit"), null, inp("ros-lim", "static_limit", { num: true })),
         row("ros-dlim", t("rosDomLimit"), null, inp("ros-dlim", "domain_limit", { num: true })), row("ros-dyn", t("rosDynMin"), null, inp("ros-dyn", "dynamic_minutes", { num: true }))))),
-    setup: () => rosSetupPanel(v, sv, st),
+    setup: () => h("div", { class: "stack" }, rosSetupPanel(v, sv, st), undoPanel(v)),
   };
   return h("div", { class: "stack" }, head(), !v.gateway && note("warn", t("rosNoGateway")),
     h("form", { onsubmit: (e) => { e.preventDefault(); save(); } }, railed("RouterOS", [["#/router/state", "activity", t("tabState"), r.tab === "state", st.last_error ? "crit" : linked ? "on" : ""], ["#/router/connect", "key", t("rosConnect"), r.tab === "connect"], ["#/router/sync", "restart", t("rosSyncT"), r.tab === "sync"], ["#/router/setup", "wrench", t("rosSetupT"), r.tab === "setup"]], secs[r.tab]())),
@@ -4040,7 +4043,7 @@ function pageRouter(r) {
 function rosSetupPanel(v, sv, st) {
   if (!v.gateway) return panel({ title: t("rosSetupTitle") }, h("p", { class: "hint" }, t("rosNoGateway")));
   const su = S.rosSetup || (S.rosSetup = { all: false, iif: "" });
-  const cmdText = () => rosFetchCmd(v.setup, sv, st, su);
+  const cmdText = () => rosFetchCmd(v.setup, sv, st, su, v.install);
   const pre = h("pre", { class: "code", id: "ros-su-cmd" }, cmdText() || "—");
   const bad = h("p", { class: "hint", id: "ros-su-bad", hidden: !!cmdText() }, t("rosSetupBad"));
   const redraw = () => { const c = cmdText(); pre.textContent = c || "—"; bad.hidden = !!c; };
@@ -4050,6 +4053,15 @@ function rosSetupPanel(v, sv, st) {
       h("option", { value: "list", selected: !su.all }, t("rosSetupModeList", { list: (sv.address_list || "").trim() || "awg31" })), h("option", { value: "all", selected: su.all }, t("rosSetupModeAll")))),
     row("ros-su-iif", t("rosSetupIIF"), t("rosSetupIIFHint"), h("input", { id: "ros-su-iif", class: "mono", type: "text", "data-nodirty": "", value: su.iif, autocomplete: "off", spellcheck: "false", maxlength: 64, oninput: (e) => { su.iif = e.target.value; redraw(); } }))),
     bad, pre, h("p", { class: "hint" }, t("rosSetupNote")));
+}
+
+// Автоотмена после установки через меню: меню спрашивает об этом у контейнера (GET /router-undo).
+function undoPanel(v) {
+  if (!v.gateway) return null;
+  const set = (on) => act(async () => { S.ros = await api("PUT", "/api/router/undo", { on }); }, t(on ? "unSavedOn" : "unSavedOff"));
+  return panel({ id: "ros-undo", title: t("unT"), hint: t("unH") },
+    rows(null, row("un-on", t("unRow"), t("unRowH", { p: (v.install && v.install.prefix) || "awg31_" }), sw("un-on", v.undo, set, { "data-nodirty": "", disabled: S.busy }))),
+    !v.undo && note("warn", t("unOff")));
 }
 
 /* ---------- мастер первой настройки ---------- */
@@ -4185,7 +4197,7 @@ function wizardRules(w) {
 const wzAll = () => { const c = (S.pol && S.pol.settings) || {}; return !c.enabled || c.default_action === "proxy"; };
 function wizardRosCmd(w) {
   const v = S.ros, sv = v.settings || {}, st = v.status || {}, q = JSON.stringify;
-  const setup = rosFetchCmd(v.setup, sv, st, { all: wzAll(), iif: "" });
+  const setup = rosFetchCmd(v.setup, sv, st, { all: wzAll(), iif: "" }, v.install);
   if (wzAll()) return setup;
   const cip = st.container_ip || (v.setup && !/^(127\.|\[|localhost)/.test(v.setup.addr) ? v.setup.addr.replace(/:\d+$/, "") : "") || "192.168.253.2", crt = "awg31-www";
   return [":if ([:len [/user/group/find name=awg31]] = 0) do={ /user/group/add name=awg31 policy=read,write,api,rest-api }",

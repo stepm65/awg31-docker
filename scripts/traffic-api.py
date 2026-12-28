@@ -61,6 +61,10 @@ elif cmd == "schedule":  # строка с ближайшей минуты (не
         t1 = t0 + datetime.timedelta(minutes=int(a[1]))
         api("PUT", "/api/schedule", {"schedule": [{"days": "all", "from": t0.strftime("%H:%M"), "to": t1.strftime("%H:%M"), "what": a[0]}]})
         print(f"     часы {t:%H:%M:%S}, пояс {now['zone']}, строка {t0:%H:%M}–{t1:%H:%M}")
+elif cmd == "undo":
+    api("PUT", "/api/router/undo", {"on": a[0] == "on"})
+elif cmd == "list":
+    print(api("GET", "/api/router")["settings"]["address_list"])
 elif cmd == "group":
     api("PUT", "/api/groups", {"groups": [{"name": "fast", "mode": "fastest", "hold": 1, "members": [{"name": n} for n in a]}]})
     api("POST", "/api/groups/fast/primary")
