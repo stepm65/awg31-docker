@@ -61,6 +61,10 @@ elif cmd == "schedule":  # строка с ближайшей минуты (не
         t1 = t0 + datetime.timedelta(minutes=int(a[1]))
         api("PUT", "/api/schedule", {"schedule": [{"days": "all", "from": t0.strftime("%H:%M"), "to": t1.strftime("%H:%M"), "what": a[0]}]})
         print(f"     часы {t:%H:%M:%S}, пояс {now['zone']}, строка {t0:%H:%M}–{t1:%H:%M}")
+elif cmd == "undo":
+    api("PUT", "/api/router/undo", {"on": a[0] == "on"})
+elif cmd == "list":
+    print(api("GET", "/api/router")["settings"]["address_list"])
 elif cmd == "group":
     api("PUT", "/api/groups", {"groups": [{"name": "fast", "mode": "fastest", "hold": 1, "members": [{"name": n} for n in a]}]})
     api("POST", "/api/groups/fast/primary")
@@ -73,7 +77,7 @@ elif cmd == "pings":
     print("    ", json.dumps(api("GET", "/api/groups"), ensure_ascii=False)[:600])
 elif cmd == "router":
     pin = api("POST", "/api/router/pin", {"url": "https://192.168.253.1"})["pin"]
-    api("PUT", "/api/router", {"mode": "address_list", "url": "https://192.168.253.1", "user": "awg31", "pass": a[0], "pin_sha256": pin, "address_list": "awg31",
+    api("PUT", "/api/router", {"mode": "address_list", "url": "https://192.168.253.1", "user": "awg31", "pass": a[0], "pin_sha256": pin, "address_list": api("GET", "/api/router")["settings"]["address_list"],
                                "static_limit": 20000, "dynamic_minutes": 60, "domain_limit": 1000, "bgp_local_as": 65031, "bgp_remote_as": 65030})
 elif cmd == "device":
     api("PUT", "/api/devices", {"devices": [{"id": "pc", "name": "PC", "addr": "192.168.88.10", "kind": "pc", "mode": a[0] if a else ""}]})

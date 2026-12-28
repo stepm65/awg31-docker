@@ -150,6 +150,10 @@
   :if ($purge) do={ :do { /ip/firewall/address-list/remove [find where list=($alist . $k) dynamic=no] } on-error={} }
 }
 
+# В консоли мог быть вписан другой список: записи контейнера узнаём по комментарию, в каком бы они ни были
+:do { /ip/firewall/address-list/remove [find where comment~"^awg31"] } on-error={}
+:do { /ipv6/firewall/address-list/remove [find where comment~"^awg31"] } on-error={}
+
 # --- 6. Параметры контейнера и veth ---
 :do { /container/envs/remove [find list=$cname] } on-error={}
 :do { /container/mounts/remove [find list=($cname . "-data")] } on-error={}

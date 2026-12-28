@@ -85,10 +85,10 @@
 :do {
   :if ([:len [/system/script/find name="awg31-rules-on"]] > 0) do={
     :if ([:len [/system/scheduler/find name="awg31-undo"]] > 0) do={
-      :put "[WARN]  the installation menu waits for your answer: without it the rules of awg31 will be turned off"
+      :put ("[WARN]  the installation menu waits for your answer: without it the rules \"" . $pfx . "...\" will be turned off")
       :set warn ($warn + 1)
     } else={
-      :put "[FAIL]  the rules of awg31 were turned off after the installation, nobody answered -> /system/script/run awg31-rules-on"
+      :put ("[FAIL]  the rules \"" . $pfx . "...\" were turned off after the installation, nobody answered -> /system/script/run awg31-rules-on")
       :set fail ($fail + 1)
     }
   }

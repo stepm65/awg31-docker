@@ -115,6 +115,7 @@ type Manager struct {
 	Tunnels interface{ Options() tunnel.Options }
 	Runner  tunnel.Runner
 	Logf    func(format string, args ...any)
+	Name    string // имя контейнера на роутере
 	// NewClient — подменяется в тестах.
 	NewClient func(Conn) (*Client, error)
 
@@ -282,6 +283,13 @@ func (m *Manager) Sync(ctx context.Context) (more bool, err error) {
 	m.status = st
 	m.mu.Unlock()
 	return more, err
+}
+
+// Replaces — список сменила установка: наши записи из прежнего list надо убрать. Вызывать до Run.
+func (m *Manager) Replaces(list string) {
+	if r := m.Store.Snapshot().RouterSettings(); r.Mode != store.RouterOff && r.Pass != "" {
+		m.prevMode, m.prevList, m.prevConn = r.Mode, list, connOf(r)
+	}
 }
 
 func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bool, err error) {
@@ -611,7 +619,7 @@ func (m *Manager) fetchHost(ctx context.Context, r store.Router) Host {
 		// свой контейнер: по имени или по каталогу; нет прав или поля — просто без этих чисел
 		if rows, e := c.Print(ctx, "/container", nil); e == nil {
 			for _, row := range rows {
-				if ContainerRowIsOurs(row) {
+				if ContainerRowIsOurs(row, m.Name) {
 					h.CtMem = parseSize(row["memory-current"])
 					h.CtSize = parseSize(row["container-size"])
 					break
@@ -625,11 +633,11 @@ func (m *Manager) fetchHost(ctx context.Context, r store.Router) Host {
 	return h
 }
 
-// ContainerRowIsOurs — строка /container этого приложения: имя awg31 (install-container.rsc)
+// ContainerRowIsOurs — строка /container этого приложения: имя из установки, awg31 (install-container.rsc)
 // или app-awg31 (/app), либо каталог с awg31 в пути.
-func ContainerRowIsOurs(row Row) bool {
+func ContainerRowIsOurs(row Row, name string) bool {
 	n := row["name"]
-	if n == "awg31" || strings.HasSuffix(n, "awg31") {
+	if n == "awg31" || (name != "" && n == name) || strings.HasSuffix(n, "awg31") {
 		return true
 	}
 	return strings.Contains(row["root-dir"], "/awg31/") || strings.HasSuffix(row["root-dir"], "/awg31")

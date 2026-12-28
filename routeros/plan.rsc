@@ -149,7 +149,7 @@
 :if (($s->"tz") = "router") do={ :do { :set tz [:tostr [/system/clock/get time-zone-name]] } on-error={} }
 :local v6env "off"
 :if ($v6) do={ :set v6env "on" }
-:local envs {"TZ"=$tz; "UI_LISTEN"=(":" . ($s->"port")); "AWG_ENABLE_IPV6"=$v6env; "GOMEMLIMIT"=(($s->"mem") . "MiB")}
+:local envs {"TZ"=$tz; "UI_LISTEN"=(":" . ($s->"port")); "AWG_ENABLE_IPV6"=$v6env; "GOMEMLIMIT"=(($s->"mem") . "MiB"); "ROUTER_CONTAINER"=$cname; "ROUTER_LIST"=$alist; "ROUTER_PREFIX"=$pfx; "ROUTER_TABLE"=$tbl}
 :local el "= "
 :local ed ""
 :set cond ("list=" . $q . $cname . $q)

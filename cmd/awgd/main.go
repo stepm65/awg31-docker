@@ -212,6 +212,20 @@ func run() error {
 		logf("WARNING: could not decrypt saved secrets (%s): secret.key is missing or belongs to another installation; enter the router password, notification settings and subscription tokens again", strings.Join(lost, ", "))
 	}
 
+	// Имена из меню установки. Начало комментариев может кончаться пробелом, поэтому берём как есть.
+	inst := store.NewInstall(os.Getenv("ROUTER_CONTAINER"), os.Getenv("ROUTER_LIST"), os.Getenv("ROUTER_PREFIX"), os.Getenv("ROUTER_TABLE"))
+	oldList := ""
+	if next := st.Snapshot(); os.Getenv("ROUTER_LIST") != "" {
+		if oldList = next.SetInstallList(inst.List); next.InstallList != st.Snapshot().InstallList {
+			if err := st.Update(func(s *store.State) error { s.SetInstallList(inst.List); return nil }); err != nil {
+				return err
+			}
+		}
+		if oldList != "" {
+			logf("RouterOS: the address list is now %q, as chosen during the installation (it was %q)", inst.List, oldList)
+		}
+	}
+
 	// Пароль администратора из окружения: один раз при первом запуске.
 	if !st.Snapshot().Configured() {
 		pw, err := adminPassword()
@@ -325,7 +339,10 @@ func run() error {
 	tm.OnChange(pol.Invalidate) // PROXY@туннель зависит от того, какие туннели подняты, а ядро убирает маршруты исчезнувшего интерфейса
 	tm.OnChange(grp.TunnelsChanged)
 	grp.OnChange(pol.MarkDirty)
-	rosMgr := &ros.Manager{Store: st, Policy: pol, Tunnels: tm, Runner: runner, Logf: logf}
+	rosMgr := &ros.Manager{Store: st, Policy: pol, Tunnels: tm, Runner: runner, Logf: logf, Name: inst.Name}
+	if oldList != "" {
+		rosMgr.Replaces(oldList)
+	}
 	var dnsSrv *dns.Server
 	if gateway && envBool("DNS_ENABLE", true) {
 		allow, err := parsePrefixes(env("DNS_ALLOW", ""))
@@ -364,6 +381,7 @@ func run() error {
 	srv := web.New(web.Config{
 		Update: upd,
 		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv), DNS: dnsSrv, BGP: feeds, Usage: meter,
+		Install:        inst,
 		Autostart:      func(ctx context.Context) { autostart(ctx, st, tm, logf) },
 		Sessions:       auth.NewSessions(24*time.Hour, 64),
 		Limiter:        auth.NewLimiter(5, 2*time.Minute, time.Minute, 4096),

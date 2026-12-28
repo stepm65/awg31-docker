@@ -87,6 +87,7 @@ snap() {
     ros '/export show-sensitive terse' | tr -d '\r' | grep -v '^#' >"$1"
     ros ':foreach i in=[/user/find] do={ :put ("user " . [/user/get $i name]) }; :foreach i in=[/user/group/find] do={ :put ("group " . [/user/group/get $i name]) }; :foreach i in=[/certificate/find] do={ :put ("cert " . [/certificate/get $i name]) }; :foreach i in=[/file/find] do={ :put ("file " . [/file/get $i name]) }; :foreach i in=[/system/script/environment/find] do={ :put ("env " . [/system/script/environment/get $i name]) }; :foreach i in=[/disk/find] do={ :put ("disk " . [/disk/get $i slot]) }; :foreach i in=[/ip/firewall/address-list/find] do={ :put ("list " . [/ip/firewall/address-list/get $i list]) }' | tr -d '\r' | sort >>"$1"
 }
+link() { ros '/user/group/add name=awg31 policy=read,write,api,rest-api; /user/add name=awg31 group=awg31 address=192.168.253.2/32 password="chr-test-rest"; /certificate/add name=awg31-www common-name=router days-valid=3650; /certificate/sign awg31-www; :if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=awg31-www address=192.168.253.2/32 disabled=no }' || true; } # команды со страницы «RouterOS»
 traces() { # название файл-до [menu]: удалить всё (командой или через меню) и сравнить
     if [ "${3:-}" = menu ]; then
         put routeros/install.rsc install.rsc; put routeros/uninstall.rsc awg31-uninstall.rsc
@@ -118,7 +119,7 @@ T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; /import install-contai
 if grep -q 'checksum is correct' "$W/inst.txt"; then echo "OK   контрольная сумма router-setup.rsc сошлась"; else echo "FAIL контрольная сумма"; fail=1; fi
 TOKEN=$(grep -oE '[0-9a-f]{32}' "$W/inst.txt" | tail -1); con wait
 con setup "$TOKEN"; con profile vps "$W/vps.conf"
-ros '/user/group/add name=awg31 policy=read,write,api,rest-api; /user/add name=awg31 group=awg31 address=192.168.253.2/32 password="chr-test-rest"; /certificate/add name=awg31-www common-name=router days-valid=3650; /certificate/sign awg31-www; :if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=awg31-www address=192.168.253.2/32 disabled=no }' || true
+link
 nap 3; con router chr-test-rest; con device; nap 5
 con status
 see "контейнер стоит, ничего не выбрано" $DIRECT
@@ -210,8 +211,23 @@ ros '/file/remove [find where name="ic.rsc" or name="bad.rsc"]' || true # фай
 traces "полное удаление" "$W/clean"
 # роутер без списков WAN и LAN: их создаёт установка
 ros '/interface/list/member/remove [find]; /interface/list/remove [find name=WAN]; /interface/list/remove [find name=LAN]; /ip/firewall/nat/remove [find]; /ip/firewall/nat/add chain=srcnat action=masquerade out-interface=ether1' || true
-snap "$W/clean2"; put "$TAR" "awg31-$V-linux-$arch.tar"; put routeros/install-container.rsc install-container.rsc
-T=600 ros ":global AWG31TAR \"awg31-$V-linux-$arch.tar\"; /import install-container.rsc" >"$W/i2.txt" 2>&1 || true
-if ros ':put [:len [/interface/list/find name=WAN]]' | grep -q 1; then traces "удаление через меню, со списками WAN и LAN" "$W/clean2" menu; else echo "FAIL вторая установка"; tail -15 "$W/i2.txt"; fail=1; fi
+snap "$W/clean2"
+echo "--- установка через меню со своими именами"
+put "$TAR" "awg31-$V-linux-$arch.tar"
+menu "$W/m4.txt" 9 vpn 10 vpn-sites 11 tunnel 12 my_ "" "" y
+sed -n '/WHAT WILL CHANGE/,/router architecture/p' "$W/m4.txt" | head -20
+names() { ros ':put ("names " . [:len [/container/find name="vpn"]] . [:len [/routing/table/find name="tunnel"]] . [:len [/ip/firewall/mangle/find comment~"^my_"]] . [:len [/ip/firewall/mangle/find comment~"^awg31_"]] . [:len [/interface/list/find name=WAN]])' | tr -d '\r'; }
+if names | grep -q 'names 11601'; then echo "OK   свои имена на роутере"; else echo "FAIL свои имена: $(names)"; tail -25 "$W/m4.txt"; fail=1; fi
+con wait; con setup "$(grep -oE '[0-9a-f]{32}' "$W/m4.txt" | tail -1)"; con profile vps "$W/vps.conf"; link; nap 3; con router chr-test-rest; con device
+if [ "$(con list)" = vpn-sites ]; then echo "OK   контейнер знает свой список"; else echo "FAIL список: $(con list)"; fail=1; fi
+see "свои имена, ничего не выбрано" $DIRECT
+con scenario pick; con rules "PROXY 11.22.33.0/24"; see "свои имена: адрес попал в список vpn-sites" $VPN
+con rules ""; see "свои имена: адрес ушёл" $DIRECT
+con device vpn; see "свои имена: устройство через VPN" $VPN
+con undo off; menu "$W/m5.txt" 1 ""
+if grep -q 'Automatic undo is off' "$W/m5.txt" && ! grep -q 'Keep the changes' "$W/m5.txt" && left | grep -q 'left 0'; then echo "OK   автоотмена выключена в консоли: вопроса нет"; else echo "FAIL переключатель"; tail -25 "$W/m5.txt"; fail=1; fi
+con wait; con login; see "свои имена: после обновления через VPN" $VPN
+con undo on; menu "$W/m6.txt" 1 "" n; see "свои имена: ответ n, трафик мимо VPN" $DIRECT
+traces "удаление через меню: свои имена, списки WAN и LAN" "$W/clean2" menu
 [ "$fail" = 0 ] || { tail -40 "$W/log.txt" | cut -c1-200; exit 1; }
 echo "все проверки трафика пройдены"

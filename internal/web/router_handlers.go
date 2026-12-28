@@ -1,6 +1,7 @@
 package web
 
 import (
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,8 +19,9 @@ type routerSettingsView struct {
 }
 
 func (s *Server) routerView(req *http.Request) map[string]any {
-	r := s.cfg.Store.Snapshot().RouterSettings()
-	v := map[string]any{"settings": routerSettingsView{Router: r, PassSet: r.Pass != ""}}
+	st := s.cfg.Store.Snapshot()
+	r := st.RouterSettings()
+	v := map[string]any{"settings": routerSettingsView{Router: r, PassSet: r.Pass != ""}, "undo": !st.NoUndo, "install": s.cfg.Install}
 	if s.cfg.Router != nil {
 		v["status"] = s.cfg.Router.Status()
 		if ip := s.cfg.Router.RouterIP(req.Context()); ip.IsValid() {
@@ -100,6 +102,43 @@ func (s *Server) handlePutRouter(w http.ResponseWriter, r *http.Request, _ strin
 	}
 	s.cfg.Logf("RouterOS: mode %s, address %s", in.Mode, in.URL)
 	writeJSON(w, http.StatusOK, s.routerView(r))
+}
+
+// handlePutUndo — переключатель автоотмены: выключать ли правила роутера, если после установки через
+// меню install.rsc никто не ответил.
+func (s *Server) handlePutUndo(w http.ResponseWriter, r *http.Request, _ string) {
+	var in struct {
+		On *bool `json:"on"`
+	}
+	if !decode(w, r, &in, 1024) {
+		return
+	}
+	if in.On == nil {
+		writeErr(w, http.StatusBadRequest, "нужно поле on")
+		return
+	}
+	s.remember("router", "")
+	if err := s.cfg.Store.Update(func(st *store.State) error { st.NoUndo = !*in.On; return nil }); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.cfg.Logf("automatic undo after the installation: %v", *in.On)
+	writeJSON(w, http.StatusOK, s.routerView(r))
+}
+
+// handleRouterUndo отвечает меню install.rsc: "on" или "off". Входа у роутера нет, секрета тут тоже.
+func (s *Server) handleRouterUndo(w http.ResponseWriter, r *http.Request) {
+	if !s.privateClient(r) {
+		http.Error(w, "forbidden: private networks only", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	ans := "on"
+	if s.cfg.Store.Snapshot().NoUndo {
+		ans = "off"
+	}
+	_, _ = io.WriteString(w, ans)
 }
 
 // handleRouterPin узнаёт отпечаток сертификата роутера для мастера настройки.

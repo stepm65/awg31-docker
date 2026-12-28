@@ -569,10 +569,10 @@ func TestParseSizeAndOurContainer(t *testing.T) {
 		}
 	}
 	for row, want := range map[[2]string]bool{
-		{"awg31", ""}: true, {"app-awg31", ""}: true, {"x", "usb1/awg31/root"}: true, {"x", "disk/awg31"}: true,
+		{"awg31", ""}: true, {"vpn", "awg31x/root"}: true, {"app-awg31", ""}: true, {"x", "usb1/awg31/root"}: true, {"x", "disk/awg31"}: true,
 		{"pihole", "usb1/pihole"}: false, {"awg31x", "usb1/awg31x"}: false,
 	} {
-		if got := ContainerRowIsOurs(Row{"name": row[0], "root-dir": row[1]}); got != want {
+		if got := ContainerRowIsOurs(Row{"name": row[0], "root-dir": row[1]}, "vpn"); got != want {
 			t.Errorf("%v: %v", row, got)
 		}
 	}

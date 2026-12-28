@@ -90,6 +90,13 @@
 :global AWG31PREFIX
 :local pfx "awg31_"
 :if ([:typeof $AWG31PREFIX] = "str") do={ :if ([:len $AWG31PREFIX] > 0) do={ :set pfx $AWG31PREFIX } }
+# то же для имён, которые нужны самому контейнеру
+:global AWG31LIST
+:local alist "awg31"
+:if ([:typeof $AWG31LIST] = "str") do={ :if ([:len $AWG31LIST] > 0) do={ :set alist $AWG31LIST } }
+:global AWG31TABLE
+:local tbl "awg31"
+:if ([:typeof $AWG31TABLE] = "str") do={ :if ([:len $AWG31TABLE] > 0) do={ :set tbl $AWG31TABLE } }
 # IPv6: если он выключен на роутере, в IPv6 ничего не создаём. Иначе — как задано (AWG31V6 "on"/"off").
 :global AWG31V6
 :local v6 true
@@ -552,6 +559,11 @@
 /container/envs/add list=$cname key="HEALTH_LISTEN" value=":8081"
 /container/envs/add list=$cname key="HEALTH_MAX_HANDSHAKE_SEC" value="180"
 /container/envs/add list=$cname key="DNS_ENABLE" value="on"
+# имена на роутере: по ним контейнер выбирает список адресов и пишет команды для вас
+/container/envs/add list=$cname key="ROUTER_CONTAINER" value=$cname
+/container/envs/add list=$cname key="ROUTER_LIST" value=$alist
+/container/envs/add list=$cname key="ROUTER_PREFIX" value=$pfx
+/container/envs/add list=$cname key="ROUTER_TABLE" value=$tbl
 /container/envs/add list=$cname key="GOMEMLIMIT" value=($mem . "MiB")
 :if ([:len $cache] > 0) do={
   /container/envs/add list=$cname key="CACHE_DIR" value="/cache"

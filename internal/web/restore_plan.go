@@ -105,6 +105,8 @@ func endpoint(text string) string {
 // который приходит по подписке, он не откатывает.
 func (s *Server) planRestore(st store.State, profiles map[string]string, keepSubs bool) (*restorePlan, error) {
 	cur := s.cfg.Store.Snapshot()
+	st = cloneRouter(st)
+	st.AdoptInstall(cur)
 	p := &restorePlan{Tunnels: tunnelsPlan{Gone: []string{}, Changed: []tunnelChange{}, Added: []string{}, Same: []string{}}, Changed: []string{}, Same: []string{}}
 	names, err := s.cfg.Store.ListProfiles()
 	if err != nil {
@@ -182,7 +184,7 @@ func (s *Server) planRestore(st store.State, profiles map[string]string, keepSub
 		{"schedule", len(cur.Schedule)+len(st.Schedule) == 0 || sameJSON(cur.Schedule, st.Schedule)},
 		{"subs", sameJSON(subs(cur.Subs), subs(st.Subs))},
 		{"failover", sameJSON(cur.FailoverSettings(), st.FailoverSettings()) && slices.Equal(cur.Priority, st.Priority)},
-		{"router", sameJSON(cur.RouterSettings(), st.RouterSettings())},
+		{"router", cur.NoUndo == st.NoUndo && sameJSON(cur.RouterSettings(), st.RouterSettings())},
 		{"notify", sameJSON(cur.NotifySettings(), st.NotifySettings())},
 		{"inbound", sameJSON(inbound(cur), inbound(st))},
 	} {
@@ -193,6 +195,15 @@ func (s *Server) planRestore(st store.State, profiles map[string]string, keepSub
 		}
 	}
 	return p, nil
+}
+
+// cloneRouter — копия с собственными настройками роутера: их будут менять.
+func cloneRouter(st store.State) store.State {
+	if st.Router != nil {
+		r := *st.Router
+		st.Router = &r
+	}
+	return st
 }
 
 func onlyTrue(m map[string]bool) map[string]bool {

@@ -452,6 +452,22 @@ def plans(page, check, tmp, where, width):
     page.click("dialog[open] .btn-secondary")
 
 
+def undo_switch(page, check):
+    """Автоотмена: переключатель сохраняется сразу, роутер видит его без входа."""
+    ask = "fetch('/router-undo').then(r => r.text())"
+    page.evaluate("location.hash = '/router/setup'")
+    page.wait_for_selector("#un-on")
+    expect(page.is_checked("#un-on") and page.evaluate(ask) == "on" and "awg31_…" in page.inner_text("#ros-undo"), "автоотмена по умолчанию")
+    page.click("#un-on")
+    until(page, "!S.busy && document.querySelector('#ros-undo .flash.warn') && !document.querySelector('#un-on').checked")
+    expect(page.evaluate(ask) == "off", "роутер не видит выключенную автоотмену")
+    page.reload()
+    page.wait_for_selector("#un-on")
+    expect(not page.is_checked("#un-on"), "переключатель не сохранился")
+    page.evaluate("location.hash = '/backup'")
+    page.wait_for_selector("#copies")
+
+
 def transfer_file(tmp):
     """Файл с другого роутера: туннеля, устройства и источника из его правил здесь нет, у BGP-сервера был пароль."""
     rules = "#@ YouTube | youtube\nPROXY@LV geosite:iplist:youtube\n\n#@ TV\nPROXY tv.example src=@d7\n\nPROXY geosite:mine:x\n"
@@ -700,6 +716,7 @@ def main():
             scenarios(page, check)
             backup(page, check, tmp)
             copies(page, check)
+            undo_switch(page, check)
             transfer(page, check, tmp, "копии", 1300, apply=True)
             device_modes(page, check)
             timed(page, check)

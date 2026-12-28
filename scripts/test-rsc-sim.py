@@ -261,6 +261,17 @@ def test_remove_leaves_no_traces():
     eq([v["name"] for v in r.t["/system/script/environment"] if v["name"].startswith("AWG31")], [])
 
 
+def test_remove_other_list():
+    """В консоли вписан другой список: записи контейнера уходят и оттуда, чужие остаются."""
+    for how in ("1", "2"):
+        r = router()
+        r.run(RUN["install"], ["", ""])
+        r.run('/ip/firewall/address-list/add list=other address=8.8.8.8 comment="awg31 rule"; /ip/firewall/address-list/add list=other-dev address=192.168.88.10 comment="awg31 device"; '
+              '/ip/firewall/address-list/add list=other address=9.9.9.9 comment="mine"')
+        r.run(RUN["install"], ["3", "y", how] + (["DELETE"] if how == "2" else []))
+        eq([(x["list"], text(x["address"])) for x in r.t["/ip/firewall/address-list"]], [("other", "9.9.9.9")], how)
+
+
 def test_remove_keeps_what_others_use():
     """Чужая маркировка и чужое правило со списком: fasttrack и наша запись в списке остаются, об этом сказано."""
     r = router()
@@ -585,7 +596,7 @@ def test_undo():
     r.run(RUN["install"], ["1", ""])
     eq(len(off(r)), 10, "n")
     eq((norm(r.t["/ip/dns/static"][0]["disabled"]), norm(r.rows("/ip/firewall/mangle", comment="mine")[0].get("disabled", False)), r.t["/container"][0]["state"]), ("yes", "no", "running"))
-    assert any("rules are turned off" in x["message"] for x in r.t["/log"])
+    assert any("are turned off. Traffic" in x["message"] for x in r.t["/log"])
     assert "awg31-rules-on" in r.run(RUN["check"])
     # следующая установка видит это и включает правила
     r.keep = "y"
@@ -600,6 +611,62 @@ def test_undo():
     r.run(RUN["install"], ["1", ""])
     r.run(RUN["install"], ["3", "y", "2", "DELETE"])
     eq((undo_objects(r), comments(r)), ([], []), "удаление")
+
+
+NAMES = ["9", "vpn", "10", "vpn-sites", "11", "tunnel", "12", "AWG: "]
+
+
+def test_own_names():
+    """Свои имена: контейнер их знает, автоотмена трогает свои правила, тексты называют их."""
+    r = router()
+    r.keep = "n"
+    r.run(RUN["install"], NAMES + ["8", "2", "", ""])
+    e = env(r)
+    eq((e["ROUTER_CONTAINER"], e["ROUTER_LIST"], e["ROUTER_PREFIX"], e["ROUTER_TABLE"]), ("vpn", "vpn-sites", "AWG: ", "tunnel"))
+    eq(len(off(r)), 10, "n")
+    assert all(x.startswith("AWG: ") for x in off(r))
+    out = "\n".join(r.out)
+    assert 'the rules "AWG: ..." are turned off' in out and "rules of awg31" not in out, out
+    assert any('"AWG: ..."' in x["message"] for x in r.t["/log"])
+    assert '"AWG: ..." were turned off' in r.run(RUN["check"])
+    r.keep = "y"
+    r.run(RUN["install"], ["1", ""])
+    eq((off(r), undo_objects(r)), ([], []))
+    r.run(RUN["install"], ["1", ""])
+    kept_promise(r, "обновление со своими именами")
+    eq((r.plan["nadd"], r.plan["nchange"], r.plan["nremove"]), (1, 0, 1))
+    # список переименовали: контейнер узнаёт новый
+    r.run(RUN["install"], ["2", "10", "other", "", ""])
+    eq(env(r)["ROUTER_LIST"], "other")
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    eq([env(r)["ROUTER_" + k] for k in ("CONTAINER", "LIST", "PREFIX", "TABLE")], ["awg31", "awg31", "awg31_", "awg31"])
+
+
+def test_undo_switch():
+    """Переключатель в консоли: выключен — ни вопроса, ни планировщика; спрашиваем по нынешнему адресу и порту."""
+    r = router()
+    r.run(RUN["install"], NAMES + ["2", "10.99.0.0/29", "5", "9443", "", ""])
+    eq(r.undo_asked, 0, "первая установка: спрашивать некого")
+
+    def questions(answers, pre=""):
+        n = len(r.asked)
+        r.out.clear()
+        r.run(pre + RUN["install"], answers)
+        eq(undo_objects(r), [])
+        return len([a for a in r.asked[n:] if "Keep" in a[0]]), "Automatic undo is off" in "\n".join(r.out)
+
+    r.undo = "off"
+    eq(questions(["2", "2", "10.50.0.0/30", "5", "9000", "9", "vpn2", "", ""]), (0, True), "меняем адрес, порт и имя")
+    eq(questions(["1", ""]), (0, True))
+    eq(questions(["1", ""], ":global AWG31NOUNDO false\n"), (1, False), "переменная важнее")
+    r.undo = "on"
+    eq(questions(["1", ""]), (1, False))
+    r.undo = "off"
+    r.t["/container"][0]["state"] = "stopped"
+    eq(questions(["1", ""]), (1, False), "контейнер молчит — автоотмена есть")
+    r.undo = "<html>"
+    eq(questions(["1", ""]), (1, False), "непонятный ответ")
 
 
 def test_undo_wan_and_dns():

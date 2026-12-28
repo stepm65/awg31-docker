@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"awg31/internal/store"
 	"awg31/internal/version"
 	"awg31/routeros"
 )
@@ -95,7 +96,7 @@ func rosBool(b bool) string {
 
 // routerSetupScript — настройки (:global) и сам скрипт. Все значения уже проверены по шаблонам
 // выше или сформированы здесь, так что кавычка или перевод строки в них не попадёт.
-func routerSetupScript(p setupParams) string {
+func routerSetupScript(p setupParams, in store.Install) string {
 	if p.Plain {
 		return routeros.RouterSetup
 	}
@@ -110,6 +111,12 @@ func routerSetupScript(p setupParams) string {
 	fmt.Fprintf(&b, ":global AWG31LIST %q\n", p.List)
 	fmt.Fprintf(&b, ":global AWG31IIFLIST %q\n", p.IIF)
 	fmt.Fprintf(&b, ":global AWG31LAST %s\n", rosBool(p.Last))
+	// Имена из установки: без сохранённых ответов меню скрипт завёл бы второй набор правил с обычными.
+	for _, x := range [][3]string{{"NAME", in.Name, "awg31"}, {"TABLE", in.Table, "awg31"}, {"PREFIX", in.Prefix, "awg31_"}} {
+		if x[1] != "" && x[1] != x[2] {
+			fmt.Fprintf(&b, ":global AWG31%s %q\n", x[0], x[1])
+		}
+	}
 	b.WriteString(routeros.RouterSetup)
 	return b.String()
 }
@@ -168,5 +175,5 @@ func (s *Server) handleRouterSetup(w http.ResponseWriter, r *http.Request) {
 	s.cfg.Logf("router-setup.rsc is served to %s (all=%v list=%q iif=%q)", s.clientIP(r), p.All, p.List, p.IIF)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = io.WriteString(w, routerSetupScript(p))
+	_, _ = io.WriteString(w, routerSetupScript(p, s.cfg.Install))
 }

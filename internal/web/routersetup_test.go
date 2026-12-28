@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"awg31/internal/store"
 	"awg31/routeros"
 )
 
@@ -235,11 +236,11 @@ func TestRouterSetupNamesTheContainerAddress(t *testing.T) {
 }
 
 func TestOnlyAnIPv4HintReachesTheScript(t *testing.T) {
-	pre := preludeOf(t, routerSetupScript(setupParams{Hint: netip.MustParseAddr("fd00:192:168:253::2")}))
+	pre := preludeOf(t, routerSetupScript(setupParams{Hint: netip.MustParseAddr("fd00:192:168:253::2")}, store.Install{}))
 	if !strings.Contains(pre, ":global AWG31IPHINT \"\"\n") {
 		t.Errorf("адрес IPv6 в подсказку не попадает: %q", pre)
 	}
-	pre = preludeOf(t, routerSetupScript(setupParams{Hint: netip.MustParseAddr("192.168.253.2")}))
+	pre = preludeOf(t, routerSetupScript(setupParams{Hint: netip.MustParseAddr("192.168.253.2")}, store.Install{}))
 	if !strings.Contains(pre, ":global AWG31IPHINT \"192.168.253.2\"\n") {
 		t.Errorf("адрес IPv4: %q", pre)
 	}
@@ -275,10 +276,58 @@ func TestRouterViewTellsWhereTheRouterShouldFetchFrom(t *testing.T) {
 // install-container.rsc сверяет скрипт с контрольной суммой: plain отдаёт его байт в байт, без настроек.
 func TestRouterSetupPlain(t *testing.T) {
 	p, err := parseSetupQuery(url.Values{"plain": {"1"}})
-	if err != nil || routerSetupScript(p) != routeros.RouterSetup {
+	if err != nil || routerSetupScript(p, store.Install{}) != routeros.RouterSetup {
 		t.Fatalf("%v", err)
 	}
-	if p, _ = parseSetupQuery(url.Values{}); routerSetupScript(p) == routeros.RouterSetup {
+	if p, _ = parseSetupQuery(url.Values{}); routerSetupScript(p, store.Install{}) == routeros.RouterSetup {
 		t.Fatal("без plain впереди должны быть настройки")
+	}
+}
+
+// Поставили со своими именами: команда из консоли не заводит второй набор правил с обычными.
+func TestRouterSetupKeepsInstallNames(t *testing.T) {
+	pre := preludeOf(t, routerSetupScript(setupParams{List: "vpn-sites"}, store.NewInstall("vpn", "vpn-sites", "AWG: ", "tunnel")))
+	for _, want := range []string{":global AWG31NAME \"vpn\"\n", ":global AWG31TABLE \"tunnel\"\n", ":global AWG31PREFIX \"AWG: \"\n", ":global AWG31LIST \"vpn-sites\"\n"} {
+		if !strings.Contains(pre, want) {
+			t.Errorf("нет %q в %q", want, pre)
+		}
+	}
+	// обычные имена не задаются: ответы, сохранённые меню на роутере, важнее
+	if pre := preludeOf(t, routerSetupScript(setupParams{}, store.NewInstall("", "", "", ""))); strings.Contains(pre, "AWG31NAME") || strings.Contains(pre, "AWG31PREFIX") {
+		t.Errorf("лишнее: %q", pre)
+	}
+	if i := store.NewInstall(`a"; /user/add`, "x y", "1\n", "$t"); i != store.NewInstall("", "", "", "") {
+		t.Errorf("негодные имена приняты: %+v", i)
+	}
+}
+
+func TestUndoSwitch(t *testing.T) {
+	e := newEnv(t)
+	ask := func() string {
+		resp, err := http.Get(e.ts.URL + "/router-undo") // роутер спрашивает без входа
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return string(b)
+	}
+	if got := ask(); got != "on" {
+		t.Fatalf("по умолчанию: %q", got)
+	}
+	if code, _, _ := e.do("PUT", "/api/router/undo", map[string]any{"on": false}, nil); code != http.StatusUnauthorized || ask() != "on" {
+		t.Fatalf("без входа: %d", code)
+	}
+	e.setup()
+	code, m, raw := e.do("PUT", "/api/router/undo", map[string]any{"on": false}, nil)
+	if code != 200 || m["undo"] != false || ask() != "off" {
+		t.Fatalf("%d %s", code, raw)
+	}
+	if code, _, _ := e.do("PUT", "/api/router/undo", map[string]any{}, nil); code != http.StatusBadRequest || ask() != "off" {
+		t.Fatalf("без поля: %d", code)
+	}
+	e.do("PUT", "/api/router/undo", map[string]any{"on": true}, nil)
+	if ask() != "on" {
+		t.Fatal("не включилось обратно")
 	}
 }

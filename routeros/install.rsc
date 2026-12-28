@@ -235,6 +235,28 @@
 :local tarfile $AWG31TAR
 :local keeptar $AWG31KEEPTAR
 :if ([:typeof $AWG31NOUNDO] = "bool") do={ :if ($AWG31NOUNDO) do={ :set undo false } }
+# Переключатель в консоли («RouterOS» — «Установка на роутере»): спрашиваем контейнер, пока он на месте.
+# Адрес и порт — нынешние, а не из ответов меню: их могут как раз менять. Не ответил — автоотмена есть.
+:local asked false
+:local askundo do={
+  :local ans "on"
+  :do {
+    :local q "\""
+    :local ip ""
+    :local f [:parse (":return [/interface/veth/get [find name=" . $q . "veth-" . $1 . $q . "] address]")]
+    :foreach e in=[:toarray [$f]] do={
+      :local es [:tostr $e]
+      :local sl [:find $es "/"]
+      :if (([:len $ip] = 0) && ([:typeof $sl] = "num") && ([:typeof [:find $es ":"]] = "nil")) do={ :set ip [:pick $es 0 $sl] }
+    }
+    :local port ":8443"
+    :local g [:parse (":return [:tostr [/container/envs/get [find list=" . $q . $1 . $q . " and key=" . $q . "UI_LISTEN" . $q . "] value]]")]
+    :do { :set port [$g] } on-error={}
+    :local r [/tool/fetch url=("https://" . $ip . $port . "/router-undo") check-certificate=no output=user as-value]
+    :if ([:tostr ($r->"data")] = "off") do={ :set ans "off" }
+  } on-error={}
+  :return $ans
+}
 # План изменений считает plan.rsc: один раз скачиваем, дальше запускаем тот же файл
 :local planned false
 # То, от чего зависят имена объектов: если это поменяли, старые объекты надо убрать
@@ -578,6 +600,11 @@
     :if ((($s->"place") != "") && (($s->"place") != "ram")) do={ :put ("   Image on disk " . ($s->"place") . ", about 20 MiB") }
     :if (($s->"home") = "router") do={ :put "   DNS requests of your devices to the router go to the container while the VPN works" }
     :if ($inst) do={ :put "   The VPN stops for a few minutes. Profiles and settings are kept" }
+    :if ($inst && !$asked && ([:typeof $AWG31NOUNDO] != "bool")) do={
+      :set asked true
+      :if ([$askundo ($was->"name")] = "off") do={ :set undo false }
+    }
+    :if (!$undo) do={ :put "   Automatic undo is off: if the connection is lost, the rules stay on" }
     :put "   Not touched: IP - DNS and DoH of the router, your own rules"
     :put ""
     :local hint " Enter = apply, q = quit"
@@ -678,7 +705,7 @@
     }
     :local toff ("# awg31: turns the rules off, the traffic goes past the VPN\r\n:do { /tool/netwatch/disable [find comment=\"" . $px . "homedns\"] } on-error={}\r\n/ip/firewall/nat/disable [find comment~\"^" . $px . "dns_\"]\r\n")
     :set toff ($toff . [$sw "disable" $px $setwan])
-    :set toff ($toff . ":log warning \"awg31: the rules are turned off. Traffic goes past the VPN. To turn them on: /system/script/run awg31-rules-on\"\r\n/system/scheduler/remove [find name=\"awg31-undo\"]\r\n")
+    :set toff ($toff . ":log warning \"awg31: the rules \\\"" . $px . "...\\\" are turned off. Traffic goes past the VPN. To turn them on: /system/script/run awg31-rules-on\"\r\n/system/scheduler/remove [find name=\"awg31-undo\"]\r\n")
     :local ton ("# awg31: turns the rules on again after awg31-undo\r\n" . [$sw "enable" $px $setwan])
     :set ton ($ton . ":do { /tool/netwatch/enable [find comment=\"" . $px . "homedns\"] } on-error={}\r\n:log info \"awg31: the rules are turned on\"\r\n:do { /system/script/remove [find name=\"awg31-undo\"] } on-error={}\r\n:do { /system/script/remove [find name=\"awg31-rules-on\"] } on-error={}\r\n")
     :if ($undo) do={
@@ -707,7 +734,7 @@
       :put " Done. Can you still reach the router, is the internet still working for you?"
       :if (($s->"all") && !$inst) do={ :put " All traffic goes through the VPN, so there is no internet until you add a tunnel in the console: that is expected" }
       :put ""
-      :put " Type y within 5 minutes. No answer: the rules of awg31 are turned off"
+      :put (" Type y within 5 minutes. No answer: the rules \"" . $px . "...\" are turned off")
       :put " and the router works as it did without the VPN."
       :local k ""
       :while (($k != "y") && ($k != "n")) do={ :set k [$ask " Keep the changes? [y = keep, n = undo now]: "] }

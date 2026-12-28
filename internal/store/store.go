@@ -280,7 +280,9 @@ func DefaultRouter() Router {
 // RouterSettings возвращает действующие настройки интеграции.
 func (s State) RouterSettings() Router {
 	if s.Router == nil {
-		return DefaultRouter()
+		r := DefaultRouter()
+		r.AddressList = s.installList()
+		return r
 	}
 	return *s.Router
 }
@@ -372,6 +374,10 @@ type State struct {
 	ScheduleOff time.Time `json:"schedule_off,omitzero"`
 	// LoginSeen — адреса, с которых уже входили в консоль (последний — первым).
 	LoginSeen []string `json:"login_seen,omitempty"`
+	// InstallList — список адресов из последней установки, если он не обычный (install.go).
+	InstallList string `json:"install_list,omitempty"`
+	// NoUndo — после установки через меню роутер не выключает правила сам, если ему не ответили.
+	NoUndo bool `json:"no_undo,omitempty"`
 }
 
 // Pause — трафик клиентов временно идёт мимо VPN. Until — до какого времени; нулевое — пока не включат.
@@ -394,7 +400,8 @@ func (s State) clone() State {
 	c := State{RestoreID: s.RestoreID, User: s.User, PassHash: s.PassHash, Subs: map[string]Sub{}, Up: map[string]bool{},
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
 		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...),
-		LoginSeen: append([]string(nil), s.LoginSeen...), Schedule: append([]Slot(nil), s.Schedule...), ScheduleOff: s.ScheduleOff}
+		LoginSeen: append([]string(nil), s.LoginSeen...), Schedule: append([]Slot(nil), s.Schedule...), ScheduleOff: s.ScheduleOff,
+		InstallList: s.InstallList, NoUndo: s.NoUndo}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f

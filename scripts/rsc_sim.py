@@ -389,6 +389,7 @@ class Router:
         self.served = None  # что контейнер отдаёт вместо своего router-setup.rsc
         self.can_hash = True
         self.plan = self.before = None
+        self.undo, self.undo_asked = "on", 0  # переключатель автоотмены в консоли
         self.keep = "y"  # ответ на «Keep the changes?»; функция — чтобы успело что-то случиться
         self.veth_keeps_gw6 = False  # gateway6="" отвергнут: скрипт должен справиться через unset
         self.online = True
@@ -509,7 +510,7 @@ class Router:
             if not m or "Bearer T0K" not in text(kw["http-header-field"]) or m.group(1) in self.missing_tags:
                 raise RscError("status 404")
             return {"status": "finished", "data": "{}"}
-        dst = kw["dst-path"]
+        dst = kw.get("dst-path")
         m = re.fullmatch(r"https://([\d.]+):(\d+)/router-setup\.rsc\?(.*)", url)
         if m:
             c = self.t["/container"]
@@ -519,6 +520,14 @@ class Router:
             if m.group(3) != "plain=1":
                 raise SimBug("скрипт запрашивается без plain=1: " + m.group(3))
             return self.put_file(dst, self.served or router_setup_sum.slim().decode())
+        m = re.fullmatch(r"https://([\d.]+):(\d+)/router-undo", url)
+        if m:
+            c, env = self.t["/container"], {e["key"]: text(e["value"]) for e in self.t["/container/envs"]}
+            have = text(self.t["/interface/veth"][0]["address"]).split("/")[0] if c else ""
+            if not c or c[0]["state"] != "running" or env.get("UI_LISTEN") != ":" + m.group(2) or have != m.group(1):
+                raise RscError("connection refused")
+            self.undo_asked += 1
+            return {"status": "finished", "data": self.undo}
         want = f"https://raw.githubusercontent.com/stepm65/awg31-docker/v{self.version}/routeros/"
         if not self.online or not url.startswith(want):
             raise RscError(f"fetch failed: {url}")
