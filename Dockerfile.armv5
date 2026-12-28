@@ -36,7 +36,7 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY routeros ./routeros
 COPY scripts/slim-static.sh /slim-static.sh
-RUN sh /slim-static.sh internal/web/static
+RUN sh /slim-static.sh internal/web/static routeros/router-setup.rsc
 RUN set -eux; \
     V="${VERSION:-$(tr -d ' \n' < VERSION)}"; \
     CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
@@ -64,6 +64,7 @@ COPY --from=build-awgd /out/awgd /rootfs/usr/bin/awgd
 COPY --from=build-tools /src/src/wg /rootfs/usr/bin/awg
 COPY --from=build-tools /src/src/wg-quick/linux.bash /rootfs/usr/bin/awg-quick
 COPY entrypoint.sh /rootfs/entrypoint.sh
+RUN sed -i -e '1!{/^[[:space:]]*#/d;}' /rootfs/entrypoint.sh
 RUN set -eux; \
     chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh; \
     chroot /rootfs /bin/sh -c 'ip -V && iptables -V && ip6tables -V && iptables-restore --version && test -x /usr/sbin/conntrack && bash --version | head -n 1 && awg --version && awg genkey | awg pubkey && tini --version && for c in sysctl awk mknod find grep sed sort stat readlink mktemp date resolvconf; do command -v $c >/dev/null || { echo "no $c"; exit 1; }; done'
