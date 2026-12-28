@@ -1,7 +1,7 @@
 # ============================================================================
 #  check.rsc — проверка установки awg31 на роутере. Только читает настройки, ничего не меняет.
 #
-#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
+#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.15.1/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
 #
 #  Строки: [ OK ] всё хорошо, [FAIL] не работает (справа — что сделать), [WARN] стоит посмотреть,
 #  [ -- ] сведения, [ ?? ] роутер не ответил на вопрос (другая версия RouterOS).
@@ -44,8 +44,8 @@
 :global AWG31HOMEDNS
 :local home "off"
 :if ([:typeof $AWG31HOMEDNS] = "str") do={ :if ($AWG31HOMEDNS = "router") do={ :set home "router" } }
-:local ver "0.15.0"
-:local image "ghcr.io/stepm65/awg31-docker:0.15.0"
+:local ver "0.15.1"
+:local image "ghcr.io/stepm65/awg31-docker:0.15.1"
 :local fail 0
 :local warn 0
 :local skip 0

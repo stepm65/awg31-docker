@@ -6,9 +6,12 @@
 хранит таблицы роутера и отвечает на вопросы меню. Необъявленная переменная, неизвестное меню или
 незнакомое свойство — ошибка. Он не доказывает, что RouterOS примет команду, но ловит ошибки логики.
 """
+import hashlib
 import json
 import ipaddress
 import re
+
+import router_setup_sum
 
 
 class RscError(Exception):
@@ -369,6 +372,8 @@ class Router:
         self.pkg, self.pkg_ready, self.mode, self.fw_flash = pkg, True, mode, flash
         self.confirm = True
         self.registry_down, self.missing_tags = False, set()
+        self.served = None  # что контейнер отдаёт вместо своего router-setup.rsc
+        self.can_hash = True
         self.veth_keeps_gw6 = False  # gateway6="" отвергнут: скрипт должен справиться через unset
         self.online = True
         self.reboots = 0
@@ -487,10 +492,9 @@ class Router:
             env = {e["key"]: text(e["value"]) for e in self.t["/container/envs"]}
             if not c or c[0]["state"] != "running" or env.get("UI_LISTEN") != ":" + m.group(2):
                 raise RscError("connection refused")
-            q = dict(x.split("=") for x in m.group(3).split("&"))
-            pre = f':global AWG31IPHINT "{m.group(1)}"\n:global AWG31ALL {"true" if q.get("all") else "false"}\n:global AWG31LIST "{q.get("list", "")}"\n' \
-                  f':global AWG31IIFLIST "{q.get("iif", "")}"\n:global AWG31LAST {"true" if q.get("last") else "false"}\n'
-            return self.put_file(dst, pre + open(f"{self.repo}/routeros/router-setup.rsc", encoding="utf-8").read())
+            if m.group(3) != "plain=1":
+                raise SimBug("скрипт запрашивается без plain=1: " + m.group(3))
+            return self.put_file(dst, self.served or router_setup_sum.slim().decode())
         want = f"https://raw.githubusercontent.com/stepm65/awg31-docker/v{self.version}/routeros/"
         if not self.online or not url.startswith(want):
             raise RscError(f"fetch failed: {url}")
@@ -863,6 +867,12 @@ class Interp:
                 else "ip" if isinstance(a, ipaddress.IPv4Address) else "nil" if a == () else "array"
         elif name == ":tostr":
             return text(a)
+        elif name == ":convert":
+            if not self.r.can_hash:
+                raise RscError("syntax error")
+            if w != {"transform": "sha512", "to": "hex"}:
+                raise SimBug(f":convert {w}")
+            return hashlib.sha512(a.encode()).hexdigest()
         elif name == ":deserialize":
             return json.loads(w["value"])
         elif name == ":tonum":

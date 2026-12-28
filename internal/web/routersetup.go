@@ -36,6 +36,9 @@ type setupParams struct {
 	List string     // AWG31LIST: имя address-list ("" — awg31)
 	IIF  string     // AWG31IIFLIST: список интерфейсов-источников ("" — по умолчанию)
 	Last bool       // AWG31LAST: правила в конце цепочки mangle
+	// Plain — только сам скрипт, без строк с настройками: install-container.rsc сверяет его с
+	// контрольной суммой, а настройки задаёт на роутере сам.
+	Plain bool
 }
 
 // parseSetupQuery разбирает строку запроса строго: лишние и повторяющиеся ключи — ошибка,
@@ -49,7 +52,7 @@ func parseSetupQuery(q url.Values) (setupParams, error) {
 		val := vals[0]
 		switch key {
 		case "v": // произвольная метка версии: чтобы адрес не кэшировался
-		case "all", "last":
+		case "all", "last", "plain":
 			var b bool
 			switch strings.ToLower(val) {
 			case "1", "true", "yes", "on":
@@ -58,10 +61,13 @@ func parseSetupQuery(q url.Values) (setupParams, error) {
 			default:
 				return p, fmt.Errorf("parameter %q must be 1 or 0", key)
 			}
-			if key == "all" {
+			switch key {
+			case "all":
 				p.All = b
-			} else {
+			case "last":
 				p.Last = b
+			default:
+				p.Plain = b
 			}
 		case "list":
 			if val != "" && !setupList.MatchString(val) {
@@ -90,6 +96,9 @@ func rosBool(b bool) string {
 // routerSetupScript — настройки (:global) и сам скрипт. Все значения уже проверены по шаблонам
 // выше или сформированы здесь, так что кавычка или перевод строки в них не попадёт.
 func routerSetupScript(p setupParams) string {
+	if p.Plain {
+		return routeros.RouterSetup
+	}
 	hint := ""
 	if p.Hint.IsValid() && p.Hint.Is4() {
 		hint = p.Hint.String()

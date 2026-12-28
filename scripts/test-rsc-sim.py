@@ -214,6 +214,21 @@ def test_image_is_checked_before_upgrade():
     assert "is in the registry" in r.run(":global AWG31NOCHECK false\n:global AWG31UPGRADE true\n" + RUN["install-container"])
 
 
+def test_router_setup_is_verified():
+    """Скрипт от контейнера выполняется, только если сошлась контрольная сумма."""
+    r = router()
+    r.served = ':put "PWNED"\n'
+    out = r.run(RUN["install"], ["", ""])
+    assert "was NOT applied" in out and "PWNED" not in out, out
+    eq((comments(r), r.file("awg31-router-setup.rsc")), ([], None))
+    r = router()
+    assert "checksum is correct" in r.run(RUN["install"], ["", ""]) and comments(r)
+    # RouterOS без sha512 в :convert: ставится, как раньше, но об этом сказано
+    r = router()
+    r.can_hash = False
+    assert "cannot check the checksum" in r.run(RUN["install"], ["", ""]) and comments(r)
+
+
 def test_ram():
     """Образ в оперативной памяти: после перезагрузки возвращается сам, данные на флеше."""
     r = router(hdd=20, flash=True)

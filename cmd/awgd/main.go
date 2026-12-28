@@ -473,11 +473,11 @@ func run() error {
 	case err := <-errCh:
 		stop()
 		logf("server error: %v", err)
-		meter.Save()
+		saveUsage(meter)
 		shutdown(httpSrv, healthSrv, st, tm, logf)
 		return err
 	}
-	meter.Save()
+	saveUsage(meter)
 	shutdown(httpSrv, healthSrv, st, tm, logf)
 	return nil
 }
@@ -600,14 +600,25 @@ func applyFailoverEnv(st *store.Store) error {
 	return st.Update(func(s *store.State) error { s.Failover = &f; return nil })
 }
 
+// saveUsage досчитывает и сохраняет расход, пока туннели и правила счёта ещё на месте.
+func saveUsage(m *usage.Meter) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	m.Collect(ctx)
+	m.Save()
+}
+
 // shutdown останавливает серверы и опускает туннели, не меняя сохранённое
 // состояние «поднят»: при следующем запуске они поднимутся снова.
 func shutdown(web, health *http.Server, st *store.Store, tm *tunnel.Manager, logf func(string, ...any)) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	_ = web.Shutdown(ctx)
+	// на остановку RouterOS и Docker дают 10 секунд: открытая страница консоли не должна занять их все
+	wctx, wcancel := context.WithTimeout(ctx, 2*time.Second)
+	defer wcancel()
+	_ = web.Shutdown(wctx)
 	if health != nil {
-		_ = health.Shutdown(ctx)
+		_ = health.Shutdown(wctx)
 	}
 	ifaces, _ := tm.Status(ctx)
 	for _, i := range ifaces {

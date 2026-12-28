@@ -56,5 +56,8 @@ elif cmd == "up":
     api("POST", "/api/profiles/vps/up")
 elif cmd == "status":
     print(json.dumps(api("GET", "/api/status")["network"], ensure_ascii=False))
+elif cmd == "traffic":  # байт через туннели за сегодня
+    t = api("GET", "/api/traffic?range=today")
+    print(sum(x["down"] + x["up"] for x in t["tunnels"]), "байт")
 elif cmd == "log":
     print(json.dumps(api("GET", "/api/log"), ensure_ascii=False)[-3000:])

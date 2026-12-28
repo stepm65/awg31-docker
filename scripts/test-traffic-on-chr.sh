@@ -65,7 +65,12 @@ sed "s/$V/0.14.1/g" routeros/install-container.rsc >"$W/ic.rsc"; put "$W/ic.rsc"
 echo "--- 0.14.1 из реестра"
 T=600 ros '/import ic.rsc' | tail -4 || true
 echo "--- обновление на $V из архива"
+# испорченная контрольная сумма: скрипт от контейнера не выполняется
+sed 's/:local rsum "./:local rsum "x/' routeros/install-container.rsc >"$W/bad.rsc"; put "$W/bad.rsc" bad.rsc
+T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; :global AWG31KEEPTAR true; /import bad.rsc" >"$W/bad.txt" 2>&1 || true
+if grep -q 'was NOT applied' "$W/bad.txt" && ! grep -q '^applying' "$W/bad.txt"; then echo "OK   чужой router-setup.rsc не выполнен"; else echo "FAIL чужой router-setup.rsc"; tail -20 "$W/bad.txt"; fail=1; fi
 T=600 ros ":global AWG31TAR \"awg31-$V-linux-amd64.tar\"; /import install-container.rsc" | tee "$W/inst.txt" | tail -12 || true
+if grep -q 'checksum is correct' "$W/inst.txt"; then echo "OK   контрольная сумма router-setup.rsc сошлась"; else echo "FAIL контрольная сумма"; fail=1; fi
 TOKEN=$(grep -oE '[0-9a-f]{32}' "$W/inst.txt" | tail -1); sleep 12
 con setup "$TOKEN"; con profile "$W/cli.conf"
 ros '/user/group/add name=awg31 policy=read,write,api,rest-api; /user/add name=awg31 group=awg31 address=192.168.253.2/32 password="chr-test-rest"; /certificate/add name=awg31-www common-name=router days-valid=3650; /certificate/sign awg31-www; :if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=awg31-www address=192.168.253.2/32 disabled=no }' || true
@@ -95,16 +100,21 @@ leak() { # название: 25 с запросов; сайт не должен 
 }
 docker pause vps >/dev/null; leak "сервер VPN не отвечает"; docker unpause vps >/dev/null; see "сервер вернулся" $VPN
 con down; leak "туннель выключен"; con up; see "туннель включён" $VPN
-T=300 ros '/container/stop [find name="awg31"]'; sleep 5; leak "контейнер остановлен"
+con traffic >"$W/u0.txt"; T=300 ros '/container/stop [find name="awg31"]'; sleep 12
+ros '/log/print where topics~"container"' >"$W/stop.txt" || true
+if grep -q 'shutdown signal received' "$W/stop.txt" && grep -qE 'awg31: .* stopped' "$W/stop.txt" && ! grep -q 'not caught' "$W/stop.txt"; then echo "OK   контейнер остановился сам"; else echo "FAIL остановка контейнера"; tail -12 "$W/stop.txt" | cut -c1-180; fail=1; fi
+ leak "контейнер остановлен"
 ros '/container/start [find name="awg31"]'
-n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); see "контейнер запущен снова" $VPN
+n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); see "контейнер запущен снова" $VPN; con login; con traffic >"$W/u1.txt"
+echo "     расход до остановки: $(cat "$W/u0.txt"), после запуска: $(cat "$W/u1.txt")"
+if [ "$(cut -d' ' -f1 "$W/u1.txt")" -ge "$(cut -d' ' -f1 "$W/u0.txt")" ] && [ "$(cut -d' ' -f1 "$W/u0.txt")" -gt 0 ]; then echo "OK   расход пережил остановку"; else echo "FAIL расход потерян"; fail=1; fi
 echo "     прямых запросов за время запуска: $(( $(docker logs site 2>&1 | grep -c "^$DIRECT$" || true) - n0 ))"
 echo "--- правило kill switch удалено изнутри"
 ros '/container/shell awg31 cmd="ip rule show"' || true
 ros '/container/shell awg31 cmd="ip rule del priority 300"' || true
 n0=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); for _ in $(seq 30); do M=1 get | tr '\n' ' '; sleep 0.5; done; echo
 n1=$(docker logs site 2>&1 | grep -c "^$DIRECT$" || true); if [ "$n0" = "$n1" ]; then echo "OK   без правила прямых запросов 0"; else echo "FAIL без правила прямых запросов $((n1 - n0))"; fail=1; fi
-see "правило вернулось" $VPN; con login; con status
+see "правило вернулось" $VPN; con status
 ros '/container/shell awg31 cmd="ip rule show"' || true
 ros '/import check.rsc' | grep -v 'SEQ\|sent=\|status:\|code:\|downl\|durat\|^ *0 192' || true
 ros '/log/print where topics~"container"' >"$W/log.txt" || true

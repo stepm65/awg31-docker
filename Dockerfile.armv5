@@ -63,10 +63,10 @@ COPY --from=build-awg-go /out/amneziawg-go /rootfs/usr/bin/amneziawg-go
 COPY --from=build-awgd /out/awgd /rootfs/usr/bin/awgd
 COPY --from=build-tools /src/src/wg /rootfs/usr/bin/awg
 COPY --from=build-tools /src/src/wg-quick/linux.bash /rootfs/usr/bin/awg-quick
-COPY entrypoint.sh /rootfs/entrypoint.sh
-RUN sed -i -e '1!{/^[[:space:]]*#/d;}' /rootfs/entrypoint.sh
+COPY entrypoint.sh init.sh /rootfs/
+RUN sed -i -e '1!{/^[[:space:]]*#/d;}' /rootfs/entrypoint.sh /rootfs/init.sh
 RUN set -eux; \
-    chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh; \
+    chmod 0755 /rootfs/usr/bin/amneziawg-go /rootfs/usr/bin/awgd /rootfs/usr/bin/awg /rootfs/usr/bin/awg-quick /rootfs/entrypoint.sh /rootfs/init.sh; \
     chroot /rootfs /bin/sh -c 'ip -V && iptables -V && ip6tables -V && iptables-restore --version && test -x /usr/sbin/conntrack && bash --version | head -n 1 && awg --version && awg genkey | awg pubkey && tini --version && for c in sysctl awk mknod find grep sed sort stat readlink mktemp date resolvconf; do command -v $c >/dev/null || { echo "no $c"; exit 1; }; done'
 
 FROM scratch
@@ -92,4 +92,4 @@ EXPOSE 8443/tcp
 HEALTHCHECK --interval=60s --timeout=5s --start-period=15s --retries=3 \
     CMD ["/usr/bin/awgd", "healthcheck"]
 
-ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
+ENTRYPOINT ["/init.sh"]
