@@ -618,7 +618,9 @@ def device_fate(page, check):
     lists[gone[".id"]] = gone
     page.click("dialog[open] .form-actions .btn-secondary")
     page.evaluate("async () => { const s = (await api('GET', '/api/router')).settings; delete s.pass_set; window._ros = s; await api('PUT', '/api/router', { ...s, mode: 'bgp', bgp_peer: '127.0.0.1' }); await api('POST', '/api/router/sync').catch(() => {}); S.ros = null; S.rosEdit = null; location.hash = '/router/state'; }")
-    until(page, "!!S.ros && !!S.ros.status && !!S.ros.status.marks")
+    # с интернетом в списке тысячи адресов: прежний список убирается, новый загружается не сразу
+    until(page, "api('GET', '/api/router').then(x => !!x.status && x.status.mode === 'bgp' && !!x.status.marks && !x.status.fill)", 240)
+    page.evaluate("loadRouter()")
     expect(not page.evaluate("S.ros.status.last_error"), "синхронизация BGP: " + str(page.evaluate("S.ros.status.last_error")))
     page.wait_for_selector("#ros-down li.is-ok", timeout=40000)
     text = page.inner_text("#ros-down")
