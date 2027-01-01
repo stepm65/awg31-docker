@@ -617,7 +617,9 @@ def device_fate(page, check):
     page.unroute("**/fate")
     lists[gone[".id"]] = gone
     page.click("dialog[open] .form-actions .btn-secondary")
-    page.evaluate("async () => { const s = (await api('GET', '/api/router')).settings; delete s.pass_set; window._ros = s; await api('PUT', '/api/router', { ...s, mode: 'bgp' }); await api('POST', '/api/router/sync').catch(() => {}); S.ros = null; S.rosEdit = null; location.hash = '/router/state'; }")
+    page.evaluate("async () => { const s = (await api('GET', '/api/router')).settings; delete s.pass_set; window._ros = s; await api('PUT', '/api/router', { ...s, mode: 'bgp', bgp_peer: '127.0.0.1' }); await api('POST', '/api/router/sync').catch(() => {}); S.ros = null; S.rosEdit = null; location.hash = '/router/state'; }")
+    until(page, "!!S.ros && !!S.ros.status && !!S.ros.status.marks")
+    expect(not page.evaluate("S.ros.status.last_error"), "синхронизация BGP: " + str(page.evaluate("S.ros.status.last_error")))
     page.wait_for_selector("#ros-down li.is-ok", timeout=40000)
     text = page.inner_text("#ros-down")
     expect(page.evaluate("t('dnGuard')") in text and clean(text), "защита BGP: " + text)
