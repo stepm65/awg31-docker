@@ -22,6 +22,10 @@ import (
 //	<список>-direct  кого пускать напрямую
 //	<список>-hold    кого всё равно блокировать
 //
+// В режиме BGP маршруты остановленного контейнера пропадают, и метить трафик нечем. Поэтому на роутере
+// лежит копия анонсов, <список>-bgp, а правило bgp_stop не выпускает эти адреса в WAN никому, кроме
+// <список>-direct.
+//
 // Контейнер меняет только эти списки, сами правила firewall он не трогает.
 const (
 	devSuffix = "-dev"
@@ -29,6 +33,7 @@ const (
 
 	directSuffix = "-direct"
 	holdSuffix   = "-hold"
+	bgpSuffix    = "-bgp"
 )
 
 var everyone = []string{"0.0.0.0/1", "128.0.0.0/1"}
@@ -38,12 +43,13 @@ type Marks struct {
 	Dev   bool   `json:"dev"`             // есть правило для устройств
 	All   bool   `json:"all"`             // есть правило для всей сети
 	Down  bool   `json:"down"`            // есть правила на случай, когда VPN не работает
+	Stop  bool   `json:"stop"`            // есть правило для режима BGP
 	Whole bool   `json:"whole"`           // роутер и так отдаёт весь трафик (AWG31ALL)
 	Empty string `json:"empty,omitempty"` // список интерфейсов правила для всей сети пуст: оно ничего не поймает
 }
 
 // readMarks смотрит правила mangle.
-func readMarks(ctx context.Context, c *Client, list string) (*Marks, error) {
+func readMarks(ctx context.Context, c *Client, list string, bgp bool) (*Marks, error) {
 	rows, err := c.Print(ctx, "/ip/firewall/mangle", nil,
 		"action", "src-address-list", "dst-address-list", "disabled", "in-interface-list")
 	if err != nil {
@@ -70,6 +76,16 @@ func readMarks(ctx context.Context, c *Client, list string) (*Marks, error) {
 		}
 	}
 	m.Down = hold && direct
+	if bgp {
+		rows, err := c.Print(ctx, filter, nil, "chain", "action", "src-address-list", "dst-address-list", "out-interface-list", "disabled")
+		if err != nil {
+			return nil, err
+		}
+		m.Stop = slices.ContainsFunc(rows, func(r Row) bool {
+			return on(r) && r["chain"] == "forward" && r["action"] == "drop" && r["out-interface-list"] == "WAN" &&
+				r["dst-address-list"] == list+bgpSuffix && r["src-address-list"] == "!"+list+directSuffix
+		})
+	}
 	if iface != "" && !strings.HasPrefix(iface, "!") && iface != "all" {
 		if rows, err := c.Print(ctx, "/interface/list/member", map[string]string{"list": iface}, "interface"); err == nil && len(rows) == 0 {
 			m.Empty = iface
@@ -105,6 +121,29 @@ func downSources(st store.State, s *sources) {
 	}
 }
 
+// without — весь IPv4, кроме сетей ex.
+func without(ex []netip.Prefix) (out []netip.Prefix) {
+	var split func(p netip.Prefix)
+	split = func(p netip.Prefix) {
+		if !slices.ContainsFunc(ex, p.Overlaps) {
+			out = append(out, p)
+			return
+		}
+		if slices.ContainsFunc(ex, func(x netip.Prefix) bool { return x.Bits() <= p.Bits() && x.Overlaps(p) }) {
+			return
+		}
+		a := p.Addr().As4()
+		b := a
+		b[p.Bits()/8] |= 0x80 >> (p.Bits() % 8)
+		split(netip.PrefixFrom(netip.AddrFrom4(a), p.Bits()+1))
+		split(netip.PrefixFrom(netip.AddrFrom4(b), p.Bits()+1))
+	}
+	for _, a := range everyone { // 0.0.0.0/0 в address-list не записать
+		split(netip.MustParsePrefix(a))
+	}
+	return out
+}
+
 // syncSources приводит списки источников к настройкам.
 func syncSources(ctx context.Context, c *Client, list string, s sources) error {
 	for _, x := range []struct {
@@ -138,10 +177,13 @@ func (m *Manager) sources(ctx context.Context, c *Client, r store.Router, st *St
 	snap := m.Store.Snapshot()
 	s := sources{devs: m.Policy.DeviceAddrs(), whole: snap.PolicyAt(time.Now()).WholeLAN()}
 	downSources(snap, &s)
+	if r.Mode == store.RouterBGP && s.directAll && len(s.hold) > 0 { // у bgp_stop один список: «все, кроме этих»
+		s.direct, s.directAll = without(s.hold), false
+	}
 	if err := syncSources(ctx, c, r.AddressList, s); err != nil {
 		return err
 	}
-	marks, err := readMarks(ctx, c, r.AddressList)
+	marks, err := readMarks(ctx, c, r.AddressList, r.Mode == store.RouterBGP)
 	if err != nil {
 		m.logf("RouterOS: firewall rules not read: %v", err) // списку адресов это не мешает
 	}

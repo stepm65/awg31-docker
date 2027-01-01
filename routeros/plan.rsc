@@ -252,8 +252,8 @@
 :set p {"to-addresses"=$ip}
 :set out ($out , [$chk $m ($pfx . "server_dstnat") $cond $p $fresh])
 :set m "/ip/firewall/filter"
-:set rows {"icmp"={"in-interface"=$vname}; "out"={"in-interface"=$vname}; "api"={"src-address"=$ip; "in-interface"=$vname}; "no_wan"={"dst-address"=$ip}; "server_accept"={"dst-address"=$ip}}
-:foreach c in={"icmp"; "out"; "api"; "no_wan"; "server_accept"} do={
+:set rows {"icmp"={"in-interface"=$vname}; "out"={"in-interface"=$vname}; "api"={"src-address"=$ip; "in-interface"=$vname}; "no_wan"={"dst-address"=$ip}; "bgp_stop"={"src-address"=("!" . $ip); "dst-address-list"=($alist . "-bgp"); "src-address-list"=("!" . $alist . "-direct")}; "server_accept"={"dst-address"=$ip}}
+:foreach c in={"icmp"; "out"; "api"; "bgp_stop"; "no_wan"; "server_accept"} do={
   :set p ($rows->$c)
   :set cond ("comment=" . $q . $pfx . $c . $q)
   :set out ($out , [$chk $m ($pfx . $c) $cond $p $fresh])

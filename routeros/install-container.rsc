@@ -5,7 +5,7 @@
 #
 #  ОДНОЙ КОМАНДОЙ (ничего скачивать и править вручную не нужно; скрипт сам выберет диск, скачает
 #  образ, применит правила роутера и в конце напечатает адрес консоли и токен первичной настройки):
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.18.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 #  Если fetch отвечает ошибкой сертификата, включите встроенные корневые сертификаты
 #  (/certificate/settings/set builtin-trust-anchors=trusted, RouterOS 7.19+; в новых версиях
 #  параметр может называться builtin-trust-store: /certificate/settings/print) либо загрузите файл
@@ -22,7 +22,7 @@
 #                                    настройки (после перезагрузки образ скачивается снова сам).
 #                                    По умолчанию auto: где контейнер стоит сейчас, иначе первый диск
 #                                    не tmpfs со 100 МиБ свободного места, иначе встроенная память
-#    :global AWG31TAR "awg31-0.17.0-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
+#    :global AWG31TAR "awg31-0.18.0-linux-amd64.tar"   офлайн или если ghcr.io недоступен: свой .tar,
 #                                    уже лежащий на роутере (скачайте его на компьютере со страницы
 #                                    релиза и загрузите в Files; сам роутер файлы релиза GitHub скачать
 #                                    не может: /tool/fetch не принимает ответ github.com)
@@ -124,12 +124,12 @@
 :if ([:typeof $AWG31TAR] = "str") do={ :set tarfile $AWG31TAR }
 :if ([:typeof $AWG31DATADIR] = "str") do={ :set datadir $AWG31DATADIR }
 # Версия образа и архивов релиза (скрипт и образ всегда одной версии; проверяется в CI).
-:local ver "0.17.0"
+:local ver "0.18.0"
 # Образ в реестре (многоархитектурный: RouterOS берёт arm64, arm или amd64 сам).
 # Другой образ (своё зеркало реестра, другая версия) задаётся :global AWG31IMAGE "<имя:тег>".
 # Если ваша версия не принимает реестр в имени, задайте
 # /container/config/set registry-url=https://ghcr.io и укажите имя без ghcr.io/.
-:local image "ghcr.io/stepm65/awg31-docker:0.17.0"
+:local image "ghcr.io/stepm65/awg31-docker:0.18.0"
 :global AWG31IMAGE
 :if ([:typeof $AWG31IMAGE] = "str") do={ :if ([:len $AWG31IMAGE] > 0) do={ :set image $AWG31IMAGE } }
 # Привилегированный режим (RouterOS 7.24+, privileged=yes): контейнер управляет своей сетью
@@ -801,7 +801,7 @@
       # Сертификат контейнера самоподписанный, поэтому скрипт проверяем по содержимому: сумма записана
       # здесь, в файле с GitHub. Команда лежит в строке: старая RouterOS не разобрала бы весь блок.
       # После правки router-setup.rsc: scripts/router_setup_sum.py --write
-      :local rsum "f03cfae90aebe5d0451d982117aee7602737e139883dc50b715a57846032ba49c7ccfd282f4f4a59e4e794782deae2611069570790e8a412133a96b8586b96e7"
+      :local rsum "bc05348effbe625f81f959a8f6ce08fede89367c7c80721bd96634d9b2398b7e8286feecdfb9f6f447fbe08fddc1f3b9fade533160049af50448513e58be81e2"
       :local sum ""
       :do {
         :local hash [:parse ":return [:convert \$1 transform=sha512 to=hex]"]

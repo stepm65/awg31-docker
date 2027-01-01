@@ -736,7 +736,7 @@ select.cell-input,.inline-field select{width:auto}
 .tbl-form td{padding-top:8px;padding-bottom:8px}.extra-table td:nth-child(2){width:130px}.extra-table td:nth-child(3){width:140px}
 .dns-table td:last-child{width:120px}.dns-table td{vertical-align:middle}@media (max-width:640px){.dns-table{min-width:0;display:block}.dns-table thead{display:none}.dns-table tbody{display:block}.dns-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line-soft)}.dns-table td{display:block;padding:0!important;border:0}.dns-table td:last-child{width:auto;grid-column:2;grid-row:1/span 2}}
 .dns-fp{display:block;margin-top:4px;overflow-wrap:anywhere}.dns-cert{color:var(--on-surface-var);font-size:13px;text-align:right}.row-l .hint .mono{overflow-wrap:anywhere}
-.dev-table td:first-child{width:200px}.dev-kind-sel{height:40px;min-height:40px}.dev-kind-sel select{border:0!important;background-color:transparent!important}
+.dev-table td:first-child{width:180px}.dev-kind-sel{height:40px;min-height:40px}.dev-kind-sel select{border:0!important;background-color:transparent!important}.dev-table .dev-kind-sel{gap:6px}.dev-table .dev-kind-sel select{width:auto!important;padding:0 26px 0 2px!important;background-position:right 6px center!important}
 .sub-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:16px 0 12px;border-top:1px solid var(--line-soft)}
 .empty{padding:38px 20px;gap:8px}.empty p{max-width:54ch;font-size:13px;color:var(--on-surface-var)}.empty :is(.btn,.actions){margin-top:8px}
 /* раскрывающаяся часть: редкие настройки */
@@ -944,9 +944,9 @@ table:has(td:last-child :is(.row-actions,.btn,.icon-btn)) th:last-child{text-ali
 /* расход, расписание, группы, срок режима, подсказки */
 .b-down{fill:var(--primary)}.b-up{fill:var(--blue)}.grp-picks{grid-template-columns:repeat(3,minmax(0,1fr))}.us-table .sp-bar{min-width:200px}
 .sh-time{display:inline-flex;gap:8px;align-items:center}.tbl-form .sh-time input{width:84px!important;min-width:84px;text-align:center}.sh-table td:first-child select{min-width:170px}.sh-table td:nth-child(3) select{min-width:240px}.sh-table td:nth-child(2){width:1%}
-.dev-table .dev-mode{width:250px}.dev-until{max-width:250px}.dev-table td:nth-child(2) input{min-width:215px}
+.dev-table .dev-mode{width:246px}.dev-table td:nth-child(3){width:182px}.dev-until{max-width:250px}.dev-table td:nth-child(2) input{min-width:215px}
 .dev-until{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px}.dev-until .btn{margin-left:auto}.dev-mode .dev-term{margin-top:8px}
-@media(min-width:761px) and (max-width:1100px){ /* планшет: режим — второй строкой, имя и адрес целиком */
+@media(min-width:761px) and (max-width:1299px){ /* планшет: режим — второй строкой, имя и адрес целиком */
   .dev-table,.dev-table tbody{display:block;min-width:0!important}.dev-table thead{display:none}
   .dev-table tr{display:grid;grid-template-columns:170px minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px 14px;padding:14px 24px;border-top:1px solid var(--line-soft);align-items:center}
   .dev-table td{display:block;width:auto!important;min-width:0;padding:0!important;border:0!important}

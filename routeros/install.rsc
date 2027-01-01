@@ -2,7 +2,7 @@
 #  install.rsc — установка awg31 с меню: все настройки видны сразу, любую можно поменять.
 #  arm64, arm (ARMv7) и x86_64 (CHR), RouterOS 7.20+.
 #
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.18.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 #
 #  Enter — установить с тем, что показано; номер — поменять строку. Повторный запуск предлагает
 #  обновить, изменить настройки или удалить.
@@ -19,7 +19,7 @@
 #  RouterOS не разбирает весь блок. Поэтому здесь они встречаются только внутри :parse.
 # ============================================================================
 {
-:local ver "0.17.0"
+:local ver "0.18.0"
 :local src ("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/")
 :global AWG31SRC
 :if ([:typeof $AWG31SRC] = "str") do={ :if ([:len $AWG31SRC] > 0) do={ :set src $AWG31SRC } }
@@ -699,6 +699,7 @@
       :local t ("/ip/firewall/mangle/" . $w . " [find comment~\"^" . $2 . "\"]\r\n")
       :set t ($t . ":do { /ipv6/firewall/mangle/" . $w . " [find comment~\"^" . $2 . "\"] } on-error={}\r\n")
       :set t ($t . ":do { /routing/rule/" . $w . " [find comment=\"awg31_bgp\"] } on-error={}\r\n")
+      :set t ($t . ":do { /ip/firewall/filter/" . $w . " [find comment=\"" . $2 . "bgp_stop\"] } on-error={}\r\n")
       :set t ($t . ":do { /ip/dns/static/" . $w . " [find comment~\"^awg31\"] } on-error={}\r\n")
       :if ($3) do={ :set t ($t . ":do { /interface/list/member/" . $w . " [find list=\"WAN\" comment=\"awg31: default route interface\"] } on-error={}\r\n") }
       :return $t

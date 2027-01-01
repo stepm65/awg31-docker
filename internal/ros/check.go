@@ -510,6 +510,10 @@ func (x *inspect) run(ctx context.Context) error {
 
 	good = x.rules(nat, nrows, []rule{{name: "nat", want: Row{"src-address": x.ip, "chain": "srcnat", "action": "masquerade", "out-interface-list": "WAN"}}}, false)
 	fw := []rule{{name: "no_wan", want: Row{"dst-address": x.ip, "chain": "forward", "action": "drop", "connection-state": "new", "in-interface-list": "WAN"}}}
+	if list := x.r.AddressList; x.r.Mode == store.RouterBGP {
+		fw = append(fw, rule{name: "bgp_stop", want: Row{"src-address": "!" + x.ip, "chain": "forward", "action": "drop", "out-interface-list": "WAN",
+			"dst-address-list": list + bgpSuffix, "src-address-list": "!" + list + directSuffix}})
+	}
 	if x.vif != "" {
 		fw = append(fw, rule{name: "icmp", want: Row{"in-interface": x.vif, "chain": "input", "action": "accept", "protocol": "icmp"}},
 			rule{name: "out", want: Row{"in-interface": x.vif, "chain": "forward", "action": "accept", "out-interface-list": "WAN"}},

@@ -15,6 +15,9 @@
 #   - hold и direct: что делать, пока VPN не работает. По умолчанию трафик из правил блокируется. Кого
 #     пускать напрямую, выбирают в консоли: контейнер заполняет списки «awg31-direct» (пускать) и «awg31-hold»
 #     (всё равно блокировать), а правило direct включает Netwatch, только пока нет живого туннеля;
+#   - bgp_stop: в режиме BGP маршруты остановленного контейнера пропадают. Контейнер держит копию списка
+#     («awg31-bgp»), и правило не выпускает эти адреса в WAN мимо него, кроме тех, кого можно пускать
+#     напрямую («awg31-direct»). В других режимах список пуст и правило ничего не ловит;
 #   - fasttrack не перехватывает помеченные соединения;
 #   - srcnat для самого контейнера, разрешение ему выхода в интернет (правила awg31_icmp и
 #     awg31_out только для его veth) и запрет новых соединений к нему с WAN;
@@ -370,6 +373,21 @@
   :put "+ new connections from WAN to the container are blocked (console and probe from LAN only)"
 } else={
   /ip/firewall/filter/set [find comment=($pfx . "no_wan")] dst-address=$ip
+}
+
+# Режим BGP: адреса из списка контейнера не уходят в WAN мимо него (см. начало файла). Контейнер узнаём по
+# адресу, а не по veth: правило с veth остановленного контейнера RouterOS считает недействительным
+:if ([:len [/ip/firewall/filter/find comment=($pfx . "bgp_stop")]] = 0) do={
+  :local first [/ip/firewall/filter/find]
+  :if ([:len $first] > 0) do={
+    /ip/firewall/filter/add chain=forward action=drop src-address=("!" . $ip) out-interface-list=WAN dst-address-list=($alist . "-bgp") \
+      src-address-list=("!" . $alist . "-direct") comment=($pfx . "bgp_stop") place-before=[:pick $first 0]
+  } else={
+    /ip/firewall/filter/add chain=forward action=drop src-address=("!" . $ip) out-interface-list=WAN dst-address-list=($alist . "-bgp") \
+      src-address-list=("!" . $alist . "-direct") comment=($pfx . "bgp_stop")
+  }
+} else={
+  /ip/firewall/filter/set [find comment=($pfx . "bgp_stop")] src-address=("!" . $ip) dst-address-list=($alist . "-bgp") src-address-list=("!" . $alist . "-direct")
 }
 
 # --- 5a. Режим сервера (выключено): входящий UDP 51821 с WAN -> контейнер:51820 ---

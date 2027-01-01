@@ -1,7 +1,7 @@
 # ============================================================================
 #  check.rsc — проверка установки awg31 на роутере. Только читает настройки, ничего не меняет.
 #
-#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
+#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.18.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
 #
 #  Строки: [ OK ] всё хорошо, [FAIL] не работает (справа — что сделать), [WARN] стоит посмотреть,
 #  [ -- ] сведения, [ ?? ] роутер не ответил на вопрос (другая версия RouterOS).
@@ -44,8 +44,8 @@
 :global AWG31HOMEDNS
 :local home "off"
 :if ([:typeof $AWG31HOMEDNS] = "str") do={ :if ($AWG31HOMEDNS = "router") do={ :set home "router" } }
-:local ver "0.17.0"
-:local image "ghcr.io/stepm65/awg31-docker:0.17.0"
+:local ver "0.18.0"
+:local image "ghcr.io/stepm65/awg31-docker:0.18.0"
 :local fail 0
 :local warn 0
 :local skip 0
@@ -245,7 +245,7 @@
 :do {
   :local missing ""
   :if ([:len [/ip/firewall/nat/find where comment=($pfx . "nat") and !disabled]] = 0) do={ :set missing ($missing . " nat") }
-  :foreach c in={"icmp"; "out"; "api"; "no_wan"} do={
+  :foreach c in={"icmp"; "out"; "api"; "bgp_stop"; "no_wan"} do={
     :if ([:len [/ip/firewall/filter/find where comment=($pfx . $c) and !disabled]] = 0) do={ :set missing ($missing . " " . $c) }
   }
   :if ([:len $missing] > 0) do={
@@ -261,7 +261,7 @@
     :set fail ($fail + 1)
   } else={ :put "[ OK ]  list awg31-local" }
   :local n [:len [/ip/firewall/address-list/find list=$alist]]
-  :put ("[ -- ]  addresses: " . $alist . " " . $n . ", " . $alist . "-dev " . [:len [/ip/firewall/address-list/find list=($alist . "-dev")]] . ", " . $alist . "-all " . [:len [/ip/firewall/address-list/find list=($alist . "-all")]])
+  :put ("[ -- ]  addresses: " . $alist . " " . $n . ", " . $alist . "-dev " . [:len [/ip/firewall/address-list/find list=($alist . "-dev")]] . ", " . $alist . "-all " . [:len [/ip/firewall/address-list/find list=($alist . "-all")]] . ", " . $alist . "-bgp " . [:len [/ip/firewall/address-list/find list=($alist . "-bgp")]])
 } on-error={ :put "[ ?? ]  address lists"; :set skip ($skip + 1) }
 
 # --- Связь консоли с роутером (REST API) ---
