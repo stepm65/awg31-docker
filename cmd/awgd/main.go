@@ -339,7 +339,7 @@ func run() error {
 	tm.OnChange(pol.Invalidate) // PROXY@туннель зависит от того, какие туннели подняты, а ядро убирает маршруты исчезнувшего интерфейса
 	tm.OnChange(grp.TunnelsChanged)
 	grp.OnChange(pol.MarkDirty)
-	rosMgr := &ros.Manager{Store: st, Policy: pol, Tunnels: tm, Runner: runner, Logf: logf, Name: inst.Name}
+	rosMgr := &ros.Manager{Store: st, Policy: pol, Tunnels: tm, Runner: runner, Logf: logf, Name: inst.Name, Install: inst}
 	if oldList != "" {
 		rosMgr.Replaces(oldList)
 	}
@@ -369,7 +369,7 @@ func run() error {
 	mon := &monitor.Monitor{Store: st, Policy: pol, Tunnels: tm, Runner: runner, Logf: logf,
 		Ifaces: func() []string { n, _ := st.ListProfiles(); return n }}
 
-	meter := &usage.Meter{Store: st, Runner: runner, Dir: filepath.Join(dataDir, "usage"), IPv6: topts.IPv6, Tunnels: mon.Ifaces, Logf: logf}
+	meter := &usage.Meter{Store: st, Runner: runner, Dir: filepath.Join(dataDir, "usage"), IPv6: topts.IPv6, Tunnels: mon.Ifaces, Rules: mon.RuleBytes, Logf: logf}
 	if gateway {
 		meter.Lan = topts.LanIface
 	}
@@ -378,6 +378,14 @@ func run() error {
 		nt.Notify(notify.Event{Type: notify.NewVersion, From: version.Version, To: v})
 	}}
 
+	openAccess := strings.EqualFold(strings.TrimSpace(env("AWG_UI_ALLOW", "")), "any")
+	if a := st.Snapshot().Access; a != nil && a.On {
+		if openAccess {
+			logf("WebUI: AWG_UI_ALLOW=any, the list of allowed addresses is ignored")
+		} else {
+			logf("WebUI opens only from: %s. If you lost access, set AWG_UI_ALLOW=any for the container and restart it", strings.Join(a.Addrs, ", "))
+		}
+	}
 	srv := web.New(web.Config{
 		Update: upd,
 		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv), DNS: dnsSrv, BGP: feeds, Usage: meter,
@@ -389,6 +397,7 @@ func run() error {
 		TLS:            tlsMode != "off",
 		TrustedProxies: proxies,
 		AllowHTTPSubs:  subs.AllowHTTP,
+		OpenAccess:     openAccess,
 		Logf:           logf,
 	})
 
@@ -445,7 +454,7 @@ func run() error {
 		maxHS, _ := strconv.Atoi(env("HEALTH_MAX_HANDSHAKE_SEC", "0"))
 		healthSrv = &http.Server{
 			Addr:              addr,
-			Handler:           web.HealthHandler(tm, time.Duration(maxHS)*time.Second),
+			Handler:           web.HealthHandler(tm, time.Duration(maxHS)*time.Second, fo.Dead),
 			ReadHeaderTimeout: 5 * time.Second,
 			WriteTimeout:      10 * time.Second,
 		}

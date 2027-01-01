@@ -22,6 +22,11 @@ func (s *Server) routerView(req *http.Request) map[string]any {
 	st := s.cfg.Store.Snapshot()
 	r := st.RouterSettings()
 	v := map[string]any{"settings": routerSettingsView{Router: r, PassSet: r.Pass != ""}, "undo": !st.NoUndo, "install": s.cfg.Install}
+	down := store.VPNDown{Except: []string{}}
+	if st.VPNDown != nil {
+		down.Direct, down.Except = st.VPNDown.Direct, append(down.Except, st.VPNDown.Except...)
+	}
+	v["down"] = map[string]any{"direct": down.Direct, "except": down.Except}
 	if s.cfg.Router != nil {
 		v["status"] = s.cfg.Router.Status()
 		if ip := s.cfg.Router.RouterIP(req.Context()); ip.IsValid() {

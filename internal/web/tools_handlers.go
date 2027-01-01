@@ -236,6 +236,7 @@ func (s *Server) restore(ctx context.Context, b backupFile) error {
 		user, hash, seen, pause, here := st.User, st.PassHash, st.LoginSeen, st.Pause, *st
 		*st = b.State
 		st.User, st.PassHash, st.LoginSeen, st.Pause = user, hash, seen, pause
+		st.Access = here.Access // в копии адреса другой сети: с ними консоль закрылась бы от всех
 		st.AdoptInstall(here)
 		if st.Policy != nil { // копия могла быть снята до 0.9.18: теги без имени источника
 			st.Policy.Rules = geo.NameTags(st.Policy.Rules, st.Policy.GeoSiteURL, st.Policy.GeoIPURL)

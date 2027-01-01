@@ -103,7 +103,17 @@ class Router(BaseHTTPRequestHandler):
         if path.endswith("/print"):
             q = [x.split("=", 1) for x in body.get(".query", [])]
             return self.reply(200, [r for r in list(Router.tables.get(path[:-6], {}).values()) if all(r.get(k) == v for k, v in q)])
+        if path.endswith("/move"):
+            t = Router.tables[path[:-5]]
+            row = t.pop(body["numbers"])
+            Router.tables[path[:-5]] = {k: v for i, x in t.items() for k, v in (([(row[".id"], row)] if i == body["destination"] else []) + [(i, x)])}
+            return self.reply(200, [])
+        if self.command == "PATCH":
+            table, _, rid = path.rpartition("/")
+            Router.tables[table][rid].update(body)
+            return self.reply(200, {})
         if self.command == "PUT":
+            body.pop("place-before", None)
             Router.n += 1
             body[".id"] = "*%X" % Router.n
             Router.tables.setdefault(path, {})[body[".id"]] = body
@@ -114,6 +124,31 @@ class Router(BaseHTTPRequestHandler):
         return self.reply(200, {})
 
     do_GET = do_PUT = do_POST = do_DELETE = do_PATCH = handle_rest
+
+
+def broken_router():
+    """Правила из router-setup.rsc, с которыми что-то случилось: одно выключено, маршрута нет, чужие мешают."""
+    def put(path, *rows):
+        for row in rows:
+            Router.n += 1
+            row[".id"] = "*%X" % Router.n
+            Router.tables.setdefault(path, {})[row[".id"]] = row
+
+    def rule(name, **kw):
+        return {"comment": name, "chain": "prerouting", **{k.replace("_", "-"): v for k, v in kw.items()}}
+    mark = dict(action="mark-connection", new_connection_mark="awg31")
+    route = dict(action="mark-routing", connection_mark="awg31", new_routing_mark="awg31")
+    put("/ip/firewall/mangle", rule("Рабочий VPN: почта и телефония", action="accept"), rule("awg31_accept_veth", action="accept", in_interface="veth-awg31"), rule("awg31_accept_container", action="accept", src_address="192.168.253.2"),
+        rule("awg31_mark_conn", dst_address_list="awg31", disabled="true", **mark), rule("awg31_mark_dev", src_address_list="awg31-dev", **mark), rule("awg31_mark_all", src_address_list="awg31-all", in_interface_list="LAN", **mark),
+        rule("awg31_back", action="accept", connection_mark="awg31", in_interface_list="WAN"), rule("awg31_hold", src_address_list="awg31-hold", **route), rule("awg31_direct", action="accept", connection_mark="awg31", src_address_list="awg31-direct", disabled="true"), rule("awg31_route", **route))
+    put("/ip/firewall/nat", rule("awg31_nat", src_address="192.168.253.2"))
+    put("/ip/firewall/filter", rule("awg31_no_wan", dst_address="192.168.253.2"), rule("awg31_icmp", in_interface="veth-awg31"), rule("awg31_out", in_interface="veth-awg31"), rule("awg31_api", in_interface="veth-awg31", src_address="192.168.253.2"),
+        rule("defconf: fasttrack", action="fasttrack-connection"))
+    put("/ip/route", rule("awg31_default", gateway="192.168.253.2"))
+    put("/tool/netwatch", rule("awg31_direct", status="up"))
+    put("/interface/veth", {"name": "veth-awg31", "address": "192.168.253.2/30"})
+    put("/interface/list/member", {"list": "WAN", "interface": "ether1"}, {"list": "LAN", "interface": "bridge"})
+    put("/ip/firewall/address-list", *({"list": "awg31-local", "address": a} for a in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16", "224.0.0.0/4", "127.0.0.0/8")))
 
 
 def start_router(tmp):
@@ -468,6 +503,99 @@ def undo_switch(page, check):
     page.wait_for_selector("#copies")
 
 
+def clean(text):
+    return not any(x in text for x in ("undefined", "{", "NaN", "ck_", "ckH_"))
+
+
+def size_of(page):
+    return page.evaluate("(d => [d.offsetWidth, d.scrollWidth - d.clientWidth])(document.querySelector('dialog[open]'))")
+
+
+def router_state(page, check, where, width):
+    """Проверка роутера и поведение без VPN: строки, окна команды, исправления и исключения."""
+    page.click("#ck-run")
+    page.wait_for_selector("#ck-fix")
+    text = page.inner_text("#ros-check")
+    expect(clean(text) and page.locator("#ros-check li.is-bad").count() == 2 and page.locator("#ros-check li.is-warn").count() == 2, "проверка роутера: " + text)
+    page.select_option("#dn-mode", "direct")
+    for _ in range(2):
+        page.click("#dn-add")
+        page.wait_for_selector("dialog[open] #dn-dev")
+        check.look(page, where + " исключение", width)
+        page.click("dialog[open] .btn-primary")
+    expect(page.locator("#ros-down li").count() == 2 and clean(page.inner_text("#ros-down")), "исключения: " + page.inner_text("#ros-down"))
+    check.look(page, where + " проверка", width)
+    for button, name in (("#ros-check li button", "команда"), ("#ck-fix", "исправить")):
+        page.click(button)
+        page.wait_for_selector("dialog[open]")
+        text, size = page.inner_text("dialog[open]"), size_of(page)
+        expect(clean(text) and size[0] <= 560 and size[1] <= 0, f"окно «{name}»: {size} {text}")
+        check.look(page, where + " " + name, width)
+        page.click("dialog[open] .btn-secondary")
+
+
+def router_fix(page, check):
+    """Исправление меняет только наши правила; поведение без VPN сохраняется и доходит до роутера."""
+    page.evaluate("location.hash = '/router/state'")
+    page.click("#ck-run")
+    page.click("#ck-fix")
+    page.click("dialog[open] .btn-primary")
+    until(page, "!S.busy && S.rck && S.rck.fixed === 2 && !document.querySelector('#ck-fix')")
+    by = {x["comment"]: x for x in Router.tables["/ip/firewall/mangle"].values()}
+    expect(by["awg31_mark_conn"]["disabled"] == "no" and by["awg31_direct"]["disabled"] == "true" and "disabled" not in by["Рабочий VPN: почта и телефония"], f"после исправления: {by}")
+    expect(any(x["comment"] == "awg31_bh" for x in Router.tables["/ip/route"].values()), "маршрут не вернулся")
+    expect(any("connection-mark" not in x for x in Router.tables["/ip/firewall/filter"].values() if x["comment"] == "defconf: fasttrack"), "чужое правило изменилось")
+    page.select_option("#dn-mode", "direct")
+    page.click("#dn-save")
+    until(page, "!S.busy && S.ros.down.direct")
+    lists = lambda: sorted(x["address"] for x in Router.tables["/ip/firewall/address-list"].values() if x["list"] == "awg31-direct")
+    for _ in range(150):
+        if len(lists()) == 2:
+            break
+        time.sleep(0.2)
+    expect(lists() == ["0.0.0.0/1", "128.0.0.0/1"], f"список «напрямую»: {lists()}")
+
+
+def access_form(page, check, where, width):
+    page.click("#ac-on")
+    page.fill("#ac-new", "192.168.88.0/24")
+    page.press("#ac-new", "Enter")
+    page.fill("#ac-new", "192.168.90.15")
+    page.click("#acc-panel .form-actions .btn-secondary")
+    text = page.inner_text("#acc-panel")
+    expect(page.locator("#acc-panel li").count() == 3 and "key=AWG_UI_ALLOW value=any" in text and clean(text), "доступ: " + text)
+    check.look(page, where + " список адресов", width)
+
+
+def access_save(page, check):
+    page.evaluate("location.hash = '/access'")
+    page.wait_for_selector("#ac-on")
+    page.click("#ac-on")
+    page.fill("#ac-new", "192.168.88.0/24")
+    page.click("#ac-save")
+    until(page, "!S.busy && S.acc.on && S.acc.addrs.join() === '127.0.0.1,192.168.88.0/24' && document.querySelectorAll('#acc-panel li').length === 2")
+    page.click("#ac-on")
+    page.click("#ac-save")
+    until(page, "!S.busy && !S.acc.on && !document.querySelector('#acc-panel li')")
+
+
+def rule_use(route):
+    """Расход правил: у первого много, у второго за 30 дней ничего."""
+    rows = [{"name": "Телевизор в гостиной", "kind": "tv", "bytes": 9.8e9}, {"name": "", "bytes": 2.6e9}]
+    use = lambda n, days: {"today": n // 20, "week": n // 4, "month": n, "days": days, "devices": rows if n else []}
+    route.fulfill(json={"ok": True, "rules": {str(i): use(12_400_000_000 if i < 6 else 0, 30) for i in range(1, 60)}})
+
+
+def rule_usage(page, check, where, width):
+    page.wait_for_selector(".rt-use")
+    page.click(".rt-use")
+    page.wait_for_selector("dialog[open]")
+    text, size = page.inner_text("dialog[open]"), size_of(page)
+    expect(clean(text) and size[0] <= 560 and size[1] <= 0, f"расход правила: {size} {text}")
+    check.look(page, where + " расход правила", width)
+    page.click("dialog[open] .btn-secondary")
+
+
 def transfer_file(tmp):
     """Файл с другого роутера: туннеля, устройства и источника из его правил здесь нет, у BGP-сервера был пароль."""
     rules = "#@ YouTube | youtube\nPROXY@LV geosite:iplist:youtube\n\n#@ TV\nPROXY tv.example src=@d7\n\nPROXY geosite:mine:x\n"
@@ -706,6 +834,7 @@ def main():
     check, count = Checker(a.shots), 0
     try:
         router_port = start_router(tmp)
+        broken_router()
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
             first = browser.new_context(viewport={"width": 1300, "height": 900}, locale="ru-RU")
@@ -730,6 +859,7 @@ def main():
                 page = cx.new_page()
                 check.watch(page)
                 page.route("**/api/policy", stable_lists)
+                page.route("**/api/usage/rules", rule_use)
                 page.route("**/api/traffic?*", lambda x: x.fulfill(json=USAGE))
                 page.goto(f"http://127.0.0.1:{stand.port}/")
                 page.wait_for_selector(".sidebar")
@@ -739,6 +869,12 @@ def main():
                     page.wait_for_timeout(700)
                     where = f"{width} {lang} {theme} {path}"
                     check.look(page, where, width)
+                    if path == "/router/state":
+                        router_state(page, check, where, width)
+                    if path == "/policy":
+                        rule_usage(page, check, where, width)
+                    if path == "/access":
+                        access_form(page, check, where, width)
                     if path == "/start":
                         wizard_again(page, check, where, width)
                     if path == "/backup":
@@ -761,6 +897,8 @@ def main():
             check.watch(page)
             page.goto(f"http://127.0.0.1:{stand.port}/")
             page.wait_for_selector(".sidebar")
+            router_fix(page, check)
+            access_save(page, check)
             wizard_all(page, check)
             browser.close()
     finally:

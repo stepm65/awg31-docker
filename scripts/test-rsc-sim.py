@@ -50,7 +50,7 @@ def test_enter_enter():
     e = env(r)
     eq((e["CACHE_DIR"], e["AWG_ENABLE_IPV6"], e["TZ"], e["TZ_OFFSET"], e["UI_LISTEN"], e["GOMEMLIMIT"]), ("/cache", "on", "Asia/Novosibirsk", "25200", ":8443", "64MiB"))
     eq(sorted((m["src"], m["dst"]) for m in r.t["/container/mounts"]), [("awg31/data", "/data"), ("awg31ram/cache", "/cache")])
-    eq([x["comment"] for x in r.t["/ip/firewall/mangle"]], ["awg31_accept_veth", "awg31_accept_container", "awg31_mark_conn", "awg31_mark_dev", "awg31_mark_all", "awg31_route", "mine"])
+    eq([x["comment"] for x in r.t["/ip/firewall/mangle"]], ["awg31_accept_veth", "awg31_accept_container", "awg31_mark_conn", "awg31_mark_dev", "awg31_mark_all", "awg31_back", "awg31_hold", "awg31_direct", "awg31_route", "mine"])
     for k, iface in (("dev", None), ("all", "LAN")):  # источники: устройства и вся сеть
         m = r.rows("/ip/firewall/mangle", comment="awg31_mark_" + k)[0]
         eq((m["src-address-list"], m["dst-address-list"], m.get("in-interface-list"), m["new-connection-mark"]), ("awg31-" + k, "!awg31-local", iface, "awg31"))
@@ -569,7 +569,8 @@ def test_plan_quit():
 
 
 def off(r):
-    return [text(x["comment"]) for m in ("/ip/firewall/mangle", "/ipv6/firewall/mangle") for x in r.t[m] if norm(x.get("disabled", False)) == "yes"]
+    """Выключенные правила; «direct» выключено и при работающем VPN, его включает Netwatch."""
+    return [text(x["comment"]) for m in ("/ip/firewall/mangle", "/ipv6/firewall/mangle") for x in r.t[m] if norm(x.get("disabled", False)) == "yes" and not text(x["comment"]).endswith("direct")]
 
 
 def undo_objects(r):
@@ -594,7 +595,7 @@ def test_undo():
     r.keep = "n"
     r.add("/ip/dns/static", {"name": "a.b", "type": "FWD", "comment": "awg31 dns"})
     r.run(RUN["install"], ["1", ""])
-    eq(len(off(r)), 10, "n")
+    eq(len(off(r)), 12, "n")
     eq((norm(r.t["/ip/dns/static"][0]["disabled"]), norm(r.rows("/ip/firewall/mangle", comment="mine")[0].get("disabled", False)), r.t["/container"][0]["state"]), ("yes", "no", "running"))
     assert any("are turned off. Traffic" in x["message"] for x in r.t["/log"])
     assert "awg31-rules-on" in r.run(RUN["check"])
@@ -623,7 +624,7 @@ def test_own_names():
     r.run(RUN["install"], NAMES + ["8", "2", "", ""])
     e = env(r)
     eq((e["ROUTER_CONTAINER"], e["ROUTER_LIST"], e["ROUTER_PREFIX"], e["ROUTER_TABLE"]), ("vpn", "vpn-sites", "AWG: ", "tunnel"))
-    eq(len(off(r)), 10, "n")
+    eq(len(off(r)), 12, "n")
     assert all(x.startswith("AWG: ") for x in off(r))
     out = "\n".join(r.out)
     assert 'the rules "AWG: ..." are turned off' in out and "rules of awg31" not in out, out
@@ -682,6 +683,51 @@ def test_undo_wan_and_dns():
     eq((norm(m["disabled"]), off(r)), ("no", []))
     r.vpn(True)
     eq({x[1] for x in dns_rules(r)}, {"no"})
+
+
+def test_direct_without_vpn():
+    """Правило «напрямую» включает Netwatch, пока нет туннеля; после автоотмены оно само не остаётся включённым."""
+    for own in ([], NAMES):
+        r = router()
+        r.run(RUN["install"], own + ["", ""])
+        pfx, lst, tbl = ("AWG: ", "vpn-sites", "tunnel") if own else ("awg31_", "awg31", "awg31")
+        rule = lambda: norm(r.rows("/ip/firewall/mangle", comment=pfx + "direct")[0].get("disabled", False))
+        fwd = lambda: [norm(x.get("disabled", False)) for x in r.t["/ip/dns/static"]]
+        conns = lambda: [x["connection-mark"] for x in r.t["/ip/firewall/connection"]]
+        eq(rule(), "yes", "сразу после установки")
+        r.add("/ip/dns/static", {"name": "a.b", "type": "FWD", "comment": "awg31 dns"})
+        r.add("/ip/dns/static", {"name": "my.lan", "type": "FWD", "comment": "mine"})
+        for k in (tbl, "other"):
+            r.add("/ip/firewall/connection", {"connection-mark": k})
+        r.vpn(False)
+        eq((rule(), fwd(), conns()), ("no", ["no", "no"], [tbl, "other"]), "список пуст: ничего не меняется")
+        r.vpn(True)
+        add = lambda k, a: r.add("/ip/firewall/address-list", {"list": lst + k, "address": a, "comment": "awg31 direct"})
+        add("-direct", "192.168.88.20")
+        r.vpn(False)
+        eq((rule(), fwd(), conns()), ("no", ["no", "no"], ["other"]), "одно устройство")
+        r.vpn(True)
+        eq(rule(), "yes", "VPN вернулся")
+        add("-direct", "0.0.0.0/1")
+        add("-direct", "128.0.0.0/1")
+        r.vpn(False)
+        eq(fwd(), ["yes", "no"], "напрямую все: имена узнаёт роутер")
+        r.vpn(True)
+        eq(fwd(), ["no", "no"])
+        add("-hold", "192.168.88.30")
+        r.vpn(False)
+        eq(fwd(), ["no", "no"], "кого-то надо блокировать")
+        r.vpn(True)
+        # автоотмена и обратно: правило «напрямую» не остаётся включённым
+        r.keep = "n"
+        r.run(RUN["install"], ["1", ""])
+        r.run("/system/script/run awg31-rules-on")
+        eq((rule(), off(r)), ("yes", []), "awg31-rules-on")
+        r.keep = "y"
+        r.run(RUN["install"], ["1", ""])
+        eq((r.plan["nadd"], r.plan["nchange"], len(r.rows("/tool/netwatch", comment=pfx + "direct"))), (1, 0, 1), "обновление")
+        r.run(RUN["install"], ["3", "y", "2", "DELETE"])
+        eq((r.rows("/tool/netwatch"), [x["list"] for x in r.t["/ip/firewall/address-list"] if x["list"].startswith(lst)]), ([], []), "удаление")
 
 
 def test_undo_off_and_failed():

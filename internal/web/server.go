@@ -64,6 +64,9 @@ type Config struct {
 	TLS bool
 	// TrustedProxies — прокси, чьему заголовку X-Forwarded-For можно верить.
 	TrustedProxies []netip.Prefix
+	// OpenAccess — ограничение по адресам не действует (AWG_UI_ALLOW=any): путь назад для того, кто закрыл
+	// консоль самому себе.
+	OpenAccess bool
 	// AllowHTTPSubs разрешает http:// в URL подписок (по умолчанию запрещено).
 	AllowHTTPSubs bool
 	// DNSEnabled — DNS-форвардер включён в настройках; работает ли он, знает DNS.BindError.
@@ -207,6 +210,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/router", s.requireAuth(s.handleGetRouter))
 	mux.HandleFunc("PUT /api/router", s.requireAuth(s.handlePutRouter))
 	mux.HandleFunc("PUT /api/router/undo", s.requireAuth(s.handlePutUndo))
+	mux.HandleFunc("PUT /api/router/down", s.requireAuth(s.handlePutDown))
+	mux.HandleFunc("POST /api/router/check", s.requireAuth(s.handleCheckRouter))
+	mux.HandleFunc("POST /api/router/fix", s.requireAuth(s.handleFixRouter))
+	mux.HandleFunc("GET /api/access", s.requireAuth(s.handleGetAccess))
+	mux.HandleFunc("PUT /api/access", s.requireAuth(s.handlePutAccess))
+	mux.HandleFunc("GET /api/usage/rules", s.requireAuth(s.handleRuleUsage))
 	mux.HandleFunc("POST /api/router/pin", s.requireAuth(s.handleRouterPin))
 	mux.HandleFunc("POST /api/router/test", s.requireAuth(s.handleTestRouter))
 	mux.HandleFunc("POST /api/router/sync", s.requireAuth(s.handleSyncRouter))
@@ -219,7 +228,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/failover", s.requireAuth(s.handlePutFailover))
 	mux.HandleFunc("POST /api/failover/check", s.requireAuth(s.handleCheckFailover))
 
-	return replyLanguage(s.securityHeaders(s.csrf(mux)))
+	return replyLanguage(s.allowed(s.securityHeaders(s.csrf(mux))))
 }
 
 // ---------- middleware ----------

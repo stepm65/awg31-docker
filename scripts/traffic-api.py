@@ -63,6 +63,26 @@ elif cmd == "schedule":  # строка с ближайшей минуты (не
         print(f"     часы {t:%H:%M:%S}, пояс {now['zone']}, строка {t0:%H:%M}–{t1:%H:%M}")
 elif cmd == "undo":
     api("PUT", "/api/router/undo", {"on": a[0] == "on"})
+elif cmd == "rdown":  # пока VPN не работает: block | direct и устройства-исключения; ждём, пока узнает роутер
+    api("PUT", "/api/router/down", {"direct": a[0] == "direct", "except": a[1:]})
+    api("POST", "/api/router/sync")
+elif cmd in ("check", "fix"):  # сколько ошибок и какие; fix — исправить всё предложенное
+    v = api("POST", "/api/router/check")
+    if cmd == "fix":
+        v = api("POST", "/api/router/fix", {"items": {k["id"]: k["change"] for k in v["checks"] if k.get("change")}})
+    bad = [k["id"] + " " + k["key"] for k in v["checks"] if k["state"] == "bad"]
+    print("ошибок", len(bad), "исправлено", v["fixed"], "|", "; ".join(bad), "| замечания:", "; ".join(k["key"] for k in v["checks"] if k["state"] == "warn"))
+elif cmd == "ruse":  # байт по правилам за сегодня
+    v = api("GET", "/api/usage/rules")
+    print(sum(x["today"] for x in v["rules"].values()), "байт", "считается" if v["ok"] else "не считается")
+elif cmd == "probe":  # что отвечает проба, по которой роутер судит о VPN
+    try:
+        print("проба", urllib.request.urlopen("http://192.168.253.2:8081/healthz", timeout=8).status)
+    except OSError as e:
+        print("проба", e)
+elif cmd == "access":
+    v = api("PUT", "/api/access", {"on": a[0] == "on", "addrs": []})
+    print(v["me"], v["addrs"])
 elif cmd == "list":
     print(api("GET", "/api/router")["settings"]["address_list"])
 elif cmd == "group":

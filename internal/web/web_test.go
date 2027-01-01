@@ -618,9 +618,10 @@ func TestClientIPTrustedProxies(t *testing.T) {
 func TestHealthHandler(t *testing.T) {
 	run := &fakeRunner{}
 	tm := tunnel.New(run, tunnel.Options{RunDir: t.TempDir()})
+	dead := map[string]bool{}
 	get := func(max time.Duration) (int, string) {
 		rec := httptest.NewRecorder()
-		HealthHandler(tm, max).ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+		HealthHandler(tm, max, func(n string) bool { return dead[n] }).ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
 		return rec.Code, rec.Body.String()
 	}
 	if code, body := get(0); code != 503 || body != "" {
@@ -646,6 +647,19 @@ func TestHealthHandler(t *testing.T) {
 	run.mu.Unlock()
 	if code, _ := get(time.Minute); code != 503 {
 		t.Fatalf("устаревшее рукопожатие: %d", code)
+	}
+	// сервер молчит: интерфейс поднят, но VPN не работает
+	if dead["wg0"] = true; true {
+		if code, _ := get(0); code != 503 {
+			t.Fatalf("мёртвый туннель: %d", code)
+		}
+	}
+	// второй живой: трафик идёт через него
+	if err := tm.Up(context.Background(), "wg1", goodConf()); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := get(0); code != 200 {
+		t.Fatalf("один из двух жив: %d", code)
 	}
 }
 

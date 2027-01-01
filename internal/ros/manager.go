@@ -115,7 +115,8 @@ type Manager struct {
 	Tunnels interface{ Options() tunnel.Options }
 	Runner  tunnel.Runner
 	Logf    func(format string, args ...any)
-	Name    string // имя контейнера на роутере
+	Name    string        // имя контейнера на роутере
+	Install store.Install // имена правил, таблицы и списка из установки
 	// NewClient — подменяется в тестах.
 	NewClient func(Conn) (*Client, error)
 
@@ -312,7 +313,7 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 	}
 	if prevMode == store.RouterBGP && prevConn.Pass != "" && (r.Mode != store.RouterBGP || r.AddressList != prevList) {
 		if c, err := m.NewClient(prevConn); err == nil {
-			if err := syncSources(ctx, c, prevList, nil, false); err != nil {
+			if err := syncSources(ctx, c, prevList, sources{}); err != nil {
 				return false, fmt.Errorf("очистка прежних записей: %w", err)
 			}
 		}
