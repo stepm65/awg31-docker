@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/netip"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -68,6 +70,55 @@ func (d Device) Prefix() (netip.Prefix, bool) {
 
 // ValidDeviceID проверяет идентификатор устройства.
 func ValidDeviceID(id string) bool { return reDeviceID.MatchString(id) }
+
+// lastDevice — наибольший номер, который когда-либо был у устройства: по счётчику, справочнику и исключениям.
+func (s State) lastDevice() int {
+	last := s.DevSeq
+	see := func(id string) {
+		if n, err := strconv.Atoi(strings.TrimPrefix(id, "d")); err == nil && id == "d"+strconv.Itoa(n) && n < 1<<30 {
+			last = max(last, n)
+		}
+	}
+	for _, d := range s.Devices {
+		see(d.ID)
+	}
+	if s.VPNDown != nil {
+		for _, id := range s.VPNDown.Except {
+			see(id)
+		}
+	}
+	return last
+}
+
+// NumberDevices выдаёт новым устройствам (без номера) номера, которых ещё ни у кого не было: по номеру
+// устройство помнят правила и исключения.
+func (s State) NumberDevices(in []Device) []Device {
+	out := slices.Clone(in)
+	next := State{DevSeq: s.lastDevice(), Devices: in}.lastDevice()
+	for i := range out {
+		if strings.TrimSpace(out[i].ID) == "" {
+			next++
+			out[i].ID = "d" + strconv.Itoa(next)
+		}
+	}
+	return out
+}
+
+// SetDevices заменяет справочник. Исключения удалённых устройств уходят вместе с ними.
+func (s *State) SetDevices(devs []Device) {
+	s.DevSeq = max(s.lastDevice(), State{Devices: devs}.lastDevice())
+	s.Devices = devs
+	if s.VPNDown == nil {
+		return
+	}
+	d := VPNDown{Direct: s.VPNDown.Direct}
+	for _, id := range s.VPNDown.Except {
+		if _, ok := s.DeviceByID(id); ok {
+			d.Except = append(d.Except, id)
+		}
+	}
+	s.VPNDown = &d
+}
 
 // NormalizeDevices выдаёт пустым идентификаторам свободные d1, d2, …, чистит имена и
 // типы и проверяет список целиком.

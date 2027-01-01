@@ -15,7 +15,9 @@ import (
 // Проверка роутера из консоли: правила, которые ставит router-setup.rsc, на месте, включены и стоят по
 // порядку. Исправляются только наши правила. Наше — это начало комментария из установки плюс известное
 // окончание, целиком: правило пользователя «office_printer» при начале «office_» нашим не считается.
-// Чужие правила только показываются.
+// Чужие правила только показываются. Сверяются все поля, которые задаёт установка, и лишние условия.
+// Поля, которые человек мог поменять под свою сеть (списки интерфейсов, порты), сами не возвращаются.
+// Проверяется только IPv4.
 
 // Check — одна строка проверки. Текст по коду Key собирает интерфейс.
 type Check struct {
@@ -40,12 +42,20 @@ const (
 
 var privateNets = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16", "224.0.0.0/4", "127.0.0.0/8"}
 
-// rule — наше правило: must сверяется и исправляется, add — остальное, нужное новому правилу.
+// rule — наше правило: какие поля у него должны быть.
 type rule struct {
-	name      string
-	must, add Row
-	either    map[string][]string // поле, у которого годится несколько значений
+	name   string
+	want   Row
+	either map[string][]string // поле, у которого годится несколько значений
 }
+
+// own — поля, которые человек мог поменять под свою сеть: отличие показываем, но сами не возвращаем.
+var own = []string{"in-interface-list", "out-interface-list", "connection-state", "dst-address-type", "dst-port", "distance", "blackhole"}
+
+// matchers — условия правила: лишнее сужает его так, что по остальным полям не видно.
+var matchers = []string{"src-address", "dst-address", "src-address-list", "dst-address-list", "in-interface", "out-interface", "in-interface-list", "out-interface-list",
+	"protocol", "src-port", "dst-port", "port", "connection-mark", "connection-state", "connection-nat-state", "connection-type", "packet-mark", "routing-mark", "dst-address-type",
+	"src-address-type", "src-mac-address", "layer7-protocol", "content", "tls-host", "limit", "dst-limit", "time", "blackhole"}
 
 // inspect — разбор одного роутера.
 type inspect struct {
@@ -69,27 +79,30 @@ func (x *inspect) ok(id, key string, args map[string]any) {
 
 func (x *inspect) mangleRules() []rule {
 	tbl, list := x.in.Table, x.r.AddressList
-	mark := func(name string, must Row) rule {
-		r := rule{name: name, must: must, add: Row{"chain": "prerouting", "action": "mark-connection", "connection-mark": "no-mark", "connection-state": "new",
-			"dst-address-type": "!local", "passthrough": "yes"}}
-		must["new-connection-mark"] = tbl
-		return r
+	mark := func(name, field, value string) rule {
+		q := rule{name: name, want: Row{"chain": "prerouting", "action": "mark-connection", "connection-mark": "no-mark", "connection-state": "new",
+			"dst-address-type": "!local", "passthrough": "yes", "new-connection-mark": tbl, "dst-address-list": "!" + localList}}
+		q.want[field] = value
+		return q
 	}
-	dev, all := mark("mark_dev", Row{"src-address-list": list + devSuffix}), mark("mark_all", Row{"src-address-list": list + allSuffix})
-	dev.add["dst-address-list"], all.add["dst-address-list"] = "!"+localList, "!"+localList
-	conn := mark("mark_conn", Row{"dst-address-list": list})
+	conn := mark("mark_conn", "dst-address-list", list)
 	conn.either = map[string][]string{"dst-address-list": {"!" + localList}} // режим «весь трафик» из установки
-	route := func(name string, must Row) rule {
-		must["connection-mark"], must["new-routing-mark"] = tbl, tbl
-		return rule{name: name, must: must, add: Row{"chain": "prerouting", "action": "mark-routing", "passthrough": "no"}}
+	accept := func(name string, want Row) rule {
+		want["chain"], want["action"] = "prerouting", "accept"
+		return rule{name: name, want: want}
+	}
+	route := func(name string, want Row) rule {
+		want["chain"], want["action"], want["passthrough"] = "prerouting", "mark-routing", "no"
+		want["connection-mark"], want["new-routing-mark"] = tbl, tbl
+		return rule{name: name, want: want}
 	}
 	out := []rule{
-		{name: "accept_veth", must: Row{"in-interface": x.vif}, add: Row{"chain": "prerouting", "action": "accept"}},
-		{name: "accept_container", must: Row{"src-address": x.ip}, add: Row{"chain": "prerouting", "action": "accept"}},
-		conn, dev, all,
-		{name: "back", must: Row{"connection-mark": tbl, "in-interface-list": "WAN"}, add: Row{"chain": "prerouting", "action": "accept"}},
+		accept("accept_veth", Row{"in-interface": x.vif}),
+		accept("accept_container", Row{"src-address": x.ip}),
+		conn, mark("mark_dev", "src-address-list", list+devSuffix), mark("mark_all", "src-address-list", list+allSuffix),
+		accept("back", Row{"connection-mark": tbl, "in-interface-list": "WAN"}),
 		route("hold", Row{"src-address-list": list + holdSuffix}),
-		{name: "direct", must: Row{"connection-mark": tbl, "src-address-list": list + directSuffix}, add: Row{"chain": "prerouting", "action": "accept", "disabled": "yes"}},
+		accept("direct", Row{"connection-mark": tbl, "src-address-list": list + directSuffix}),
 		route("route", Row{}),
 	}
 	if x.vif == "" {
@@ -98,41 +111,84 @@ func (x *inspect) mangleRules() []rule {
 	return out
 }
 
-// has — у правила есть поле со списком интерфейсов из установки.
-func takesIface(name string) bool { return !strings.HasPrefix(name, "accept_") && name != "back" }
-
-func same(field, got, want string) bool {
-	if field == "src-address" || field == "dst-address" || field == "to-addresses" || field == "gateway" {
-		got, want = strings.TrimSuffix(got, "/32"), strings.TrimSuffix(want, "/32")
-	}
-	return got == want
+// takesIface — у правила есть поле со списком интерфейсов из установки.
+func takesIface(name string) bool {
+	return strings.HasPrefix(name, "mark_") || name == "hold" || name == "direct" || name == "route"
 }
 
-// diff — какие поля надо вернуть.
-func (q rule) diff(row Row) Row {
-	out := Row{}
-	for k, want := range q.must {
-		if !same(k, row[k], want) && !slices.Contains(q.either[k], row[k]) {
-			out[k] = want
+// value приводит значение поля к одному виду: RouterOS отвечает «true», а принимает «yes»; у признака
+// вроде blackhole значения может не быть совсем.
+func value(row Row, field string) string {
+	v, has := row[field]
+	switch {
+	case v == "true" || (field == "blackhole" && has && v == ""):
+		return "yes"
+	case v == "false":
+		if field == "blackhole" {
+			return ""
+		}
+		return "no"
+	case field == "src-address" || field == "dst-address" || field == "gateway":
+		return strings.TrimSuffix(v, "/32")
+	}
+	return v
+}
+
+// diff — что вернуть (fix) и чем правило отличается, но сами не меняем (custom).
+func (q rule) diff(path string, row Row) (fix, custom Row) {
+	fix, custom = Row{}, Row{}
+	for k, want := range q.want {
+		if got := value(row, k); got != value(q.want, k) && !slices.Contains(q.either[k], got) {
+			if slices.Contains(own, k) {
+				custom[k] = want
+			} else {
+				fix[k] = want
+			}
 		}
 	}
-	return out
+	for _, k := range matchers {
+		if _, known := q.want[k]; known || value(row, k) == "" || (path == mangle && k == "in-interface-list" && takesIface(q.name)) {
+			continue
+		}
+		custom[k] = "none"
+	}
+	if path == mangle && q.name == "mark_all" && row["in-interface-list"] == "" { // без него пометится и то, что пришло из интернета
+		custom["in-interface-list"] = "LAN"
+	}
+	return fix, custom
 }
 
+// describe — «поле: было → станет» по алфавиту. was=nil — новое правило, перечисляем его поля.
 func describe(was, set Row) string {
 	var keys []string
 	for k := range set {
-		keys = append(keys, k)
+		if k != "comment" && k != "place-before" {
+			keys = append(keys, k)
+		}
 	}
 	slices.Sort(keys)
 	for i, k := range keys {
-		old := was[k]
+		if was == nil {
+			keys[i] = k + "=" + set[k]
+			continue
+		}
+		old := value(was, k)
 		if old == "" {
 			old = "none"
 		}
 		keys[i] = k + ": " + old + " → " + set[k]
 	}
 	return strings.Join(keys, ", ")
+}
+
+// count — сколько правил с таким названием.
+func (x *inspect) count(rows []Row, name string) (n int) {
+	for _, r := range rows {
+		if r["comment"] == x.in.Prefix+name && r["dynamic"] != "true" {
+			n++
+		}
+	}
+	return n
 }
 
 func (x *inspect) find(rows []Row, name string) Row {
@@ -144,25 +200,29 @@ func (x *inspect) find(rows []Row, name string) Row {
 	return nil
 }
 
-// rules сверяет правила одного меню. why — код пояснения, чем грозит отсутствие.
+// rules сверяет правила одного меню. top — новое правило ставится выше остальных.
 func (x *inspect) rules(path string, rows []Row, want []rule, top bool) (good bool) {
 	good = true
-	for _, q := range want {
+	for i, q := range want {
 		row, full := x.find(rows, q.name), x.in.Prefix+q.name
 		k := Check{ID: path + " " + q.name, State: "bad", Args: map[string]any{"rule": full, "what": q.name}}
-		switch {
-		case row == nil:
+		if n := x.count(rows, q.name); n > 1 { // какое из них настоящее, решает человек
+			good = false
+			x.out = append(x.out, Check{ID: k.ID, State: "bad", Key: "ruleDup", Args: map[string]any{"rule": full, "n": n}, Cmd: path + "/print where comment=\"" + full + "\""})
+			continue
+		}
+		if row == nil {
+			good = false
 			k.Key = "ruleGone"
 			set := Row{"comment": full}
-			for _, m := range []Row{q.add, q.must} {
-				for f, v := range m {
-					set[f] = v
-				}
+			for f, v := range q.want {
+				set[f] = v
 			}
 			if path == mangle && takesIface(q.name) {
 				if !x.iifOK { // источники трафика спросить не у кого: правило вышло бы шире прежнего
 					k.Cmd = "setup"
-					break
+					x.out = append(x.out, k)
+					continue
 				}
 				if x.iif != "" {
 					set["in-interface-list"] = x.iif
@@ -170,7 +230,18 @@ func (x *inspect) rules(path string, rows []Row, want []rule, top bool) (good bo
 					set["in-interface-list"] = "LAN"
 				}
 			}
-			k.Change = path + ", " + full + ": +"
+			if q.name == "direct" { // включает Netwatch
+				set["disabled"] = "yes"
+			}
+			if path == mangle { // сразу на своё место: перед следующим из наших
+				for _, next := range want[i+1:] {
+					if r := x.find(rows, next.name); r != nil {
+						set["place-before"] = r[".id"]
+						break
+					}
+				}
+			}
+			k.Change = path + ", " + full + ": + " + describe(nil, set)
 			k.fix = func(ctx context.Context, c *Client) error {
 				if top { // наши разрешения стоят выше запретов
 					if all, err := c.Print(ctx, path, nil, ".id", "dynamic"); err != nil {
@@ -182,35 +253,35 @@ func (x *inspect) rules(path string, rows []Row, want []rule, top bool) (good bo
 				_, err := c.Add(ctx, path, set)
 				return err
 			}
-		case !on(row) && q.name != "direct": // direct включает и выключает Netwatch
-			k.Key = "ruleOff"
-			set := q.diff(row)
-			set["disabled"] = "no"
-			k.Change = path + ", " + full + ", " + describe(Row{"disabled": "yes"}, Row{"disabled": "no"})
-			k.fix = func(ctx context.Context, c *Client) error { return c.Set(ctx, path, row[".id"], set) }
-			if x.turned {
-				k.Change, k.fix = "", nil // одна строка об автоотмене говорит за все
+			x.out = append(x.out, k)
+			continue
+		}
+		set, custom := q.diff(path, row)
+		k.Key = "ruleWrong"
+		if !on(row) && q.name != "direct" { // direct включает и выключает Netwatch
+			if x.turned { // одна строка об автоотмене говорит за все
 				good = false
 				continue
 			}
-		default:
-			set := q.diff(row)
-			if len(set) == 0 {
-				continue
-			}
-			k.Key = "ruleWrong"
-			k.Change = path + ", " + full + ", " + describe(row, set)
-			k.fix = func(ctx context.Context, c *Client) error { return c.Set(ctx, path, row[".id"], set) }
+			k.Key, set["disabled"] = "ruleOff", "no"
 		}
-		good = false
-		x.out = append(x.out, k)
+		if len(set) > 0 {
+			good = false
+			k.Change = path + ", " + full + ": " + describe(row, set)
+			k.fix = func(ctx context.Context, c *Client) error { return c.Set(ctx, path, row[".id"], set) }
+			x.out = append(x.out, k)
+		}
+		if len(custom) > 0 {
+			good = false
+			x.out = append(x.out, Check{ID: k.ID + " custom", State: "warn", Key: "ruleCustom", Args: map[string]any{"rule": full, "diff": strings.ReplaceAll(describe(row, custom), " → ", " ≠ ")}})
+		}
 	}
 	return good
 }
 
 // order — наши правила mangle стоят по порядку; чужие выше них называем.
 func (x *inspect) order(rows []Row, want []rule) bool {
-	var ours []string // .id в нужном порядке
+	var names, now []string // в нужном порядке и как стоят сейчас
 	at := map[string]int{}
 	n := 0
 	for _, r := range rows {
@@ -224,12 +295,27 @@ func (x *inspect) order(rows []Row, want []rule) bool {
 		if r := x.find(rows, q.name); r != nil {
 			p := at[r[".id"]]
 			sorted, last, first = sorted && p > last, p, min(first, p)
-			ours = append(ours, r[".id"])
+			names = append(names, q.name)
 		}
 	}
-	if !sorted {
-		x.out = append(x.out, Check{ID: "order", State: "bad", Key: "order", Args: map[string]any{"p": x.in.Prefix}, Change: mangle + ", " + x.in.Prefix + "…: move",
+	for _, r := range rows {
+		if n, ours := strings.CutPrefix(r["comment"], x.in.Prefix); ours && r["dynamic"] != "true" && slices.Contains(names, n) {
+			now = append(now, n)
+		}
+	}
+	if !sorted && len(now) == len(names) { // повторяющиеся названия сначала разбирает человек
+		x.out = append(x.out, Check{ID: "order", State: "bad", Key: "order", Args: map[string]any{"p": x.in.Prefix}, Change: mangle + ": " + strings.Join(now, ", ") + " → " + strings.Join(names, ", "),
 			fix: func(ctx context.Context, c *Client) error {
+				rows, err := c.Print(ctx, mangle, nil, ".id", "comment", "dynamic") // вместе с теми, что добавлены только что
+				if err != nil {
+					return err
+				}
+				var ours []string
+				for _, q := range want {
+					if r := x.find(rows, q.name); r != nil {
+						ours = append(ours, r[".id"])
+					}
+				}
 				// каждое ставим перед последним (route): порядок собирается сам
 				end := ours[len(ours)-1]
 				for _, id := range ours[:len(ours)-1] {
@@ -258,12 +344,8 @@ func (x *inspect) order(rows []Row, want []rule) bool {
 }
 
 func (x *inspect) routes(ctx context.Context, watch []Row) error {
-	get := func(name string) (Row, error) {
-		rows, err := x.c.Print(ctx, routes, map[string]string{"comment": x.in.Prefix + name}, ".id", "comment", "gateway", "disabled", "routing-table")
-		if err != nil || len(rows) == 0 {
-			return nil, err
-		}
-		return rows[0], nil
+	get := func(name string) ([]Row, error) {
+		return x.c.Print(ctx, routes, map[string]string{"comment": x.in.Prefix + name}, ".id", "comment", "gateway", "disabled", "routing-table", "dst-address", "distance", "blackhole")
 	}
 	def, err := get("default")
 	if err != nil {
@@ -277,20 +359,46 @@ func (x *inspect) routes(ctx context.Context, watch []Row) error {
 	h := x.find(watch, "health")
 	held := h != nil && on(h) && h["status"] != "up"
 	full := x.in.Prefix + "default"
-	if def != nil && !on(def) && held {
+	if len(def) == 1 && !on(def[0]) && held {
 		x.out = append(x.out, Check{ID: "route", State: "warn", Key: "routeHeld", Args: map[string]any{"rule": x.in.Prefix + "health"}})
-	} else if x.rules(routes, rowsOf(def), []rule{{name: "default", must: Row{"gateway": x.ip}, add: Row{"dst-address": "0.0.0.0/0", "routing-table": x.in.Table}}}, false) {
+	} else if x.rules(routes, def, []rule{{name: "default", want: Row{"gateway": x.ip, "dst-address": "0.0.0.0/0", "routing-table": x.in.Table}}}, false) {
 		x.ok("route", "routeOk", map[string]any{"table": x.in.Table, "ip": x.ip, "rule": full})
 	}
-	x.rules(routes, rowsOf(bh), []rule{{name: "bh", add: Row{"dst-address": "0.0.0.0/0", "distance": "254", "routing-table": x.in.Table, "blackhole": "yes"}}}, false)
+	x.rules(routes, bh, []rule{{name: "bh", want: Row{"dst-address": "0.0.0.0/0", "distance": "254", "routing-table": x.in.Table, "blackhole": "yes"}}}, false)
 	return nil
 }
 
-func rowsOf(r Row) []Row {
-	if r == nil {
-		return nil
+// probe сверяет пробу Netwatch, которая включает правило direct. Сами её не чиним: сценарии создаёт установка.
+func (x *inspect) probe(watch []Row) {
+	full := x.in.Prefix + "direct"
+	row := x.find(watch, "direct")
+	k := Check{ID: "watch", State: "warn", Key: "watch", Args: map[string]any{"rule": full}, Cmd: "setup"}
+	if row != nil {
+		bad := ""
+		switch {
+		case x.count(watch, "direct") > 1:
+			bad = "x" + fmt.Sprint(x.count(watch, "direct"))
+		case !on(row):
+			bad = "disabled=yes"
+		case strings.TrimSuffix(row["host"], "/32") != x.ip:
+			bad = "host=" + row["host"]
+		case strings.ReplaceAll(row["type"], "_", "-") != "http-get":
+			bad = "type=" + row["type"]
+		case row["port"] != "8081":
+			bad = "port=" + row["port"]
+		case !strings.Contains(row["up-script"], "disable [find comment=\""+full+"\"]"):
+			bad = "up-script"
+		case !strings.Contains(row["down-script"], "enable [find comment=\""+full+"\"]"):
+			bad = "down-script"
+		}
+		if bad == "" {
+			return
+		}
+		k.Key, k.Args["diff"] = "watchWrong", bad
 	}
-	return []Row{r}
+	if !x.turned { // автоотмена выключает и пробу
+		x.out = append(x.out, k)
+	}
 }
 
 func (x *inspect) lists(ctx context.Context) error {
@@ -352,7 +460,7 @@ func (x *inspect) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	nrows, err := x.c.Print(ctx, nat, nil, ".id", "comment", "disabled", "dynamic", "src-address")
+	nrows, err := x.c.Print(ctx, nat, nil)
 	if err != nil {
 		return err
 	}
@@ -360,7 +468,7 @@ func (x *inspect) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	watch, err := x.c.Print(ctx, "/tool/netwatch", nil, "comment", "disabled", "status")
+	watch, err := x.c.Print(ctx, "/tool/netwatch", nil)
 	if err != nil {
 		return err
 	}
@@ -398,17 +506,14 @@ func (x *inspect) run(ctx context.Context) error {
 	if err := x.routes(ctx, watch); err != nil {
 		return err
 	}
-	if x.find(watch, "direct") == nil {
-		x.out = append(x.out, Check{ID: "watch", State: "warn", Key: "watch", Args: map[string]any{"rule": x.in.Prefix + "direct"}, Cmd: "setup"})
-	}
+	x.probe(watch)
 
-	good = x.rules(nat, nrows, []rule{{name: "nat", must: Row{"src-address": x.ip}, add: Row{"chain": "srcnat", "action": "masquerade", "out-interface-list": "WAN"}}}, false)
-	fw := []rule{{name: "no_wan", must: Row{"dst-address": x.ip}, add: Row{"chain": "forward", "action": "drop", "connection-state": "new", "in-interface-list": "WAN"}}}
+	good = x.rules(nat, nrows, []rule{{name: "nat", want: Row{"src-address": x.ip, "chain": "srcnat", "action": "masquerade", "out-interface-list": "WAN"}}}, false)
+	fw := []rule{{name: "no_wan", want: Row{"dst-address": x.ip, "chain": "forward", "action": "drop", "connection-state": "new", "in-interface-list": "WAN"}}}
 	if x.vif != "" {
-		veth := Row{"in-interface": x.vif}
-		fw = append(fw, rule{name: "icmp", must: veth, add: Row{"chain": "input", "action": "accept", "protocol": "icmp"}},
-			rule{name: "out", must: veth, add: Row{"chain": "forward", "action": "accept", "out-interface-list": "WAN"}},
-			rule{name: "api", must: Row{"in-interface": x.vif, "src-address": x.ip}, add: Row{"chain": "input", "action": "accept", "protocol": "tcp", "dst-port": "443,179"}})
+		fw = append(fw, rule{name: "icmp", want: Row{"in-interface": x.vif, "chain": "input", "action": "accept", "protocol": "icmp"}},
+			rule{name: "out", want: Row{"in-interface": x.vif, "chain": "forward", "action": "accept", "out-interface-list": "WAN"}},
+			rule{name: "api", want: Row{"in-interface": x.vif, "src-address": x.ip, "chain": "input", "action": "accept", "protocol": "tcp", "dst-port": "443,179"}})
 	}
 	if x.rules(filter, frows, fw, true) && good {
 		x.ok("firewall", "firewallOk", nil)
@@ -475,44 +580,59 @@ func (m *Manager) check(ctx context.Context) (*Client, []Check, error) {
 	return c, x.out, err
 }
 
-// Fix исправляет то, что человек увидел и одобрил: проверка идёт заново, и меняется только строка, у
-// которой совпали и код, и обещанное изменение. Возвращает новую проверку.
-func (m *Manager) Fix(ctx context.Context, agreed map[string]string) ([]Check, int, error) {
+// Fixed — чем кончилось исправление.
+type Fixed struct {
+	Checks  []Check  `json:"checks"`
+	Done    []string `json:"done"`             // что сделано
+	Failed  string   `json:"failed,omitempty"` // на чём остановились
+	Error   string   `json:"error_text,omitempty"`
+	Skipped []string `json:"skipped,omitempty"` // до чего не дошло
+	// Stale — роутер с прошлой проверки изменился: ничего не тронуто, нужно новое согласие.
+	Stale bool `json:"stale,omitempty"`
+}
+
+// Fix исправляет то, что человек увидел и одобрил. Проверка идёт заново; если хотя бы одна строка теперь
+// обещает другое, не меняется ничего. Новых изменений сверх одобренных не бывает.
+func (m *Manager) Fix(ctx context.Context, agreed map[string]string) (Fixed, error) {
 	m.syncMu.Lock()
 	defer m.syncMu.Unlock()
+	out := Fixed{Done: []string{}}
 	c, list, err := m.check(ctx)
 	if err != nil {
-		return nil, 0, err
+		return out, err
 	}
-	done := 0
-	order := func(k Check) int { // порядок правим последним: сначала недостающие правила
-		if k.ID == "order" {
-			return 1
-		}
-		return 0
-	}
-	slices.SortStableFunc(list, func(a, b Check) int { return order(a) - order(b) })
+	var todo []Check
 	for _, k := range list {
-		if want, ok := agreed[k.ID]; !ok || k.fix == nil || want != k.Change {
-			continue
+		if want, ok := agreed[k.ID]; ok && k.fix != nil && want == k.Change {
+			todo = append(todo, k)
 		}
+	}
+	if len(todo) != len(agreed) {
+		out.Checks, out.Stale = list, true
+		return out, nil
+	}
+	// порядок правим последним: сначала недостающие правила
+	if i := slices.IndexFunc(todo, func(k Check) bool { return k.ID == "order" }); i >= 0 {
+		k := todo[i]
+		todo = append(slices.Delete(todo, i, i+1), k)
+	}
+	for i, k := range todo {
 		if err := k.fix(ctx, c); err != nil {
-			return nil, done, fmt.Errorf("%s: %w", k.Change, err)
-		}
-		m.logf("RouterOS: fixed from the console: %s", strings.NewReplacer("→", "->", "…", "...").Replace(k.Change))
-		done++
-	}
-	_, list, err = m.check(ctx)
-	if err == nil && done > 0 { // недостающее правило встало в конец: порядок — это часть исправления
-		for _, k := range list {
-			if k.ID == "order" {
-				if err := k.fix(ctx, c); err != nil {
-					return nil, done, fmt.Errorf("%s: %w", k.Change, err)
-				}
-				_, list, err = m.check(ctx)
-				break
+			out.Failed, out.Error = k.Change, err.Error()
+			for _, rest := range todo[i+1:] {
+				out.Skipped = append(out.Skipped, rest.Change)
 			}
+			m.logf("RouterOS: the fix stopped: %v", err)
+			break
 		}
+		m.logf("RouterOS: fixed from the console: %s", strings.ReplaceAll(k.Change, "→", "->"))
+		out.Done = append(out.Done, k.Change)
 	}
-	return list, done, err
+	if _, now, err := m.check(ctx); err == nil {
+		list = now
+	} else if out.Failed == "" {
+		return out, err
+	}
+	out.Checks = list
+	return out, nil
 }

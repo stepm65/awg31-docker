@@ -107,7 +107,11 @@ func (s *Server) handleCheckRouter(w http.ResponseWriter, r *http.Request, _ str
 	ctx, cancel := timeout(r, 60*time.Second)
 	defer cancel()
 	list, err := s.cfg.Router.Check(ctx)
-	s.writeChecks(w, list, 0, err)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"at": time.Now(), "checks": list})
 }
 
 // handleFixRouter исправляет строки, которые человек видел: код строки и обещанное изменение.
@@ -124,14 +128,13 @@ func (s *Server) handleFixRouter(w http.ResponseWriter, r *http.Request, _ strin
 	}
 	ctx, cancel := timeout(r, 85*time.Second)
 	defer cancel()
-	list, done, err := s.cfg.Router.Fix(ctx, in.Items)
-	s.writeChecks(w, list, done, err)
-}
-
-func (s *Server) writeChecks(w http.ResponseWriter, list []ros.Check, done int, err error) {
+	res, err := s.cfg.Router.Fix(ctx, in.Items)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"at": time.Now(), "checks": list, "fixed": done})
+	writeJSON(w, http.StatusOK, struct {
+		At time.Time `json:"at"`
+		ros.Fixed
+	}{time.Now(), res})
 }

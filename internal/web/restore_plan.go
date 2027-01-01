@@ -222,7 +222,7 @@ func (s *Server) handleRestorePlan(w http.ResponseWriter, r *http.Request, _ str
 		BackupPassword string          `json:"backup_password"`
 		Backup         json.RawMessage `json:"backup"`
 	}
-	if !decode(w, r, &body, 8<<20) {
+	if !decode(w, r, &body, maxBackup) {
 		return
 	}
 	b, err := openBackup(body.Backup, body.BackupPassword)

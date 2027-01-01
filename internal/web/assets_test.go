@@ -5,6 +5,8 @@ import (
 	"compress/gzip"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -95,6 +97,29 @@ func TestInterfaceTextsHaveNoDuplicateKeys(t *testing.T) {
 	for k := range sets["ru"] {
 		if !sets["en"][k] {
 			t.Errorf("нет английского текста %s", k)
+		}
+	}
+}
+
+// Пояснения убираются построчно: в скриптах не должно быть литералов на несколько строк.
+func TestScriptsAllowStrippingComments(t *testing.T) {
+	files, _ := filepath.Glob("static/*.js")
+	if len(files) == 0 {
+		t.Fatal("скриптов не видно")
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, l := range strings.Split(string(raw), "\n") {
+			if strings.Count(l, "`")%2 != 0 || strings.HasSuffix(l, "\\") {
+				t.Errorf("%s:%d: конструкция на несколько строк", f, i+1)
+			}
+		}
+		out := stripComments(raw)
+		if bytes.Count(out, []byte("\n")) != bytes.Count(raw, []byte("\n")) || bytes.Contains(out, []byte("\n// ")) {
+			t.Errorf("%s: номера строк сбились или пояснения остались", f)
 		}
 	}
 }

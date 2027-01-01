@@ -90,10 +90,18 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ string) 
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if len(data) > maxBackup-4096 { // 4096 — пароли и обёртка запроса при восстановлении
+		writeErr(w, http.StatusInternalServerError, fmt.Sprintf("копия не сделана: она больше %d МиБ, и восстановить её не получится. Удалите лишние профили", maxBackup>>20))
+		return
+	}
 	s.cfg.Logf("backup downloaded (%d profiles)", len(b.Profiles))
 	attachment(w, "awg31-backup-"+time.Now().Format("20060102-1504")+".json", "application/json")
 	_, _ = w.Write(data)
 }
+
+// maxBackup — предел файла копии. Полный набор (store.MaxProfiles профилей по conf.MaxSize) с шифрованием
+// помещается; копия прежней версии с большим числом крупных профилей получит понятный отказ.
+const maxBackup = 8 << 20
 
 // handleRestore восстанавливает копию: туннели опускаются, профили и настройки
 // заменяются (логин и пароль администратора остаются текущими), затем поднимаются
@@ -104,7 +112,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string)
 		BackupPassword string          `json:"backup_password"` // для зашифрованной копии
 		Backup         json.RawMessage `json:"backup"`
 	}
-	if !decode(w, r, &body, 8<<20) {
+	if !decode(w, r, &body, maxBackup) {
 		return
 	}
 	if !s.confirmPassword(w, r, body.Password) {
@@ -124,6 +132,11 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ string)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 4*time.Minute)
 	defer cancel()
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
+	if !s.restoring.TryLock() {
+		writeErr(w, http.StatusConflict, store.ErrBusy.Error())
+		return
+	}
+	defer s.restoring.Unlock()
 	if err := s.remember("restore", ""); err != nil {
 		writeErr(w, http.StatusInternalServerError, "восстановление: копия нынешних настроек не сохранилась, ничего не изменено: "+err.Error())
 		return

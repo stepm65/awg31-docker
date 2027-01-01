@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -364,7 +365,11 @@ func (m *Manager) ensureRoutingLocked(ctx context.Context) error {
 			}
 			stop := strconv.Itoa(backstopPriority)
 			_, _ = m.r.Run(ctx, "ip", fam, "rule", "del", "priority", stop)
-			_, _ = m.r.Run(ctx, "ip", fam, "rule", "add", "priority", stop, "from", "all", "iif", m.opts.LanIface, "blackhole")
+			_, e := m.r.Run(ctx, "ip", fam, "rule", "add", "priority", stop, "from", "all", "iif", m.opts.LanIface, "blackhole")
+			if had, known := m.backstop[fam]; e != nil && (had || !known) {
+				m.logf("kill switch: the spare rule (%s) is not available: %v", fam, e)
+			}
+			m.backstop[fam] = e == nil
 			m.guardLocked(ctx, fam, err != nil)
 			if err != nil {
 				err = fmt.Errorf("kill switch не включён (IPv%s): %w", fam[1:], err)
@@ -435,11 +440,14 @@ func (m *Manager) RepairRouting(ctx context.Context) (bool, error) {
 	return err == nil, err
 }
 
-// routingMissingLocked называет первое пропавшее правило; не удалось спросить — считаем, что всё на месте.
+// routingMissingLocked называет первое пропавшее правило. Не удалось спросить — не считаем правило
+// пропавшим, но и не говорим, что всё на месте (unread).
 func (m *Manager) routingMissingLocked(ctx context.Context) string {
+	m.unread = false
 	for _, fam := range m.families() {
 		out, err := m.r.Run(ctx, "ip", fam, "rule", "show")
 		if err != nil {
+			m.unread = true
 			continue
 		}
 		rules := string(out)
@@ -454,8 +462,16 @@ func (m *Manager) routingMissingLocked(ctx context.Context) string {
 		}
 		if m.opts.KillSwitch {
 			out, err := m.r.Run(ctx, "ip", fam, "route", "show", "table", strconv.Itoa(RouteTable))
-			if err == nil && !strings.Contains(string(out), "blackhole default") {
+			if err != nil {
+				m.unread = true
+			} else if !strings.Contains(string(out), "blackhole default") {
 				return "ip " + fam + " blackhole"
+			}
+			// запасное правило: ядро его приняло, значит должно стоять
+			if m.backstop[fam] && !slices.ContainsFunc(strings.Split(rules, "\n"), func(l string) bool {
+				return strings.Contains(l, "iif "+m.opts.LanIface+" ") && strings.Contains(l, "blackhole")
+			}) {
+				return "ip " + fam + " rule blackhole"
 			}
 		}
 	}
@@ -473,7 +489,8 @@ func hasRule(show, cond string, table int) bool {
 	return false
 }
 
-// KillSwitchState — «off» (выключен или не режим шлюза), «on» (правила на месте) или «partial».
+// KillSwitchState — «off» (выключен или не режим шлюза), «on» (правила на месте), «partial» или
+// «unknown»: прочитать правила не удалось. Это ещё не утечка, но и не подтверждение.
 func (m *Manager) KillSwitchState() string {
 	if !m.opts.AutoRoute || !m.opts.KillSwitch {
 		return "off"
@@ -482,6 +499,9 @@ func (m *Manager) KillSwitchState() string {
 	defer m.mu.Unlock()
 	if m.opts.LanIface == "" || m.routingErr != "" {
 		return "partial"
+	}
+	if m.unread {
+		return "unknown"
 	}
 	return "on"
 }

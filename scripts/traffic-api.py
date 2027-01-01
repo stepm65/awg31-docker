@@ -71,7 +71,7 @@ elif cmd in ("check", "fix"):  # сколько ошибок и какие; fix 
     if cmd == "fix":
         v = api("POST", "/api/router/fix", {"items": {k["id"]: k["change"] for k in v["checks"] if k.get("change")}})
     bad = [k["id"] + " " + k["key"] for k in v["checks"] if k["state"] == "bad"]
-    print("ошибок", len(bad), "исправлено", v["fixed"], "|", "; ".join(bad), "| замечания:", "; ".join(k["key"] for k in v["checks"] if k["state"] == "warn"))
+    print("ошибок", len(bad), "исправлено", len(v.get("done") or []), v.get("error_text", ""), "|", "; ".join(bad), "| замечания:", "; ".join(k["key"] for k in v["checks"] if k["state"] == "warn"))
 elif cmd == "ruse":  # байт по правилам за сегодня
     v = api("GET", "/api/usage/rules")
     print(sum(x["today"] for x in v["rules"].values()), "байт", "считается" if v["ok"] else "не считается")

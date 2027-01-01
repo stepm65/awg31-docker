@@ -30,6 +30,14 @@ type fakeROS struct {
 	tables map[string][]map[string]string
 	next   int
 	calls  []string
+	refuse string // путь, где добавить запись не получается
+}
+
+// dump — содержимое роутера одной строкой.
+func (f *fakeROS) dump() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return fmt.Sprint(f.tables)
 }
 
 func newFakeROS() *fakeROS { return &fakeROS{tables: map[string][]map[string]string{}} }
@@ -91,6 +99,11 @@ func (f *fakeROS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPut:
 		var row map[string]string
 		_ = json.NewDecoder(r.Body).Decode(&row)
+		if path == f.refuse {
+			w.WriteHeader(400)
+			_, _ = w.Write([]byte(`{"error":400,"message":"Bad Request","detail":"failure: out of space"}`))
+			return
+		}
 		for _, have := range f.tables[path] {
 			if strings.HasSuffix(path, "/address-list") && have["list"] == row["list"] && have["address"] == row["address"] {
 				w.WriteHeader(400)

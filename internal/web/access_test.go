@@ -115,3 +115,38 @@ func TestPutDown(t *testing.T) {
 		t.Fatalf("роутер не подключён: %d %v", code, v)
 	}
 }
+
+func TestDeletedDeviceTakesItsExceptionAway(t *testing.T) {
+	e := routerEnv(t, true)
+	e.setup()
+	dev := func(id, n, a string) map[string]any {
+		return map[string]any{"id": id, "name": n, "addr": a, "kind": "tv"}
+	}
+	put := func(d ...any) map[string]any {
+		t.Helper()
+		if d == nil {
+			d = []any{}
+		}
+		c, v, raw := e.do("PUT", "/api/devices", map[string]any{"devices": d}, nil)
+		if c != 200 {
+			t.Fatal(raw)
+		}
+		return v
+	}
+	put(dev("", "TV", "10.0.0.5"))
+	for _, direct := range []bool{false, true} {
+		id := e.st.Snapshot().Devices[0].ID
+		if c, _, raw := e.do("PUT", "/api/router/down", map[string]any{"direct": direct, "except": []string{id}}, nil); c != 200 {
+			t.Fatal(raw)
+		}
+		if _, v, _ := e.do("GET", "/api/devices", nil, nil); strs(v["down_except"])[0] != id {
+			t.Fatalf("о потере исключения не предупредить: %v", v)
+		}
+		put()
+		put(dev("", "PC", "10.0.0.9"))
+		s := e.st.Snapshot()
+		if s.Devices[0].ID == id || len(s.VPNDown.Except) != 0 || s.VPNDown.Direct != direct {
+			t.Fatalf("новое устройство получило чужое исключение: %+v %+v", s.Devices, s.VPNDown)
+		}
+	}
+}

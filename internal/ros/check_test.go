@@ -21,29 +21,38 @@ func good(f *fakeROS, in store.Install) {
 			f.tables[path] = append(f.tables[path], r)
 		}
 	}
-	mk := func(name string, kv ...string) map[string]string {
-		r := map[string]string{"comment": name, "chain": "prerouting"}
+	mk := func(name, chain, action string, kv ...string) map[string]string {
+		r := map[string]string{"comment": name, "chain": chain, "action": action, "disabled": "false", "log": "false"}
 		for i := 0; i < len(kv); i += 2 {
 			r[kv[i]] = kv[i+1]
 		}
 		return r
 	}
-	add("/ip/firewall/mangle",
+	conn := func(name string, kv ...string) map[string]string {
+		return mk(name, "prerouting", "mark-connection", append([]string{"connection-mark", "no-mark", "connection-state", "new", "dst-address-type", "!local", "dst-address-list", "!" + localList, "new-connection-mark", t, "passthrough", "true"}, kv...)...)
+	}
+	route := func(name string, kv ...string) map[string]string {
+		return mk(name, "prerouting", "mark-routing", append([]string{"connection-mark", t, "new-routing-mark", t, "passthrough", "false"}, kv...)...)
+	}
+	add(mangle,
 		map[string]string{"comment": "special dummy rule", "chain": "prerouting", "action": "passthrough", "dynamic": "true"},
-		mk(p+"accept_veth", "action", "accept", "in-interface", "veth-x"), mk(p+"accept_container", "action", "accept", "src-address", "192.168.253.2"),
-		mk(p+"mark_conn", "action", "mark-connection", "dst-address-list", l, "new-connection-mark", t),
-		mk(p+"mark_dev", "action", "mark-connection", "src-address-list", l+"-dev", "new-connection-mark", t),
-		mk(p+"mark_all", "action", "mark-connection", "src-address-list", l+"-all", "new-connection-mark", t, "in-interface-list", "LAN"),
-		mk(p+"back", "action", "accept", "connection-mark", t, "in-interface-list", "WAN"),
-		mk(p+"hold", "action", "mark-routing", "connection-mark", t, "new-routing-mark", t, "src-address-list", l+"-hold"),
-		mk(p+"direct", "action", "accept", "connection-mark", t, "src-address-list", l+"-direct", "disabled", "true"),
-		mk(p+"route", "action", "mark-routing", "connection-mark", t, "new-routing-mark", t),
-		mk(p+"printer", "action", "accept", "disabled", "true"))
-	add("/ip/firewall/nat", mk(p+"nat", "chain", "srcnat", "src-address", "192.168.253.2"))
-	add("/ip/firewall/filter", mk(p+"no_wan", "dst-address", "192.168.253.2"), mk(p+"icmp", "in-interface", "veth-x"), mk(p+"out", "in-interface", "veth-x"),
-		mk(p+"api", "in-interface", "veth-x", "src-address", "192.168.253.2"), mk("defconf: fasttrack", "action", "fasttrack-connection", "connection-mark", "no-mark"))
-	add("/ip/route", mk(p+"default", "gateway", "192.168.253.2"), mk(p+"bh"))
-	add("/tool/netwatch", mk(p+"health", "disabled", "true"), mk(p+"direct", "status", "up"))
+		mk(p+"accept_veth", "prerouting", "accept", "in-interface", "veth-x"), mk(p+"accept_container", "prerouting", "accept", "src-address", "192.168.253.2"),
+		conn(p+"mark_conn", "dst-address-list", l), conn(p+"mark_dev", "src-address-list", l+"-dev"), conn(p+"mark_all", "src-address-list", l+"-all", "in-interface-list", "LAN"),
+		mk(p+"back", "prerouting", "accept", "connection-mark", t, "in-interface-list", "WAN"),
+		route(p+"hold", "src-address-list", l+"-hold"),
+		mk(p+"direct", "prerouting", "accept", "connection-mark", t, "src-address-list", l+"-direct", "disabled", "true"),
+		route(p+"route"),
+		mk(p+"printer", "prerouting", "accept", "disabled", "true"))
+	add(nat, mk(p+"nat", "srcnat", "masquerade", "src-address", "192.168.253.2", "out-interface-list", "WAN"))
+	add(filter, mk(p+"no_wan", "forward", "drop", "dst-address", "192.168.253.2", "connection-state", "new", "in-interface-list", "WAN"),
+		mk(p+"icmp", "input", "accept", "in-interface", "veth-x", "protocol", "icmp"), mk(p+"out", "forward", "accept", "in-interface", "veth-x", "out-interface-list", "WAN"),
+		mk(p+"api", "input", "accept", "in-interface", "veth-x", "src-address", "192.168.253.2", "protocol", "tcp", "dst-port", "443,179"),
+		mk("defconf: fasttrack", "forward", "fasttrack-connection", "connection-mark", "no-mark"))
+	add(routes, map[string]string{"comment": p + "default", "gateway": "192.168.253.2", "dst-address": "0.0.0.0/0", "routing-table": t, "distance": "1"},
+		map[string]string{"comment": p + "bh", "dst-address": "0.0.0.0/0", "routing-table": t, "distance": "254", "blackhole": ""})
+	add("/tool/netwatch", map[string]string{"comment": p + "health", "disabled": "true"},
+		map[string]string{"comment": p + "direct", "status": "up", "type": "http-get", "host": "192.168.253.2", "port": "8081",
+			"up-script": `/ip/firewall/mangle/disable [find comment="` + p + `direct"]`, "down-script": `/ip/firewall/mangle/enable [find comment="` + p + `direct"]`})
 	add("/interface/veth", map[string]string{"name": "veth-x", "address": "192.168.253.2/30"})
 	add("/interface/list/member", map[string]string{"list": "WAN", "interface": "ether1"}, map[string]string{"list": "LAN", "interface": "bridge"})
 	for _, a := range privateNets {
@@ -137,15 +146,32 @@ func TestCheckAndFix(t *testing.T) {
 				agreed[k.ID] = k.Change
 			}
 		}
-		// человек видел другое изменение: строка не исправляется
-		old := agreed["/ip/route default"]
-		agreed["/ip/route default"] = "gateway: other"
-		l, n, err := m.Fix(ctx, agreed)
-		if err != nil || n != len(agreed)-1 || keys(l, "bad") != "ruleWrong:default" {
-			t.Fatalf("исправлено %d из %d: %s %v", n, len(agreed), keys(l, "bad"), err)
+		// выключенное правило, у которого поменяли ещё и действие: видны оба изменения
+		if c := agreed[mangle+" mark_conn"]; !strings.HasSuffix(c, "mark_conn: disabled: yes → no") {
+			t.Fatalf("изменение: %q", c)
 		}
-		if l, _, err = m.Fix(ctx, map[string]string{"/ip/route default": old}); err != nil || keys(l, "bad") != "" || keys(l, "warn") != "above fasttrack" {
-			t.Fatalf("после исправления: %s / %s %v", keys(l, "bad"), keys(l, "warn"), err)
+		// роутер изменился после проверки: не тронуто ничего
+		before := f.dump()
+		row(mangle, p+"mark_conn")["action"] = "accept"
+		x, err := m.Fix(ctx, agreed)
+		if err != nil || !x.Stale || len(x.Done) != 0 {
+			t.Fatalf("план устарел: %+v %v", x, err)
+		}
+		row(mangle, p+"mark_conn")["action"] = "mark-connection"
+		if f.dump() != before {
+			t.Fatal("роутер изменился без согласия")
+		}
+		// сбой посередине: видно, что сделано и до чего не дошло
+		f.refuse = nat
+		if x, err = m.Fix(ctx, agreed); err != nil || x.Failed != agreed[nat+" nat"] || x.Error == "" || len(x.Done) == 0 || len(x.Skipped) == 0 || len(x.Done)+len(x.Skipped)+1 != len(agreed) || x.Checks == nil {
+			t.Fatalf("частичный отказ: %+v %v", x, err)
+		}
+		f.refuse = ""
+		for _, c := range x.Done {
+			maps.DeleteFunc(agreed, func(_, v string) bool { return v == c })
+		}
+		if x, err = m.Fix(ctx, agreed); err != nil || x.Stale || len(x.Done) != len(agreed) || keys(x.Checks, "bad") != "" || keys(x.Checks, "warn") != "above fasttrack" {
+			t.Fatalf("после исправления: %+v %v", x, err)
 		}
 		if !maps.Equal(row(mangle, p+"printer"), printer) || row(filter, "defconf: fasttrack")["connection-mark"] != "" || row(mangle, "office-vpn")["disabled"] != "" {
 			t.Fatal("чужое правило изменилось")
@@ -168,9 +194,63 @@ func TestCheckAndFix(t *testing.T) {
 		if keys(l, "bad") != "order" {
 			t.Fatalf("порядок: %s", keys(l, "bad"))
 		}
-		if l, _, err = m.Fix(ctx, map[string]string{"order": l[0].Change}); err != nil || keys(l, "bad") != "" {
-			t.Fatalf("порядок после исправления: %s %v", keys(l, "bad"), err)
+		if want := "accept_veth, accept_container, route, mark_conn, mark_dev, mark_all, back, hold, direct → accept_veth, accept_container, mark_conn, mark_dev, mark_all, back, hold, direct, route"; !strings.HasSuffix(l[0].Change, want) {
+			t.Fatalf("порядок в плане: %s", l[0].Change)
 		}
+		if x, err = m.Fix(ctx, map[string]string{"order": l[0].Change}); err != nil || keys(x.Checks, "bad") != "" {
+			t.Fatalf("порядок после исправления: %+v %v", x, err)
+		}
+
+		// каждое значимое поле: отличие видно, а исправляется только то, что не мог поменять человек
+		for _, c := range []struct{ path, name, field, value, bad, warn string }{
+			{filter, "no_wan", "action", "accept", "ruleWrong:no_wan", ""},
+			{filter, "no_wan", "chain", "input", "ruleWrong:no_wan", ""},
+			{filter, "no_wan", "in-interface-list", "LAN", "", "ruleCustom"},
+			{filter, "no_wan", "src-address", "1.2.3.4", "", "ruleCustom"},
+			{filter, "api", "dst-port", "443", "", "ruleCustom"},
+			{mangle, "mark_conn", "action", "accept", "ruleWrong:mark_conn", ""},
+			{mangle, "mark_conn", "chain", "forward", "ruleWrong:mark_conn", ""},
+			{mangle, "mark_conn", "in-interface-list", "my", "", ""},
+			{mangle, "mark_all", "in-interface-list", "", "", "ruleCustom"},
+			{mangle, "route", "passthrough", "true", "ruleWrong:route", ""},
+			{mangle, "back", "in-interface-list", "ISP", "", "ruleCustom"},
+			{mangle, "direct", "src-address-list", "x", "ruleWrong:direct", ""},
+			{nat, "nat", "action", "accept", "ruleWrong:nat", ""},
+			{nat, "nat", "out-interface-list", "ISP", "", "ruleCustom"},
+			{routes, "default", "routing-table", "main", "ruleWrong:default", ""},
+			{routes, "default", "dst-address", "10.0.0.0/8", "ruleWrong:default", ""},
+			{routes, "bh", "routing-table", "main", "ruleWrong:bh", ""},
+			{routes, "bh", "blackhole", "false", "", "ruleCustom"},
+			{routes, "bh", "distance", "1", "", "ruleCustom"},
+			{"/tool/netwatch", "direct", "disabled", "true", "", "watchWrong"},
+			{"/tool/netwatch", "direct", "host", "10.0.0.1", "", "watchWrong"},
+			{"/tool/netwatch", "direct", "down-script", "", "", "watchWrong"},
+		} {
+			rw := row(c.path, p+c.name)
+			old, had := rw[c.field]
+			rw[c.field] = c.value
+			l = check()
+			bad, warn := keys(l, "bad"), strings.Trim(strings.ReplaceAll(keys(l, "warn"), "above fasttrack", ""), " ")
+			if bad != c.bad || warn != c.warn {
+				t.Errorf("%s %s %s=%s: ошибки %q, замечания %q", c.path, c.name, c.field, c.value, bad, warn)
+			}
+			for _, k := range l {
+				if k.State == "warn" && k.fix != nil {
+					t.Errorf("%s: чужая правка исправилась бы сама", k.ID)
+				}
+			}
+			if rw[c.field] = old; !had {
+				delete(rw, c.field)
+			}
+		}
+		// два правила с одним названием: выбирает человек
+		twin := maps.Clone(row(mangle, p+"mark_conn"))
+		twin[".id"], twin["action"] = "*FE", "accept"
+		f.tables[mangle] = append(f.tables[mangle], twin)
+		if l = check(); keys(l, "bad") != "ruleDup" || l[0].fix != nil || l[0].Cmd == "" {
+			t.Fatalf("повтор: %+v", l)
+		}
+		f.tables[mangle] = f.tables[mangle][:len(f.tables[mangle])-1]
 
 		// проба health сама выключила маршрут: это не поломка
 		row("/tool/netwatch", p+"health")["disabled"], row("/tool/netwatch", p+"health")["status"] = "", "down"

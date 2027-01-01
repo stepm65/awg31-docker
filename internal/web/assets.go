@@ -40,6 +40,19 @@ func assets(dir fs.FS) http.Handler {
 	})
 }
 
+// stripComments убирает из скрипта строки, где есть только пояснение «//»: браузеру они не нужны, а весят
+// заметно. Сами строки остаются пустыми, поэтому номера в ошибках верны. Многострочных литералов, внутри
+// которых такая строка была бы текстом, в скриптах нет: это проверяет тест.
+func stripComments(src []byte) []byte {
+	lines := bytes.Split(src, []byte("\n"))
+	for i, l := range lines {
+		if bytes.HasPrefix(bytes.TrimSpace(l), []byte("//")) {
+			lines[i] = nil
+		}
+	}
+	return bytes.Join(lines, []byte("\n"))
+}
+
 func assetHandler(name string, data []byte) http.Handler {
 	ctype := mime.TypeByExtension(path.Ext(name))
 	switch path.Ext(name) { // от системной таблицы типов не зависим
@@ -47,6 +60,7 @@ func assetHandler(name string, data []byte) http.Handler {
 		ctype = "text/html; charset=utf-8"
 	case ".js":
 		ctype = "text/javascript; charset=utf-8"
+		data = stripComments(data)
 	case ".css":
 		ctype = "text/css; charset=utf-8"
 	case ".svg":

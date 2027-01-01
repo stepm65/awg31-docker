@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"awg31/internal/conf"
 )
@@ -35,22 +36,38 @@ const (
 
 // Staged — подготовленный, но ещё не применённый набор профилей.
 type Staged struct {
-	s  *Store
-	id string
+	s     *Store
+	id    string
+	based map[string]string // профили, на которых собран набор; nil — неважно, какие были
+	done  sync.Once
 }
 
-// Stage проверяет профили и записывает их рядом с действующими.
+// ErrBusy — замена уже идёт: каталог profiles.new один на всех.
+var ErrBusy = errors.New("уже идёт другое восстановление: дождитесь его конца")
+
+func (t *Staged) release() { t.done.Do(t.s.staging.Unlock) }
+
+// BasedOn запоминает, из каких профилей собран набор: если к замене они изменились (подписка принесла
+// новый конфиг), Commit откажется, и свежий конфиг не пропадёт.
+func (t *Staged) BasedOn(profiles map[string]string) { t.based = profiles }
+
+// Stage проверяет профили и записывает их рядом с действующими. До Discard или Commit второй набор
+// подготовить нельзя (ErrBusy).
 func (s *Store) Stage(profiles map[string]string) (*Staged, error) {
-	tmp := filepath.Join(s.dir, newDir)
-	if err := os.RemoveAll(tmp); err != nil {
-		return nil, err
+	if !s.staging.TryLock() {
+		return nil, ErrBusy
 	}
+	tmp := filepath.Join(s.dir, newDir)
 	fail := func(err error) (*Staged, error) {
 		_ = os.RemoveAll(tmp)
+		s.staging.Unlock()
 		return nil, err
 	}
+	if err := os.RemoveAll(tmp); err != nil {
+		return fail(err)
+	}
 	if err := os.Mkdir(tmp, 0o700); err != nil {
-		return nil, err
+		return fail(err)
 	}
 	for name, raw := range profiles {
 		if !ValidName(name) {
@@ -73,15 +90,38 @@ func (s *Store) Stage(profiles map[string]string) (*Staged, error) {
 }
 
 // Discard убирает подготовленный набор.
-func (t *Staged) Discard() { _ = os.RemoveAll(filepath.Join(t.s.dir, newDir)) }
+func (t *Staged) Discard() {
+	t.done.Do(func() {
+		_ = os.RemoveAll(filepath.Join(t.s.dir, newDir))
+		t.s.staging.Unlock()
+	})
+}
 
 // Commit ставит подготовленный набор вместо действующего и меняет настройки. При ошибке остаются
-// прежние профили и прежние настройки.
+// прежние профили и прежние настройки, а набор надо убрать (Discard).
 func (t *Staged) Commit(fn func(*State) error) error {
 	s := t.s
 	cur, tmp, old := filepath.Join(s.dir, profilesDir), filepath.Join(s.dir, newDir), filepath.Join(s.dir, oldDir)
 	s.profMu.Lock()
 	defer s.profMu.Unlock()
+	if t.based != nil {
+		names, err := s.listProfiles()
+		if err != nil {
+			return err
+		}
+		same := len(names) == len(t.based)
+		for _, n := range names {
+			text, err := s.readProfile(n)
+			if err != nil {
+				return err
+			}
+			was, had := t.based[n]
+			same = same && had && was == text
+		}
+		if !same {
+			return errors.New("профили только что изменились: повторите")
+		}
+	}
 	if err := os.RemoveAll(old); err != nil {
 		return err
 	}
@@ -109,6 +149,7 @@ func (t *Staged) Commit(fn func(*State) error) error {
 	if os.RemoveAll(old) == nil {
 		_ = os.Remove(filepath.Join(cur, restoreFile))
 	}
+	t.release()
 	return nil
 }
 

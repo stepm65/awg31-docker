@@ -111,7 +111,7 @@ func TestRepairRoutingRestoresLostRules(t *testing.T) {
 	if fixed, err := m.RepairRouting(ctx); fixed || err != nil || strings.Contains(strings.Join(r.log[n:], "\n"), " add ") {
 		t.Fatalf("исправное не трогаем: %v %v %v", fixed, err, r.log[n:])
 	}
-	for _, lost := range []string{"-4 rule 300", "-6 rule 1103", "-4 route"} {
+	for _, lost := range []string{"-4 rule 300", "-6 rule 1103", "-4 route", "-4 rule 310"} {
 		for k := range r.state {
 			if strings.HasPrefix(k, lost) {
 				delete(r.state, k)
@@ -143,5 +143,29 @@ func TestKillSwitchStateWithoutLAN(t *testing.T) {
 	}
 	if New(&kernelRunner{}, Options{AutoRoute: true, LanIface: "eth0"}).KillSwitchState() != "off" {
 		t.Error("выключенный kill switch — off")
+	}
+}
+
+func TestKillSwitchUnknownWhenRulesCannotBeRead(t *testing.T) {
+	ctx := context.Background()
+	for _, what := range []string{"-4 rule show", "-6 route show table 103"} {
+		r := &kernelRunner{}
+		m := ruleMgr(r)
+		_ = m.EnsureRouting(ctx)
+		r.fail = []string{what}
+		if fixed, err := m.RepairRouting(ctx); fixed || err != nil || m.KillSwitchState() != "unknown" {
+			t.Errorf("%s: %v %v %s", what, fixed, err, m.KillSwitchState())
+		}
+		r.fail = nil
+		if _, err := m.RepairRouting(ctx); err != nil || m.KillSwitchState() != "on" {
+			t.Errorf("%s: правила снова читаются: %v %s", what, err, m.KillSwitchState())
+		}
+	}
+	// ядро не знает запасного правила: основное работает, чинить каждые 10 секунд нечего
+	r := &kernelRunner{fail: []string{"rule add priority 310"}}
+	m := ruleMgr(r)
+	_ = m.EnsureRouting(ctx)
+	if fixed, err := m.RepairRouting(ctx); fixed || err != nil || m.KillSwitchState() != "on" {
+		t.Errorf("без запасного правила: %v %v %s", fixed, err, m.KillSwitchState())
 	}
 }

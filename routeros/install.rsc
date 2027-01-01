@@ -682,7 +682,7 @@
   :do { /system/script/remove [find name="awg31-settings"] } on-error={}
   /system/script/add name="awg31-settings" source=$txt comment="awg31: answers of the installation menu"
   # прежние значения этого сеанса не должны перебить сохранённые
-  :do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC" and name!="AWG31ARMV5"] } on-error={}
+  :do { /system/script/environment/remove [find where name~"^AWG31" and name!="AWG31SRC" and name!="AWG31ARMV5" and name!="AWG31NOSUM"] } on-error={}
 
   :if ($pkg && $mode) do={
     # Автоотмена. Два скрипта: выключить правила и включить обратно. Планировщик ставит

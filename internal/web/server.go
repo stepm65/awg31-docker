@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -84,7 +85,8 @@ type Config struct {
 
 // Server — HTTP-сервер приложения.
 type Server struct {
-	cfg Config
+	restoring sync.Mutex // восстановление из файла или копии: одно за раз
+	cfg       Config
 
 	mu         sync.Mutex // защищает setupToken и сериализует первичную настройку
 	setupToken string
@@ -457,6 +459,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
+		if big := (*http.MaxBytesError)(nil); errors.As(err, &big) {
+			writeErr(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("файл слишком большой: больше %d КиБ", big.Limit>>10))
+			return false
+		}
 		writeErr(w, http.StatusBadRequest, "некорректный JSON: "+err.Error())
 		return false
 	}
