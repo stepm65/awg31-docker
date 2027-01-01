@@ -44,11 +44,15 @@ type Day struct {
 	Total   Pair            `json:"all"`
 	Tunnels map[string]Pair `json:"tun,omitempty"`
 	Devices map[string]Pair `json:"dev,omitempty"` // адрес устройства -> трафик
+	// Rules — расход по правилам в обе стороны: правило -> адрес устройства -> байт.
+	Rules map[string]map[string]uint64 `json:"rules,omitempty"`
 }
 
 type month struct {
 	Days  map[string]*Day   `json:"days"`
 	Names map[string]string `json:"names,omitempty"` // адрес -> имя: устройство могли удалить из справочника
+	// Since — с какого дня считается каждое действующее правило (rules.go).
+	Since map[string]string `json:"since,omitempty"`
 }
 
 // Meter — счётчик.
@@ -59,9 +63,11 @@ type Meter struct {
 	Lan     string // интерфейс домашней сети; пусто — не шлюз, считаются только туннели
 	IPv6    bool
 	Tunnels func() []string
-	SysNet  string
-	Now     func() time.Time
-	Logf    func(string, ...any)
+	// Rules — сколько прошло по правилам с прошлого вызова и какие правила сейчас действуют.
+	Rules  func(ctx context.Context) (add []RuleBytes, keys []string, ok bool)
+	SysNet string
+	Now    func() time.Time
+	Logf   func(string, ...any)
 
 	mu     sync.Mutex
 	months map[string]*month
@@ -71,6 +77,7 @@ type Meter struct {
 	ready  bool              // цепочка на месте
 	failed bool              // ядро не дало считать по устройствам
 	saved  time.Time
+	byRule bool // соединения видны, расход по правилам считается
 }
 
 func (m *Meter) init() {
@@ -248,6 +255,17 @@ func (m *Meter) Collect(ctx context.Context) {
 		}
 	} else {
 		m.add(cur, names)
+	}
+	if m.Rules != nil && m.Lan != "" {
+		list, keys, ok := m.Rules(ctx)
+		if m.byRule = ok; ok {
+			m.collectRules(list, keys)
+			for _, x := range list {
+				if n := names[x.Device]; n != "" {
+					m.load(m.Now().Format("2006-01")).Names[x.Device] = n
+				}
+			}
+		}
 	}
 	if m.saved.IsZero() {
 		m.saved = m.Now()
@@ -470,11 +488,7 @@ func (m *Meter) Report(from time.Time) Report {
 	for n, p := range tun {
 		out.Tunnels = append(out.Tunnels, Row{Name: n, Down: p[0], Up: p[1]})
 	}
-	for k := range m.months { // прошлые месяцы прочитаны ради отчёта, держать их незачем
-		if k != now.Format("2006-01") && !m.dirty[k] {
-			delete(m.months, k)
-		}
-	}
+	m.forget(now)
 	for i := range known {
 		if total[i] < known[i] {
 			total[i] = known[i]

@@ -378,6 +378,10 @@ type State struct {
 	InstallList string `json:"install_list,omitempty"`
 	// NoUndo — после установки через меню роутер не выключает правила сам, если ему не ответили.
 	NoUndo bool `json:"no_undo,omitempty"`
+	// VPNDown — что делать с трафиком из правил, пока VPN не работает; nil — блокировать.
+	VPNDown *VPNDown `json:"vpn_down,omitempty"`
+	// Access — с каких адресов открывается консоль; nil — с любых.
+	Access *Access `json:"access,omitempty"`
 }
 
 // Pause — трафик клиентов временно идёт мимо VPN. Until — до какого времени; нулевое — пока не включат.
@@ -401,7 +405,7 @@ func (s State) clone() State {
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
 		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...),
 		LoginSeen: append([]string(nil), s.LoginSeen...), Schedule: append([]Slot(nil), s.Schedule...), ScheduleOff: s.ScheduleOff,
-		InstallList: s.InstallList, NoUndo: s.NoUndo}
+		InstallList: s.InstallList, NoUndo: s.NoUndo, VPNDown: s.VPNDown, Access: s.Access}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f

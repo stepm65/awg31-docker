@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -74,6 +75,19 @@ func (f *fakeROS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			out = []map[string]string{}
 		}
 		write(out)
+	case r.Method == http.MethodPost && strings.HasSuffix(path, "/move"):
+		var mv struct{ Numbers, Destination string }
+		_ = json.NewDecoder(r.Body).Decode(&mv)
+		t := strings.TrimSuffix(path, "/move")
+		var row map[string]string
+		f.tables[t] = slices.DeleteFunc(f.tables[t], func(x map[string]string) bool {
+			if x[".id"] == mv.Numbers {
+				row = x
+			}
+			return x[".id"] == mv.Numbers
+		})
+		f.insert(t, row, mv.Destination)
+		write([]string{})
 	case r.Method == http.MethodPut:
 		var row map[string]string
 		_ = json.NewDecoder(r.Body).Decode(&row)
@@ -89,7 +103,9 @@ func (f *fakeROS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if row["timeout"] != "" {
 			row["dynamic"] = "true"
 		}
-		f.tables[path] = append(f.tables[path], row)
+		before := row["place-before"]
+		delete(row, "place-before")
+		f.insert(path, row, before)
 		write(row)
 	case r.Method == http.MethodPatch || r.Method == http.MethodDelete:
 		i := strings.LastIndex(path, "/")
@@ -115,6 +131,15 @@ func (f *fakeROS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(404)
 	}
+}
+
+func (f *fakeROS) insert(table string, row map[string]string, before string) {
+	rows := f.tables[table]
+	i := len(rows)
+	if before != "" {
+		i = slices.IndexFunc(rows, func(x map[string]string) bool { return x[".id"] == before })
+	}
+	f.tables[table] = slices.Insert(slices.Clone(rows), i, row)
 }
 
 func (f *fakeROS) list(table, field string) []string {

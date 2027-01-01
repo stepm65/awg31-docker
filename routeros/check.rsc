@@ -1,7 +1,7 @@
 # ============================================================================
 #  check.rsc — проверка установки awg31 на роутере. Только читает настройки, ничего не меняет.
 #
-#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
+#  /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
 #
 #  Строки: [ OK ] всё хорошо, [FAIL] не работает (справа — что сделать), [WARN] стоит посмотреть,
 #  [ -- ] сведения, [ ?? ] роутер не ответил на вопрос (другая версия RouterOS).
@@ -44,8 +44,8 @@
 :global AWG31HOMEDNS
 :local home "off"
 :if ([:typeof $AWG31HOMEDNS] = "str") do={ :if ($AWG31HOMEDNS = "router") do={ :set home "router" } }
-:local ver "0.16.0"
-:local image "ghcr.io/stepm65/awg31-docker:0.16.0"
+:local ver "0.17.0"
+:local image "ghcr.io/stepm65/awg31-docker:0.17.0"
 :local fail 0
 :local warn 0
 :local skip 0
@@ -180,7 +180,7 @@
 
 # --- mangle: есть, включены, в нужном порядке ---
 :do {
-  :local want {"accept_veth"; "accept_container"; "mark_conn"; "mark_dev"; "mark_all"; "route"}
+  :local want {"accept_veth"; "accept_container"; "mark_conn"; "mark_dev"; "mark_all"; "back"; "hold"; "direct"; "route"}
   :local missing ""
   :local off ""
   :local order true
@@ -200,13 +200,14 @@
       :if ($first < 0) do={ :set first $at }
       :if ($at <= $prev) do={ :set order false }
       :set prev $at
-      :if ([:tostr [/ip/firewall/mangle/get [:pick $id 0] disabled]] = "true") do={ :set off ($off . " " . $c) }
+      # direct включает Netwatch, пока VPN не работает
+      :if (($c != "direct") && ([:tostr [/ip/firewall/mangle/get [:pick $id 0] disabled]] = "true")) do={ :set off ($off . " " . $c) }
     }
   }
   :if ([:len $missing] > 0) do={ :put ("[FAIL]  mangle rules missing:" . $missing . " -> run router-setup.rsc"); :set fail ($fail + 1) }
   :if ([:len $off] > 0) do={ :put ("[FAIL]  mangle rules disabled:" . $off . " -> enable them in /ip/firewall/mangle"); :set fail ($fail + 1) }
   :if (!$order) do={ :put "[FAIL]  mangle rules are in the wrong order -> run router-setup.rsc"; :set fail ($fail + 1) }
-  :if (([:len $missing] = 0) && ([:len $off] = 0) && $order) do={ :put "[ OK ]  mangle rules: all 6 in the right order" }
+  :if (([:len $missing] = 0) && ([:len $off] = 0) && $order) do={ :put "[ OK ]  mangle rules: all 9 in the right order" }
   :if ($first > 0) do={ :put ("[WARN]  other mangle rules above ours: " . $first . ". They may take the traffic first -> run router-setup.rsc"); :set warn ($warn + 1) }
 } on-error={ :put "[ ?? ]  mangle rules"; :set skip ($skip + 1) }
 :do {
@@ -215,6 +216,18 @@
     :if ([:len $id] > 0) do={ :put ("[ -- ]  packets, " . $c . ": " . [:tostr [/ip/firewall/mangle/get [:pick $id 0] packets]]) }
   }
 } on-error={ :put "[ ?? ]  packet counters"; :set skip ($skip + 1) }
+
+# --- Кого пускать напрямую, пока VPN не работает ---
+:do {
+  :local d [:len [/ip/firewall/address-list/find list=($alist . "-direct")]]
+  :if ([:len [/tool/netwatch/find comment=($pfx . "direct")]] = 0) do={
+    :put ("[FAIL]  no netwatch probe " . $pfx . "direct -> run router-setup.rsc")
+    :set fail ($fail + 1)
+  } else={
+    :if ($d = 0) do={ :put "[ OK ]  without the VPN: the traffic of the rules is blocked" } else={ :put "[ OK ]  without the VPN: some or all devices go directly (chosen in the console)" }
+    :if ([:len [/ip/firewall/mangle/find where comment=($pfx . "direct") and !disabled]] > 0) do={ :put "[ -- ]  the probe says there is no working tunnel now" }
+  }
+} on-error={ :put "[ ?? ]  probe for the time without the VPN"; :set skip ($skip + 1) }
 
 # --- fasttrack, NAT и правила firewall ---
 :do {

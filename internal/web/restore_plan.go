@@ -184,7 +184,7 @@ func (s *Server) planRestore(st store.State, profiles map[string]string, keepSub
 		{"schedule", len(cur.Schedule)+len(st.Schedule) == 0 || sameJSON(cur.Schedule, st.Schedule)},
 		{"subs", sameJSON(subs(cur.Subs), subs(st.Subs))},
 		{"failover", sameJSON(cur.FailoverSettings(), st.FailoverSettings()) && slices.Equal(cur.Priority, st.Priority)},
-		{"router", cur.NoUndo == st.NoUndo && sameJSON(cur.RouterSettings(), st.RouterSettings())},
+		{"router", cur.NoUndo == st.NoUndo && sameJSON(cur.VPNDown, st.VPNDown) && sameJSON(cur.RouterSettings(), st.RouterSettings())},
 		{"notify", sameJSON(cur.NotifySettings(), st.NotifySettings())},
 		{"inbound", sameJSON(inbound(cur), inbound(st))},
 	} {

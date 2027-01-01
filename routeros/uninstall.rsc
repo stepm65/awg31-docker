@@ -55,6 +55,7 @@
 :do {
   :local n [:len [/tool/netwatch/find comment=($pfx . "health")]]
   /tool/netwatch/remove [find comment=($pfx . "health")]
+  /tool/netwatch/remove [find comment=($pfx . "direct")]
   :put ("netwatch: removed " . $n)
 } on-error={ :put "netwatch: skipped" }
 
@@ -145,7 +146,7 @@
   :put ("address list " . $alist . ": removed entries with an awg31 comment (your own entries are kept; AWG31PURGE true removes all)")
 }
 
-:foreach k in={"-dev"; "-all"} do={
+:foreach k in={"-dev"; "-all"; "-direct"; "-hold"} do={
   :do { /ip/firewall/address-list/remove [find where list=($alist . $k) comment~"^awg31"] } on-error={}
   :if ($purge) do={ :do { /ip/firewall/address-list/remove [find where list=($alist . $k) dynamic=no] } on-error={} }
 }

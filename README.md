@@ -4,7 +4,7 @@
 
 An **AmneziaWG 3.1** client in a container with a bilingual (RU/EN) web console that looks and behaves like the [amneziawg31-installer](https://github.com/stepm65/amneziawg31-installer) panel: `.conf` profiles, turning tunnels on and off, autostart after a reboot and **a subscription taken straight from your panel**. Runs in Docker and **on MikroTik routers (arm64 and arm32)**. No CDN, no third-party Go modules, no web terminal.
 
-Version **0.16.0** · GPL-3.0 licence · not affiliated with the AmneziaVPN developers.
+Version **0.17.0** · GPL-3.0 licence · not affiliated with the AmneziaVPN developers.
 
 ![Overview](docs/screenshots/en-overview.png)
 
@@ -34,6 +34,10 @@ Version **0.16.0** · GPL-3.0 licence · not affiliated with the AmneziaVPN deve
 - **Schedule and temporary mode (0.15.0):** what goes through the VPN changes by day and hour, including a pause; a device mode can be set for 1, 2 or 6 hours or until morning and returns by itself.
 - **"Fastest" group (0.15.0):** traffic uses the working tunnel with the best ping, without frequent switching.
 - **Rule suggestions (0.15.0):** repeats, rules that are never reached and tunnels that no longer exist.
+- **Router check and repair (0.17.0):** "RouterOS" → "Status" compares the router rules with what the setup makes: missing, turned off, set differently, wrong order. "Fix" shows the list first and changes only the container's rules; your own rules are only shown.
+- **When the VPN is down (0.17.0):** by default the traffic of the rules is blocked. In the console you can choose to let it go directly and set exceptions for devices.
+- **Traffic by rule (0.17.0):** every rule shows how much went through it today, in 7 and 30 days, and which devices use it.
+- **Console only from chosen addresses (0.17.0):** others do not even see the sign-in form.
 - **You see changes before they happen (0.16.0):** the `install.rsc` menu lists what will be added, changed and removed on the router, and waits for an answer after the installation: with no answer for 5 minutes the router turns the awg31 rules off by itself. Before a backup is restored, the console shows which tunnels, rules and devices will be deleted, replaced or added.
 - **Complete removal (0.15.1):** the `install.rsc` menu removes the container and all its traces on the router: rules, lists, user, certificate, files and data, then checks that nothing is left.
 - **New version notice:** once a day the container asks GitHub for the latest release and shows a banner with the update commands (plus one notification per version). It never updates itself, and the request carries neither its version nor any details of the installation. The banner appears once the image and the release files are built. Turn it off on the Maintenance page or with `UPDATE_CHECK=off`.
@@ -94,10 +98,10 @@ The administrator can also be set without a token through a secret: `ADMIN_PASSW
 RouterOS 7.20+ with the `container` package and container mode on (the script installs or explains what is missing). Paste one command into the RouterOS terminal:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 ```
 
-A menu opens with every setting visible: where to install, subnet, IPv6, port, what goes through the VPN, names of the objects on the router, the comment prefix. Enter installs with what is shown; a number changes a line. No external disk is required: the image (about 20 MiB) fits the internal storage and temporary files are kept in RAM. If the internal storage is small, the whole image lives in RAM and only the settings stay on flash. The script turns on a missing `container` package and container mode by itself (you press the button on the router) and goes on after the reboot. Run it again to update, change settings or remove. `install-container.rsc` does the same without questions, with `AWG31*` variables. On RouterOS 7.22+ the `/app` store is an alternative: `/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/store.yaml"` and then install "awg31" in WebFig or WinBox. Once the console is open, the **RouterOS** page shows a ready command that sets up the router for the mode you choose. Installation, the update through the menu and removal are checked on a CHR in every build (x86_64 and arm64, RouterOS 7.25); real ARM routers, installation into RAM and the `/app` variant were only run in a simulator or not at all: report what you see. Supported models, address-list routing and what was verified: [docs/MIKROTIK.md](docs/MIKROTIK.md) (Russian).
+A menu opens with every setting visible: where to install, subnet, IPv6, port, what goes through the VPN, names of the objects on the router, the comment prefix. Enter installs with what is shown; a number changes a line. No external disk is required: the image (about 20 MiB) fits the internal storage and temporary files are kept in RAM. If the internal storage is small, the whole image lives in RAM and only the settings stay on flash. The script turns on a missing `container` package and container mode by itself (you press the button on the router) and goes on after the reboot. Run it again to update, change settings or remove. `install-container.rsc` does the same without questions, with `AWG31*` variables. On RouterOS 7.22+ the `/app` store is an alternative: `/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/store.yaml"` and then install "awg31" in WebFig or WinBox. Once the console is open, the **RouterOS** page shows a ready command that sets up the router for the mode you choose. Installation, the update through the menu and removal are checked on a CHR in every build (x86_64 and arm64, RouterOS 7.25); real ARM routers, installation into RAM and the `/app` variant were only run in a simulator or not at all: report what you see. Supported models, address-list routing and what was verified: [docs/MIKROTIK.md](docs/MIKROTIK.md) (Russian).
 
 To check the installation (`check.rsc`, read only) or go back to an earlier version, see [docs/MIKROTIK.md](docs/MIKROTIK.md#проверка-установки) (in Russian).
 
@@ -129,6 +133,7 @@ Good to know:
 | `UI_TLS_SANS` | Extra names/IPs in the self-signed certificate | — |
 | `AWG_AUTO_ROUTE` | Gateway mode: NAT, MSS clamping and routing LAN traffic through a separate table | `on` |
 | `AWG_KILLSWITCH` | Kill switch: while no tunnel is up, LAN traffic is dropped (blackhole) instead of bypassing the VPN | `on` |
+| `AWG_UI_ALLOW` | `any` ignores the list of addresses the console opens from ("Maintenance" → "Access"). Use it if you locked yourself out | not set |
 | `AWG_TUNNEL_INBOUND` | New connections from the tunnel to the console, DNS and the home network: `block` drops them, `allow` lets them in, but beyond the container only to private networks, `all` also lets them out to the internet through your home. Unset: switches on each tunnel’s page decide: the home network and internet through home (blocked by default); set: it applies to all tunnels and the switches are locked. Server profiles are not restricted | — |
 | `AWG_ENABLE_IPV6` | IPv6 in the tunnel: NAT66, IPv6 rules and routes; without IPv6 in the container only IPv4 is used | `on` |
 | `AWG_GROUP_IPV6_BALANCE` | Balance IPv6 between the members of a tunnel group (multipath route); if the kernel refuses it, IPv6 falls back to one member and the log says so | `off` |

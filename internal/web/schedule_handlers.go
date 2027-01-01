@@ -107,6 +107,15 @@ func (s *Server) handleHints(w http.ResponseWriter, _ *http.Request, _ string) {
 	})})
 }
 
+// handleRuleUsage — расход по правилам: первая строка правила -> байты за сегодня, 7 и 30 дней.
+func (s *Server) handleRuleUsage(w http.ResponseWriter, _ *http.Request, _ string) {
+	rules, ok := map[int]usage.RuleUse{}, false
+	if s.cfg.Usage != nil {
+		rules, ok = s.cfg.Usage.RuleReport(s.cfg.Store.Snapshot().PolicySettings().Rules)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rules": rules, "ok": ok})
+}
+
 // handleTraffic — расход по дням: ?range=today|7|30|month.
 func (s *Server) handleTraffic(w http.ResponseWriter, r *http.Request, _ string) {
 	if s.cfg.Usage == nil {

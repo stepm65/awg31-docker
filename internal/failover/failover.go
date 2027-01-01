@@ -173,6 +173,19 @@ func (m *Monitor) Status() Status {
 	return st
 }
 
+// Dead — туннель поднят, но проверки подряд не проходят: порог неудач достигнут.
+func (m *Monitor) Dead(name string) bool {
+	m.init()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, h := range m.status.Tunnels {
+		if h.Name == name {
+			return h.Up && h.FailStreak >= max(1, m.status.Settings.Threshold)
+		}
+	}
+	return false
+}
+
 // Run выполняет проверки до отмены ctx. Период берётся из настроек при
 // каждой итерации.
 func (m *Monitor) Run(ctx context.Context) {

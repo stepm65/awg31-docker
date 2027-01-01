@@ -231,15 +231,15 @@
 :if ($all) do={ :set dal "!awg31-local" }
 :local iall $iifl
 :if ([:len $iall] = 0) do={ :set iall "LAN" }
-:local rows {"accept_veth"={"in-interface"=$vname}; "accept_container"={"src-address"=$ip}; "mark_conn"={"dst-address-list"=$dal; "in-interface-list"=$iifl}; "mark_dev"={"src-address-list"=($alist . "-dev"); "in-interface-list"=$iifl}; "mark_all"={"src-address-list"=($alist . "-all"); "in-interface-list"=$iall}; "route"={"in-interface-list"=$iifl}}
-:foreach c in={"accept_veth"; "accept_container"; "mark_conn"; "mark_dev"; "mark_all"; "route"} do={
+:local rows {"accept_veth"={"in-interface"=$vname}; "accept_container"={"src-address"=$ip}; "mark_conn"={"dst-address-list"=$dal; "in-interface-list"=$iifl}; "mark_dev"={"src-address-list"=($alist . "-dev"); "in-interface-list"=$iifl}; "mark_all"={"src-address-list"=($alist . "-all"); "in-interface-list"=$iall}; "back"={"in-interface-list"="WAN"}; "hold"={"src-address-list"=($alist . "-hold"); "in-interface-list"=$iifl}; "direct"={"src-address-list"=($alist . "-direct"); "in-interface-list"=$iifl}; "route"={"in-interface-list"=$iifl}}
+:foreach c in={"accept_veth"; "accept_container"; "mark_conn"; "mark_dev"; "mark_all"; "back"; "hold"; "direct"; "route"} do={
   :set p ($rows->$c)
   :set cond ("comment=" . $q . $pfx . $c . $q)
   :set out ($out , [$chk $m ($pfx . $c) $cond $p $fresh])
 }
 
 :if (!$fresh && ([:len [/system/script/find name="awg31-rules-on"]] > 0)) do={
-  :local n [:len [/ip/firewall/mangle/find where comment~("^" . $pfx) and disabled]]
+  :local n [:len [/ip/firewall/mangle/find where comment~("^" . $pfx) and disabled and comment!=($pfx . "direct")]]
   :if ($n > 0) do={ :set out ($out , ("~ /ip/firewall/mangle         " . $n . " rules are turned off now  disabled: yes -> no")) }
 }
 
@@ -297,6 +297,8 @@
 :set cond ("comment=" . $q . $pfx . "health" . $q)
 :set p {"host"=$ip}
 :set out ($out , [$chk $m ($pfx . "health") $cond $p $fresh])
+:set cond ("comment=" . $q . $pfx . "direct" . $q)
+:set out ($out , [$chk $m ($pfx . "direct") $cond $p $fresh])
 :if ($home = "router") do={
   :local src $iifl
   :if ([:len $src] = 0) do={ :set src "!WAN" }

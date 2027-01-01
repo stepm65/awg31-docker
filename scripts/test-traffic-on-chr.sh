@@ -134,6 +134,8 @@ con rules "DIRECT 11.22.33.0/24"; see "весь трафик, правило DIR
 con rules ""; see "правило убрано" $VPN
 con scenario pick; see "только выбранное, сайт не выбран" $DIRECT
 con rules "PROXY 11.22.33.0/24"; see "правило PROXY: адрес попал в список роутера" $VPN
+for _ in $(seq $((40 * SLOW))); do get >/dev/null; con ruse >"$W/ru.txt"; grep -q '^0 ' "$W/ru.txt" || break; sleep 3; done
+if grep -q '^[1-9].* считается' "$W/ru.txt"; then echo "OK   расход по правилу: $(cat "$W/ru.txt")"; else echo "FAIL расход по правилу: $(cat "$W/ru.txt")"; fail=1; fi
 con rules ""; see "правило убрано: адрес ушёл из списка" $DIRECT
 con scenario all; see "снова весь трафик" $VPN
 
@@ -185,6 +187,38 @@ leak() { # название: 25 с запросов; сайт не должен 
 }
 docker pause vps >/dev/null; leak "сервер VPN не отвечает"; docker unpause vps >/dev/null; see "сервер вернулся" $VPN
 con down; leak "туннель выключен"; con up; see "туннель включён" $VPN
+
+echo "--- пока VPN не работает: напрямую и исключения"
+sd=$(ros ':put ("delay " . [/tool/netwatch/get [find comment="awg31_direct"] startup-delay])' | tr -d '\r')
+if echo "$sd" | grep -qE '^delay (00:01:00|1m)$'; then echo "OK   после загрузки роутера проба ждёт минуту"; else echo "FAIL задержка пробы: $sd"; fail=1; fi
+con rdown direct; con down; see "туннель выключен, выбрано напрямую" $DIRECT 90; con up; see "туннель вернулся: снова через VPN" $VPN 90
+con rdown direct pc; con down; nap 25; leak "напрямую всем, кроме этого устройства"; con up; see "туннель вернулся" $VPN 90
+con rdown block pc; con down; see "блокировать всем, кроме этого устройства" $DIRECT 90; con up; see "туннель вернулся, исключение снято" $VPN 90
+con rdown direct; docker pause vps >/dev/null; see "сервер VPN молчит, выбрано напрямую" $DIRECT 180; docker unpause vps >/dev/null; see "сервер ожил: снова через VPN" $VPN 300
+T=300 ros '/container/stop [find name="awg31"]'; see "контейнер остановлен, выбрано напрямую" $DIRECT 90
+ros '/container/start [find name="awg31"]'; con wait; con login; see "контейнер вернулся: снова через VPN" $VPN 120; con rdown block
+
+echo "--- проверка и починка правил"
+checks() { # название ожидаемое: строка «ошибок N»
+    con "${CK:-check}" >"$W/ck.txt"; if grep -q "^ошибок $2 " "$W/ck.txt"; then echo "OK   $1: $(cat "$W/ck.txt")"; else echo "FAIL $1: $(cat "$W/ck.txt")"; fail=1; fi
+}
+repair() { # начало названий: ломаем и чиним
+    checks "исправный роутер ($1)" 0
+    ros "/ip/firewall/mangle/add chain=prerouting action=accept src-address=192.0.2.9 disabled=yes comment=\"$1printer\"; /ip/firewall/mangle/remove [find comment=\"$1mark_all\" or comment=\"$1hold\"]; /ip/firewall/mangle/disable [find comment=\"$1mark_dev\" or comment=\"$1mark_conn\"]; /ip/firewall/mangle/move [find comment=\"$1route\"] destination=[find comment=\"$1mark_conn\"]; /ip/route/remove [find comment=\"$1bh\"]; /ip/route/set [find comment=\"$1default\"] gateway=192.168.253.3; /ip/firewall/nat/remove [find comment=\"$1nat\"]; /ip/firewall/filter/remove [find comment=\"$1out\"]; /ip/firewall/address-list/remove [find list=awg31-local address=10.0.0.0/8]" || true
+    checks "сломанный роутер ($1)" 10
+    CK=fix checks "после «Исправить» ($1)" 0
+    ros "/ip/firewall/mangle/print where comment~\"^$1\"; /ip/route/print detail where comment~\"^$1\"" || true
+    if [ "$(ros ":put [:len [/ip/firewall/mangle/find where comment=\"$1printer\" and disabled]]" | tr -d '\r')" = 1 ]; then echo "OK   похожее правило пользователя не тронуто"; else echo "FAIL чужое правило"; fail=1; fi
+    ros "/ip/firewall/mangle/remove [find comment=\"$1printer\"]"
+}
+repair awg31_; see "после починки: через VPN" $VPN
+
+echo "--- консоль только с выбранных адресов"
+ip -n client addr add 192.168.88.11/24 dev c1
+from() { ip netns exec client curl -sk -m 10 -o /dev/null -w '%{http_code}' --interface "$1" https://192.168.253.2:8443/ || true; }
+con access on; a=$(from 192.168.88.10) b=$(from 192.168.88.11); con access off; c=$(from 192.168.88.11)
+if [ "$a$b$c" = 200403200 ]; then echo "OK   свой адрес $a, чужой $b, выключено $c"; else echo "FAIL доступ: свой $a, чужой $b, выключено $c"; fail=1; fi
+ip -n client addr del 192.168.88.11/24 dev c1
 # расход считается раз в минуту: ждём, пока появится
 for _ in $(seq $((40 * SLOW))); do get >/dev/null; con traffic >"$W/u0.txt"; grep -q '^0 ' "$W/u0.txt" || break; sleep 3; done
 T=300 ros '/container/stop [find name="awg31"]'; nap 12
@@ -217,13 +251,14 @@ put "$TAR" "awg31-$V-linux-$arch.tar"
 menu "$W/m4.txt" 9 vpn 10 vpn-sites 11 tunnel 12 my_ "" "" y
 sed -n '/WHAT WILL CHANGE/,/router architecture/p' "$W/m4.txt" | head -20
 names() { ros ':put ("names " . [:len [/container/find name="vpn"]] . [:len [/routing/table/find name="tunnel"]] . [:len [/ip/firewall/mangle/find comment~"^my_"]] . [:len [/ip/firewall/mangle/find comment~"^awg31_"]] . [:len [/interface/list/find name=WAN]])' | tr -d '\r'; }
-if names | grep -q 'names 11601'; then echo "OK   свои имена на роутере"; else echo "FAIL свои имена: $(names)"; tail -25 "$W/m4.txt"; fail=1; fi
+if names | grep -q 'names 11901'; then echo "OK   свои имена на роутере"; else echo "FAIL свои имена: $(names)"; tail -25 "$W/m4.txt"; fail=1; fi
 con wait; con setup "$(grep -oE '[0-9a-f]{32}' "$W/m4.txt" | tail -1)"; con profile vps "$W/vps.conf"; link; nap 3; con router chr-test-rest; con device
 if [ "$(con list)" = vpn-sites ]; then echo "OK   контейнер знает свой список"; else echo "FAIL список: $(con list)"; fail=1; fi
 see "свои имена, ничего не выбрано" $DIRECT
 con scenario pick; con rules "PROXY 11.22.33.0/24"; see "свои имена: адрес попал в список vpn-sites" $VPN
 con rules ""; see "свои имена: адрес ушёл" $DIRECT
 con device vpn; see "свои имена: устройство через VPN" $VPN
+repair my_; see "свои имена: после починки через VPN" $VPN
 con undo off; menu "$W/m5.txt" 1 ""
 if grep -q 'Automatic undo is off' "$W/m5.txt" && ! grep -q 'Keep the changes' "$W/m5.txt" && left | grep -q 'left 0'; then echo "OK   автоотмена выключена в консоли: вопроса нет"; else echo "FAIL переключатель"; tail -25 "$W/m5.txt"; fail=1; fi
 con wait; con login; see "свои имена: после обновления через VPN" $VPN

@@ -2,7 +2,7 @@
 #  install.rsc — установка awg31 с меню: все настройки видны сразу, любую можно поменять.
 #  arm64, arm (ARMv7) и x86_64 (CHR), RouterOS 7.20+.
 #
-#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+#    /tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 #
 #  Enter — установить с тем, что показано; номер — поменять строку. Повторный запуск предлагает
 #  обновить, изменить настройки или удалить.
@@ -19,7 +19,7 @@
 #  RouterOS не разбирает весь блок. Поэтому здесь они встречаются только внутри :parse.
 # ============================================================================
 {
-:local ver "0.16.0"
+:local ver "0.17.0"
 :local src ("https://raw.githubusercontent.com/stepm65/awg31-docker/v" . $ver . "/routeros/")
 :global AWG31SRC
 :if ([:typeof $AWG31SRC] = "str") do={ :if ([:len $AWG31SRC] > 0) do={ :set src $AWG31SRC } }
@@ -703,11 +703,12 @@
       :if ($3) do={ :set t ($t . ":do { /interface/list/member/" . $w . " [find list=\"WAN\" comment=\"awg31: default route interface\"] } on-error={}\r\n") }
       :return $t
     }
-    :local toff ("# awg31: turns the rules off, the traffic goes past the VPN\r\n:do { /tool/netwatch/disable [find comment=\"" . $px . "homedns\"] } on-error={}\r\n/ip/firewall/nat/disable [find comment~\"^" . $px . "dns_\"]\r\n")
+    :local toff ("# awg31: turns the rules off, the traffic goes past the VPN\r\n:do { /tool/netwatch/disable [find where comment=\"" . $px . "homedns\" or comment=\"" . $px . "direct\"] } on-error={}\r\n/ip/firewall/nat/disable [find comment~\"^" . $px . "dns_\"]\r\n")
     :set toff ($toff . [$sw "disable" $px $setwan])
     :set toff ($toff . ":log warning \"awg31: the rules \\\"" . $px . "...\\\" are turned off. Traffic goes past the VPN. To turn them on: /system/script/run awg31-rules-on\"\r\n/system/scheduler/remove [find name=\"awg31-undo\"]\r\n")
     :local ton ("# awg31: turns the rules on again after awg31-undo\r\n" . [$sw "enable" $px $setwan])
-    :set ton ($ton . ":do { /tool/netwatch/enable [find comment=\"" . $px . "homedns\"] } on-error={}\r\n:log info \"awg31: the rules are turned on\"\r\n:do { /system/script/remove [find name=\"awg31-undo\"] } on-error={}\r\n:do { /system/script/remove [find name=\"awg31-rules-on\"] } on-error={}\r\n")
+    :set ton ($ton . "/ip/firewall/mangle/disable [find comment=\"" . $px . "direct\"]\r\n")
+    :set ton ($ton . ":do { /tool/netwatch/enable [find where comment=\"" . $px . "homedns\" or comment=\"" . $px . "direct\"] } on-error={}\r\n:log info \"awg31: the rules are turned on\"\r\n:do { /system/script/remove [find name=\"awg31-undo\"] } on-error={}\r\n:do { /system/script/remove [find name=\"awg31-rules-on\"] } on-error={}\r\n")
     :if ($undo) do={
       /system/script/add name="awg31-undo" source=$toff comment="awg31: turns the rules off if nobody answers after the installation"
       /system/script/add name="awg31-rules-on" source=$ton comment="awg31: turns the rules on again"

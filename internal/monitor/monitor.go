@@ -161,6 +161,7 @@ type Monitor struct {
 	snapAt  time.Time
 	source  string
 	peak    MemPeak
+	rules   ruleBytes // только для счётчика расхода: он один и зовёт раз в минуту
 }
 
 func (m *Monitor) init() {

@@ -7,11 +7,14 @@
 #     (если контейнер или туннель недоступен, трафик из списка не уходит мимо VPN);
 #   - mangle: в туннель идёт трафик клиентов к адресам из address-list «awg31» (с любого
 #     интерфейса, кроме veth контейнера). Правила awg31 ставятся выше остальных mangle-правил
-#     в порядке accept_veth, accept_container, mark_conn, mark_dev, mark_all, route (свои метки
+#     в порядке accept_veth, accept_container, mark_conn, mark_dev, mark_all, back, hold, direct, route (свои метки
 #     роутера не перехватывают этот трафик);
 #   - mark_dev и mark_all: весь интернет-трафик устройств из списка «awg31-dev» и, если консоль
 #     включила сценарий «весь трафик», всей сети LAN («awg31-all»). Оба списка заполняет контейнер,
 #     пока они пусты, правила ничего не ловят. Только IPv4;
+#   - hold и direct: что делать, пока VPN не работает. По умолчанию трафик из правил блокируется. Кого
+#     пускать напрямую, выбирают в консоли: контейнер заполняет списки «awg31-direct» (пускать) и «awg31-hold»
+#     (всё равно блокировать), а правило direct включает Netwatch, только пока нет живого туннеля;
 #   - fasttrack не перехватывает помеченные соединения;
 #   - srcnat для самого контейнера, разрешение ему выхода в интернет (правила awg31_icmp и
 #     awg31_out только для его veth) и запрет новых соединений к нему с WAN;
@@ -208,7 +211,7 @@
 
 # --- 4. mangle: выборочная маршрутизация по address-list (по умолчанию «awg31») ---
 # Порядок правил сверху вниз: awg31_accept_veth, awg31_accept_container, awg31_mark_conn,
-# awg31_mark_dev, awg31_mark_all, awg31_route. mark_conn обязан стоять выше route: иначе первый пакет соединения (SYN) не
+# awg31_mark_dev, awg31_mark_all, awg31_back, awg31_hold, awg31_direct, awg31_route. mark_conn обязан стоять выше route: иначе первый пакет соединения (SYN) не
 # получает routing-mark и уходит мимо контейнера, а остальные пакеты уходят в контейнер.
 # accept_veth пропускает всё, что пришло из контейнера: без него ответы из туннеля (метка
 # соединения awg31) снова получали бы routing-mark и возвращались в контейнер.
@@ -237,6 +240,24 @@
     /ip/firewall/mangle/set [find comment=$c] src-address-list=($alist . "-" . $k)
   }
 }
+# VPN не работает: hold — то же, что route, для тех, кого напрямую не пускать; direct (выключено, его
+# включает Netwatch) пропускает остальных из своего списка мимо контейнера. Ответы на такие соединения
+# приходят с WAN уже не от устройства, а от сайта: back не даёт отправить их в контейнер
+:if ([:len [/ip/firewall/mangle/find comment=($pfx . "back")]] = 0) do={
+  /ip/firewall/mangle/add chain=prerouting action=accept connection-mark=$tbl in-interface-list=WAN comment=($pfx . "back")
+}
+:if ([:len [/ip/firewall/mangle/find comment=($pfx . "hold")]] = 0) do={
+  /ip/firewall/mangle/add chain=prerouting action=mark-routing connection-mark=$tbl src-address-list=($alist . "-hold") \
+    new-routing-mark=$tbl passthrough=no comment=($pfx . "hold")
+} else={
+  /ip/firewall/mangle/set [find comment=($pfx . "hold")] src-address-list=($alist . "-hold")
+}
+:if ([:len [/ip/firewall/mangle/find comment=($pfx . "direct")]] = 0) do={
+  /ip/firewall/mangle/add chain=prerouting action=accept connection-mark=$tbl src-address-list=($alist . "-direct") \
+    disabled=yes comment=($pfx . "direct")
+} else={
+  /ip/firewall/mangle/set [find comment=($pfx . "direct")] src-address-list=($alist . "-direct")
+}
 # режим «весь трафик»: вместо списка — всё, кроме awg31-local
 :if ($all) do={
   /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] dst-address-list="!awg31-local"
@@ -256,12 +277,16 @@
   /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] in-interface-list=$iifl
   /ip/firewall/mangle/set [find comment=($pfx . "mark_dev")] in-interface-list=$iifl
   /ip/firewall/mangle/set [find comment=($pfx . "mark_all")] in-interface-list=$iifl
+  /ip/firewall/mangle/set [find comment=($pfx . "hold")] in-interface-list=$iifl
+  /ip/firewall/mangle/set [find comment=($pfx . "direct")] in-interface-list=$iifl
   /ip/firewall/mangle/set [find comment=($pfx . "route")] in-interface-list=$iifl
 } else={
   # вся сеть — только LAN: иначе в туннель попали бы и другие контейнеры роутера
   /ip/firewall/mangle/set [find comment=($pfx . "mark_all")] in-interface-list="LAN"
   :do { /ip/firewall/mangle/set [find comment=($pfx . "mark_dev")] !in-interface-list } on-error={}
   :do { /ip/firewall/mangle/set [find comment=($pfx . "mark_conn")] !in-interface-list } on-error={}
+  :do { /ip/firewall/mangle/set [find comment=($pfx . "hold")] !in-interface-list } on-error={}
+  :do { /ip/firewall/mangle/set [find comment=($pfx . "direct")] !in-interface-list } on-error={}
   :do { /ip/firewall/mangle/set [find comment=($pfx . "route")] !in-interface-list } on-error={}
 }
 
@@ -275,7 +300,7 @@
 :if ([:typeof $AWG31LAST] = "bool") do={ :set last $AWG31LAST }
 :if (!$last) do={
   # 1) блок правил awg31 — в начало цепочки
-  :foreach c in={"route";"mark_all";"mark_dev";"mark_conn";"accept_container";"accept_veth"} do={
+  :foreach c in={"route";"direct";"hold";"back";"mark_all";"mark_dev";"mark_conn";"accept_container";"accept_veth"} do={
     :local id [/ip/firewall/mangle/find comment=($pfx . $c)]
     :if ([:len $id] > 0) do={
       :do { /ip/firewall/mangle/move numbers=$id destination=[:pick [/ip/firewall/mangle/find] 0] } on-error={}
@@ -284,11 +309,11 @@
   # 2) порядок внутри блока задаём относительно самих правил (move X Y ставит X перед Y), чтобы
   #    результат не зависел от того, какое правило RouterOS считает «первым»
   :local rt [:pick [/ip/firewall/mangle/find comment=($pfx . "route")] 0]
-  :foreach c in={"accept_veth";"accept_container";"mark_conn";"mark_dev";"mark_all"} do={
+  :foreach c in={"accept_veth";"accept_container";"mark_conn";"mark_dev";"mark_all";"back";"hold";"direct"} do={
     :local id [/ip/firewall/mangle/find comment=($pfx . $c)]
     :if ([:len $id] > 0) do={ :do { /ip/firewall/mangle/move numbers=[:pick $id 0] destination=$rt } on-error={} }
   }
-  :put "+ container mangle rules are above all other mangle rules: accept_veth, accept_container, mark_conn, mark_dev, mark_all, route"
+  :put "+ container mangle rules are above all other mangle rules: accept_veth, accept_container, mark_conn, mark_dev, mark_all, back, hold, direct, route"
 }
 
 # --- 5. srcnat контейнера, выход контейнера в интернет и защита консоли от WAN ---
@@ -444,6 +469,27 @@
   /tool/netwatch/set [find comment=($pfx . "health")] host=$ip
 }
 
+# --- 7a. Кого пускать напрямую, пока VPN не работает ---
+# Сами списки ведёт контейнер; пока список direct пуст, скрипты ничего не меняют. Старые соединения шли
+# другой дорогой и сами не оживут, поэтому при переключении их разрываем. Имена из правил, которые роутер
+# спрашивает у контейнера (FWD), отдаём самому роутеру, только если напрямую пускают всех: иначе
+# устройство, которое надо блокировать, узнало бы адреса, которых нет в списке.
+:local q "\""
+:local m "/ip/firewall/mangle/"
+:local al "/ip/firewall/address-list/find list="
+:local cut (":if ([:len [" . $al . $q . $alist . "-direct" . $q . "]] > 0) do={ :do { /ip/firewall/connection/remove [find connection-mark=" . $q . $tbl . $q . "] } on-error={} }")
+:local ds "[find where type=FWD and comment~\"^awg31\"]"
+:local down ($m . "enable [find comment=" . $q . $pfx . "direct" . $q . "]\r\n" . $cut . "\r\n:if (([:len [" . $al . $q . $alist . "-direct" . $q . " address=" . $q . "0.0.0.0/1" . $q . "]] > 0) && ([:len [" . $al . $q . $alist . "-hold" . $q . "]] = 0)) do={ /ip/dns/static/disable " . $ds . " }")
+:local up ($m . "disable [find comment=" . $q . $pfx . "direct" . $q . "]\r\n" . $cut . "\r\n/ip/dns/static/enable " . $ds)
+# новая проба сразу выполнит нужный скрипт
+/tool/netwatch/remove [find comment=($pfx . "direct")]
+/tool/netwatch/add type=http-get host=$ip port=8081 interval=15s comment=($pfx . "direct") up-script=$up down-script=$down
+# После загрузки роутера Netwatch по умолчанию молчит 5 минут. Старые версии этого поля не знают
+:do {
+  :local early [:parse "/tool/netwatch/set \$1 startup-delay=1m"]
+  $early [/tool/netwatch/find comment=($pfx . "direct")]
+} on-error={}
+
 # --- 8. DNS дома ---
 # /ip/dns (серверы и DoH роутера) скрипт не меняет. AWG31HOMEDNS "router": запросы клиентов к адресу
 # роутера уходят в контейнер правилом dstnat, и он видит имена сайтов. Netwatch держит правило
@@ -504,6 +550,10 @@
     # новая проба сразу выполнит нужный скрипт: правило включится, если VPN уже работает
     /tool/netwatch/remove [find comment=($pfx . "homedns")]
     /tool/netwatch/add type=http-get host=$ip port=8081 interval=15s comment=($pfx . "homedns") up-script=$on down-script=$off
+    :do {
+      :local early [:parse "/tool/netwatch/set \$1 startup-delay=1m"]
+      $early [/tool/netwatch/find comment=($pfx . "homedns")]
+    } on-error={}
     :put ("+ home DNS: requests of your devices to the router go to the container while the VPN works (" . $pfx . "dns_udp, " . $pfx . "dns_tcp)")
   }
 }
@@ -519,7 +569,7 @@
 :put ("  /ip/firewall/address-list/add list=" . $alist . " address=example.com")
 :if ([:len $ip6] > 0) do={ :put ("  /ipv6/firewall/address-list/add list=" . $alist . " address=example.com") }
 :put ("Netwatch: /tool/netwatch/enable [find comment=\"" . $pfx . "health\"]")
-:put ("Check the mangle order: /ip/firewall/mangle/print where comment~\"^" . $pfx . "\" (accept_veth, accept_container, mark_conn, mark_dev, mark_all, route)")
+:put ("Check the mangle order: /ip/firewall/mangle/print where comment~\"^" . $pfx . "\" (accept_veth, accept_container, mark_conn, mark_dev, mark_all, back, hold, direct, route)")
 :if ($home != "router") do={ :put ("Own DNS server at home (AdGuard, Pi-hole): set its upstream to " . $ip . " and the servers it uses now as fallback; do not change bootstrap") }
 :put ("Server mode: /ip/firewall/nat/enable [find comment=\"" . $pfx . "server_dstnat\"]; /ip/firewall/filter/enable [find comment=\"" . $pfx . "server_accept\"]")
 }

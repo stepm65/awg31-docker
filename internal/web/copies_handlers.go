@@ -112,7 +112,7 @@ func (s *Server) rollback(ctx context.Context, b store.CopyBody) error {
 	}
 	if err := s.cfg.Store.Update(func(st *store.State) error {
 		next := b.State
-		next.User, next.PassHash, next.LoginSeen, next.Update, next.Pause = st.User, st.PassHash, st.LoginSeen, st.Update, st.Pause
+		next.User, next.PassHash, next.LoginSeen, next.Update, next.Pause, next.Access = st.User, st.PassHash, st.LoginSeen, st.Update, st.Pause, st.Access
 		next.AdoptInstall(*st)
 		next.Settle(time.Now())
 		if next.Subs == nil {

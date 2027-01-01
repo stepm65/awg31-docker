@@ -27,7 +27,7 @@ awg31 работает контейнером на роутерах MikroTik с 
 ## Вариант 1: меню (RouterOS 7.20+)
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/install.rsc" dst-path=install.rsc check-certificate=yes-without-crl; /import install.rsc
 ```
 
 Меню показывает все настройки сразу. Номер меняет строку, `p` показывает таблицу снова, Enter показывает, что изменится на роутере: сколько объектов добавится, изменится, уйдёт и останется (`d` — все строки). До второго Enter ничего не меняется.
@@ -72,10 +72,10 @@ awg31 работает контейнером на роутерах MikroTik с 
 Вставьте в терминал RouterOS (WinBox: New Terminal, SSH или serial):
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/install-container.rsc" dst-path=install-container.rsc check-certificate=yes-without-crl; /import install-container.rsc
 ```
 
-Ссылка ведёт на файл фиксированной версии (тег `v0.16.0`), без перенаправлений. Скрипт сам:
+Ссылка ведёт на файл фиксированной версии (тег `v0.17.0`), без перенаправлений. Скрипт сам:
 
 1. проверяет всё заранее, до первого изменения на роутере: пакет `container` и режим контейнеров, версию RouterOS (7.20+), свободное место (35 МиБ на выбранном диске или во внутренней памяти), пересечение подсети контейнера с адресами на других интерфейсах; предупреждает, если в device-mode выключен `fetch`. Если чего-то не хватает, говорит, что сделать, и останавливается;
 2. выбирает место: где контейнер стоит сейчас, иначе первый диск не tmpfs со свободными 100 МиБ и более, иначе внутреннюю память с предупреждением (вручную: `:global AWG31DISK "usb1"` перед запуском);
@@ -96,8 +96,8 @@ awg31 работает контейнером на роутерах MikroTik с 
 
 С 0.13.0 GitHub подписывает, что файлы и образ собраны именно этим репозиторием и из какого коммита. Подмену файла в релизе видно так (нужен [GitHub CLI](https://cli.github.com) и вход в него):
 
-- файл: `gh attestation verify awg31-0.16.0-linux-arm64.tar --repo stepm65/awg31-docker`
-- образ: `gh attestation verify oci://ghcr.io/stepm65/awg31-docker:0.16.0 --repo stepm65/awg31-docker`
+- файл: `gh attestation verify awg31-0.17.0-linux-arm64.tar --repo stepm65/awg31-docker`
+- образ: `gh attestation verify oci://ghcr.io/stepm65/awg31-docker:0.17.0 --repo stepm65/awg31-docker`
 
 **Привилегированный режим (RouterOS 7.24+).** Скрипт создаёт контейнер с `privileged=yes` и включает этот режим уже существующему контейнеру при повторном запуске (работающий контейнер для этого останавливается и запускается снова). В привилегированном режиме RouterOS не урезает контейнеру права: `ip rule`, iptables, sysctl и `/dev/net/tun` работают так, как задумано образом. Цена — изоляция: по словам MikroTik, уязвимый привилегированный контейнер может менять firewall роутера и работать с дисками, так что консоль держите закрытой от WAN (правило `awg31_no_wan`) и не публикуйте порт 8443. Отключить: `:global AWG31PRIVILEGED false` перед запуском (для уже созданного контейнера: `/container/stop awg31; /container/set awg31 privileged=no; /container/start awg31`). На RouterOS до 7.24 параметра нет, скрипт пишет об этом и ставит контейнер как раньше. Вручную: `/container/stop awg31; /container/set awg31 privileged=yes; /container/start awg31`.
 
@@ -114,13 +114,13 @@ awg31 работает контейнером на роутерах MikroTik с 
 Добавьте магазин с приложением и установите его из WebFig или WinBox (раздел Apps):
 
 ```
-/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/store.yaml"
+/app/settings/set app-store-urls="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/store.yaml"
 ```
 
 `store.yaml` — тот же `app.yaml`, но массивом из одного приложения (так RouterOS ждёт магазин; файл собирает `scripts/gen-store-yaml.py`, CI проверяет, что они не расходятся). Для одного приложения без магазина:
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/app.yaml" dst-path=awg31-app.yaml check-certificate=yes-without-crl; /app/add disabled=no yaml=[/file/get awg31-app.yaml contents]
 ```
 
 Параметра `yaml-url=` у `/app/add` в документации MikroTik нет: в версиях до 0.9.9 здесь стояла именно такая команда, на неё не стоит полагаться. Если образ с `ghcr.io` не скачивается (таймаут), укажите зеркало: `/app/settings/set registry-mirrors=...`.
@@ -189,7 +189,7 @@ awg31 работает контейнером на роутерах MikroTik с 
 Скрипт `check.rsc` смотрит всё, что должно быть на роутере: контейнер, маршруты, порядок правил mangle, fasttrack, firewall, списки, связь консоли с роутером, DNS дома. Он только читает настройки и ничего не меняет.
 
 ```
-/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.16.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
+/tool/fetch url="https://raw.githubusercontent.com/stepm65/awg31-docker/v0.17.0/routeros/check.rsc" dst-path=awg31-check.rsc check-certificate=yes-without-crl; /import awg31-check.rsc
 ```
 
 В каждой строке итог: `[ OK ]`, `[FAIL]` (не работает, справа что сделать), `[WARN]` (стоит посмотреть), `[ -- ]` (сведения), `[ ?? ]` (эта версия RouterOS не ответила на вопрос). Паролей, ключей и внешних адресов в выводе нет, поэтому его можно приложить к сообщению об ошибке целиком. Для установки через `/app` скрипт не подходит: там другие имена. Проверен на имитаторе, на роутере ещё нет.
@@ -253,13 +253,17 @@ docker compose down --rmi all --volumes
 /ip/firewall/address-list/add list=awg31 address=example.com
 ```
 
-Правила `awg31_*` в mangle `router-setup.rsc` ставит выше всех остальных mangle-правил. Если на роутере уже есть своя маркировка (другой VPN, правила для SMTP и т.п.) с `accept` или `passthrough=no`, она остановила бы обработку раньше и трафик к адресам из списка `awg31` не дошёл бы до контейнера: счётчики `awg31_mark_conn` и `awg31_route` остаются нулевыми. Порядок внутри блока фиксированный: `awg31_accept_veth`, `awg31_accept_container`, `awg31_mark_conn`, `awg31_route`. `mark_conn` должен стоять выше `route`: иначе первый пакет соединения не получает routing-mark и уходит мимо контейнера, а остальные пакеты уходят в контейнер, и соединение рвётся. `accept_veth` пропускает всё, что пришло с veth контейнера: без него ответы из туннеля снова получали бы routing-mark и возвращались бы в контейнер. Проверка порядка: `/ip/firewall/mangle/print where comment~"awg31"`, счётчиков: `/ip/firewall/mangle/print stats where comment~"awg31"`. Чтобы оставить правила в конце цепочки, задайте перед запуском `:global AWG31LAST true`.
+Правила `awg31_*` в mangle `router-setup.rsc` ставит выше всех остальных mangle-правил. Если на роутере уже есть своя маркировка (другой VPN, правила для SMTP и т.п.) с `accept` или `passthrough=no`, она остановила бы обработку раньше и трафик к адресам из списка `awg31` не дошёл бы до контейнера: счётчики `awg31_mark_conn` и `awg31_route` остаются нулевыми. Порядок внутри блока фиксированный: `awg31_accept_veth`, `awg31_accept_container`, `awg31_mark_conn`, `awg31_mark_dev`, `awg31_mark_all`, `awg31_back`, `awg31_hold`, `awg31_direct`, `awg31_route`. `mark_conn` должен стоять выше `route`: иначе первый пакет соединения не получает routing-mark и уходит мимо контейнера, а остальные пакеты уходят в контейнер, и соединение рвётся. `accept_veth` пропускает всё, что пришло с veth контейнера: без него ответы из туннеля снова получали бы routing-mark и возвращались бы в контейнер. Проверка порядка: `/ip/firewall/mangle/print where comment~"awg31"`, счётчиков: `/ip/firewall/mangle/print stats where comment~"awg31"`. Чтобы оставить правила в конце цепочки, задайте перед запуском `:global AWG31LAST true`.
 
 Трафик клиентов принимается с любого интерфейса, кроме veth контейнера, поэтому клиенты за другим маршрутизатором или коммутатором (OSPF, VLAN, туннель) работают без настройки. Побочный эффект: к адресам из списка `awg31` в туннель попадает и трафик ваших других контейнеров, если они к ним обращаются. Чтобы ограничить источники, укажите свой список интерфейсов: `:global AWG31IIFLIST "awg31-in"`, затем `/interface/list/member/add list=awg31-in interface=<интерфейс к клиентам>` и повторите `/import router-setup.rsc` (список создаётся пустым, если его нет). Значение `!WAN` означает «любой интерфейс, кроме WAN». Вернуть умолчание: `:global AWG31IIFLIST ""`. В режиме `AWG31ALL` по умолчанию берётся список `LAN`, чтобы в туннель не попал весь интернет-трафик других контейнеров; клиентам вне `LAN` задайте `AWG31IIFLIST`. Узнать интерфейс клиентов можно по `/ip/route/print where dst-address~"сеть клиентов"` или `/routing/ospf/neighbor/print`.
 
 Имя списка можно выбрать своё, например если он у вас уже есть: задайте `:global AWG31LIST "my-vpn"` перед запуском скрипта (повторный запуск перенастроит mangle-правило) и то же имя на странице «RouterOS → Синхронизация». Имя может содержать латинские буквы, цифры, `_`, `.` и `-`. Какие из адресов списка пойдут в какой туннель, решают правила контейнера («Маршрутизация»), а не список.
 
 Если контейнер или туннель недоступен, срабатывает `blackhole` в таблице `awg31`, и трафик из списка не уходит мимо VPN. Проба здоровья `:8081` (только код 200/503) подключается к Netwatch: `/tool/netwatch/enable [find comment="awg31_health"]`.
+
+**Пускать напрямую, пока VPN не работает (0.17.0).** В консоли «RouterOS» → «Состояние» → «Если VPN не работает» выберите «Пускать напрямую» или добавьте исключения для устройств. Контейнер ведёт на роутере два списка источников: `awg31-direct` (пускать) и `awg31-hold` (всё равно блокировать). Правило `awg31_direct` обычно выключено: его включает Netwatch `awg31_direct`, когда проба `:8081` не отвечает, и выключает, когда VPN вернулся. Проба отвечает «не работает», когда остановлен контейнер, нет поднятых туннелей или все они не проходят проверку (сервер молчит). Правило `awg31_back` возвращает устройствам ответы, пришедшие с WAN. При переключении соединения с меткой контейнера разрываются: они шли другой дорогой и сами бы не ожили. Если напрямую пускают всех без исключений, на это время отключаются и записи DNS FWD контейнера. Только IPv4. В режиме BGP адреса из правил идут напрямую сразу после остановки контейнера независимо от этой настройки: роутер теряет его маршруты.
+
+**Проверка и починка из консоли (0.17.0).** «RouterOS» → «Состояние» → «Проверить» сверяет правила с тем, что ставит `router-setup.rsc`. Правило считается правилом контейнера, только если его комментарий целиком совпадает с началом из установки и известным окончанием (`awg31_` + `mark_conn`). Остальные правила, в том числе fasttrack, консоль не меняет. Если ни одного правила контейнера не нашлось, исправления не предлагаются: контейнер не знает выбранных вами имён, обновите его через меню.
 
 Из клиентского туннеля принимаются только ответы на ваши соединения: сервер VPN не может сам открыть консоль контейнера или устройство домашней сети. Если вы заходите через VPN на устройства и подсети дома, включите в консоли «Туннели → имя туннеля → Доступ к домашней сети»: настройка своя у каждого туннеля, действует сразу, перезапуск не нужен. Домашние устройства видят такие соединения с адреса контейнера, поэтому маршрут к адресам VPN на роутере не нужен. На сервере VPN домашние подсети должны быть в `AllowedIPs` этого клиента, например `10.8.0.2/32, 192.168.88.0/24`. Профилей-серверов это не касается.
 

@@ -298,6 +298,7 @@ select.cell-input{width:auto;min-width:200px}
 .rt-name .rt-cov{display:inline-flex;align-items:center;gap:6px}.rt-cov::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--ok)}.rt-cov.cov-self::before{background:var(--info)}.rt-name .cov-part{color:var(--warn)}.rt-cov.cov-part::before{background:var(--warn)}
 .rt-cover{display:grid;gap:10px}.rt-cover:empty{display:none}.cov-note.flash{align-items:center;margin:0}.cov-note .msg{flex:1;min-width:0}.cov-note .btn{flex:none;margin-left:auto;border:1px solid var(--outline-var);background:var(--surface-high);color:var(--on-surface);opacity:1}
 @media (max-width:640px){.cov-note{flex-wrap:wrap}.cov-note .msg{flex-basis:calc(100% - 40px)}}
+.rt-use{justify-self:start;margin:4px 0 2px;padding:2px 0;border:0;background:none;color:var(--on-surface-var);font:inherit;font-size:12px;text-align:left;white-space:nowrap;cursor:pointer}.rt-use:hover{color:var(--on-surface);text-decoration:underline}.rt-use.none{color:var(--warn)}
 .rt-row.is-off .rt-name b{color:var(--on-surface-var)}
 .rt-row.is-off .svc-tile{filter:grayscale(1);opacity:.85}
 .svc-tile{position:relative;overflow:hidden;display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid var(--outline-var);border-radius:12px;background:var(--surface-high);color:var(--svc,var(--on-surface-var));font:700 15px/1 var(--font-ui)}
@@ -920,6 +921,7 @@ table:has(td:last-child :is(.row-actions,.btn,.icon-btn)) th:last-child{text-ali
 @media(prefers-reduced-motion:no-preference){.wz-spin{animation:wz-spin 1s linear infinite}@keyframes wz-spin{to{transform:rotate(360deg)}}}
 @media(max-width:1100px){.wz-goals{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:670px){.wz-steps{gap:6px}.wz-steps li{flex-direction:column;gap:6px;padding:10px 4px;font-size:11.5px;text-align:center}.wz-topics{grid-template-columns:minmax(0,1fr)}.wz-checks li{grid-template-columns:34px minmax(0,1fr)}.wz-checks li .btn,.wz-checks li>.row-c{grid-column:2;justify-self:end}}
+.wz-checks li:has(>.icon-btn){grid-template-columns:34px minmax(0,1fr) auto}.wz-checks li>.icon-btn{grid-column:3}.del-dialog .hint+div>.rows,.del-dialog .hint+.rows,.del-dialog .hint+pre{margin-top:14px}
 .wz-checks .row-c{min-width:220px}.wz-checks .row-c select{width:100%}.more>.wz-checks{margin-top:4px}
 /* форма проверки в одну строку: общее правило для форм внутри блоков ставит поля столбиком */
 .pnl>form.trace-form{grid-template-columns:minmax(0,2.2fr) minmax(0,1.6fr) 110px 100px auto}

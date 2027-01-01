@@ -407,6 +407,19 @@ const I18N = {
     rosScrPass: "пароль",
     rosScrRest: "REST API только для контейнера (https; сертификат самоподписанный — укажите пин)",
     rosScrBgp: "BGP: роутер принимает от контейнера только сети, без default",
+    ckT: "Проверка роутера", ckNever: "Сравнивает правила на роутере с теми, что ставит установка. Ничего не меняет.", ckAt: "Проверено {at}. Ошибок: {b}, замечаний: {w}.", ckAtOk: "Проверено {at}. Всё в порядке.", ckRun: "Проверить", ckAgain: "Проверить снова", ckFixN: "Исправить: {n}", ckFix: "Исправить", ckAsk: "Исправить на роутере?", ckAskH: "Изменятся только эти строки. Ваши правила не трогаем.", ckFixed: "Исправлено строк: {n}.", ckCmd: "Команда", ckCmdH: "Выполните в терминале роутера.", ckToSetup: "К установке", ckClose: "Закрыть",
+    ck_ruleGone: "Нет правила {rule}", ck_ruleOff: "Правило {rule} выключено", ck_ruleWrong: "Правило {rule} настроено иначе", ck_ruleGone_bh: "Нет запасного маршрута {rule}", ck_ruleGone_default: "Нет маршрута {rule}", ck_ruleOff_default: "Маршрут {rule} выключен", ck_ruleOff_bh: "Запасной маршрут {rule} выключен", ck_ruleWrong_default: "Маршрут {rule} ведёт не туда",
+    ckH_accept_veth: "Ответы из туннеля могут уйти обратно в контейнер.", ckH_accept_container: "Трафик самого контейнера может вернуться к нему же.", ckH_mark_conn: "Сайты из правил идут мимо VPN.", ckH_mark_dev: "Устройства «весь трафик через VPN» идут мимо него.", ckH_mark_all: "Сценарий «весь трафик» не работает.", ckH_back: "При сбое VPN ответы сайтов не дойдут до устройств, которым разрешено напрямую.", ckH_hold: "При сбое VPN не получится заблокировать отдельные устройства.", ckH_direct: "При сбое VPN не получится пустить трафик напрямую.", ckH_route: "Через VPN не идёт ничего.", ckH_default: "Через VPN не идёт ничего.", ckH_bh: "При остановке контейнера трафик уйдёт мимо VPN.", ckH_nat: "У контейнера нет интернета: туннели не поднимутся.", ckH_out: "У контейнера может не быть интернета.", ckH_icmp: "Контейнер не сможет проверить роутер командой ping.", ckH_api: "Консоль может потерять связь с роутером.", ckH_no_wan: "Консоль может быть видна из интернета.",
+    ckFixWill: "Исправим сами.", ckNoFix: "Повторите команду установки: сами не исправим, потому что не знаем ваших интерфейсов.",
+    ck_order: "Правила {p}… стоят не по порядку", ckH_order: "Первый пакет соединения может уйти мимо VPN. Исправим сами.", ck_above: "Ваши правила выше наших: {n}", ckH_above: "{rules}. Они могут забрать трафик раньше. Если всё работает, ничего делать не нужно. Сами не меняем.",
+    ck_none: "Правила с началом «{p}» не найдены", ckH_none: "Если при установке вы выбрали другое начало, обновите контейнер через меню: он узнает ваши имена. Если команду установки не запускали, выполните её.", ck_undone: "Правила выключила автоотмена", ckH_undone: "После установки меню не дождалось ответа. Команда включит правила обратно.",
+    ck_routeHeld: "Маршрут к контейнеру временно выключен", ckH_routeHeld: "Его выключила проба {rule}: сейчас нет ни одного живого туннеля.", ck_routeOk: "Маршрут к контейнеру", ckH_routeOk: "Таблица {table} ведёт на {ip}", ck_mangleOk: "Правила меток", ckH_mangleOk: "Все {n} на месте и по порядку", ck_firewallOk: "NAT и firewall", ckH_firewallOk: "Правила контейнера на месте", ck_listsOk: "Списки", ckH_listsOk: "Частные сети, WAN и LAN",
+    ck_watch: "Нет пробы {rule}", ckH_watch: "Без неё роутер не узнает, что VPN не работает. Повторите команду установки.", ck_fasttrack: "Ваше правило «{rule}»", ckH_fasttrack: "Без connection-mark=no-mark часть соединений теряет VPN. Сами не меняем.", ck_local: "В списке {list} не хватает сетей", ckH_local: "Домашние адреса могут уйти в контейнер: {nets}. Исправим сами.",
+    ck_vethList: "{veth} в списке {list}", ckH_vethList: "Интерфейсу контейнера там не место: правила для {list} подействуют и на него.", ck_emptyWAN: "Список интерфейсов WAN пуст", ckH_emptyWAN: "У контейнера нет интернета. В команде укажите свой порт провайдера.", ck_emptyLAN: "Список интерфейсов LAN пуст", ckH_emptyLAN: "Сценарий «весь трафик» не работает. В команде укажите свой домашний мост или порт.",
+    dnT: "Если VPN не работает", dnH: "Контейнер остановлен или нет ни одного живого туннеля. Роутер проверяет это сам раз в 15 секунд. Если молчит сервер VPN, сбой виден примерно через минуту.", dnRow: "Трафик, который шёл через VPN", dnBlock: "Блокировать", dnDirect: "Пускать напрямую", dnBlockH: "Сайты из правил не откроются, зато трафик не уйдёт мимо VPN.", dnDirectH: "Сайты откроются, но увидят ваш обычный адрес.", dnAdd: "Исключение для устройства", dnPick: "Какое устройство", dnPickH: "Остальные ведут себя, как выбрано на странице.", dnOne: "{how} · {ip}", dnNoDev: "Свободных устройств нет. Добавьте их в разделе «Маршрутизация», «Устройства».", dnSave: "Сохранить", dnSaved: "Сохранено. Роутер узнает об этом в течение минуты.", dnNoRules: "На роутере ещё нет правил для этого. Повторите команду установки, иначе трафик будет только блокироваться.",
+    dnBgp: "В режиме BGP роутер теряет маршруты остановленного контейнера, и адреса из правил сразу идут напрямую. Выбор действует только на устройства и сеть, весь трафик которых идёт через VPN.", dnFwd: "Имена из правил роутер спрашивает у контейнера. Если он остановлен, исключения откроют только те сайты, адреса которых уже известны.",
+    acT: "Откуда открывается консоль", acH: "С остальных адресов страница не откроется совсем, даже форма входа.", acOn: "Только с выбранных адресов", acOnH: "Выключено — консоль открывается с любого адреса, который пропускает роутер.", acMe: "Вы сейчас здесь. Этот адрес убрать нельзя.", acNet: "Сеть", acHost: "Адрес", acNew: "Добавить адрес или сеть", acNewH: "Например, 192.168.88.15 или 192.168.90.0/24", acAdd: "Добавить", acSaved: "Доступ к консоли сохранён.", acLost: "Если потеряете доступ, выполните в терминале роутера: {cmd}", acMasked: "Роутер подменяет адреса: все устройства контейнер видит как {ip}. Список не сможет их различить.", acEnv: "Ограничение не действует: у контейнера задана переменная AWG_UI_ALLOW=any.",
+    ruMonth: "{v} за 30 дней", ruNone: "Нет за 30 дней", ruOpen: "Расход правила {name}", ruHint: "Сколько прошло по этому правилу в обе стороны. Счёт приблизительный: очень короткие соединения могут не попасть.", ruSince: "Считается дней: {n}.", ruToday: "Сегодня", ruWeek: "За 7 дней", ruMon: "За 30 дней", ruRest: "Остальные устройства", ruDev: "{v} за 30 дней",
     unT: "Автоотмена после установки", unH: "Для обновления и смены настроек через меню install.rsc на роутере.", unRow: "Выключать правила, если связь пропала", unRowH: "Меню спрашивает, работает ли связь. Нет ответа 5 минут — роутер выключает правила контейнера ({p}…), и трафик идёт мимо VPN.", unOff: "Автоотмена выключена. Если после обновления связь с роутером пропадёт, правила сами не выключатся.", unSavedOn: "Автоотмена включена.", unSavedOff: "Автоотмена выключена.",
     rosSetupTitle: "Настроить роутер одной командой",
     rosSetupSub: "Выполните в терминале RouterOS. Скрипт отдаёт сам контейнер, настройки уже подставлены; повторный запуск безопасен.",
@@ -750,6 +763,19 @@ const I18N = {
     rosScrPass: "password",
     rosScrRest: "REST API for the container only (https; self-signed certificate, so set the pin)",
     rosScrBgp: "BGP: the router accepts only networks from the container, no default route",
+    ckT: "Router check", ckNever: "Compares the rules on the router with the ones the setup makes. Changes nothing.", ckAt: "Checked {at}. Errors: {b}, warnings: {w}.", ckAtOk: "Checked {at}. Everything is fine.", ckRun: "Check", ckAgain: "Check again", ckFixN: "Fix: {n}", ckFix: "Fix", ckAsk: "Fix it on the router?", ckAskH: "Only these lines will change. Your own rules are not touched.", ckFixed: "Lines fixed: {n}.", ckCmd: "Command", ckCmdH: "Run it in the router terminal.", ckToSetup: "To the setup", ckClose: "Close",
+    ck_ruleGone: "No rule {rule}", ck_ruleOff: "Rule {rule} is turned off", ck_ruleWrong: "Rule {rule} is set differently", ck_ruleGone_bh: "No spare route {rule}", ck_ruleGone_default: "No route {rule}", ck_ruleOff_default: "Route {rule} is turned off", ck_ruleOff_bh: "Spare route {rule} is turned off", ck_ruleWrong_default: "Route {rule} leads elsewhere",
+    ckH_accept_veth: "Replies from the tunnel may go back into the container.", ckH_accept_container: "The container's own traffic may return to it.", ckH_mark_conn: "Sites from the rules go past the VPN.", ckH_mark_dev: "Devices with \"all traffic through the VPN\" go past it.", ckH_mark_all: "The \"all traffic\" scenario does not work.", ckH_back: "While the VPN is down, replies do not reach the devices allowed to go directly.", ckH_hold: "Single devices cannot be blocked while the VPN is down.", ckH_direct: "Traffic cannot go directly while the VPN is down.", ckH_route: "Nothing goes through the VPN.", ckH_default: "Nothing goes through the VPN.", ckH_bh: "If the container stops, the traffic goes past the VPN.", ckH_nat: "The container has no internet: the tunnels will not come up.", ckH_out: "The container may have no internet.", ckH_icmp: "The container cannot ping the router.", ckH_api: "The console may lose the connection to the router.", ckH_no_wan: "The console may be visible from the internet.",
+    ckFixWill: "We can fix it.", ckNoFix: "Run the setup command again: we do not know your interfaces and cannot fix it from here.",
+    ck_order: "Rules {p}… are in the wrong order", ckH_order: "The first packet of a connection may go past the VPN. We can fix it.", ck_above: "Your rules above ours: {n}", ckH_above: "{rules}. They may take the traffic first. If everything works, there is nothing to do. We do not change them.",
+    ck_none: "No rules starting with \"{p}\" were found", ckH_none: "If you chose another prefix during the installation, update the container through the menu: it will learn your names. If you have not run the setup command, run it.", ck_undone: "The automatic undo turned the rules off", ckH_undone: "The menu got no answer after the installation. The command turns the rules on again.",
+    ck_routeHeld: "The route to the container is off for now", ckH_routeHeld: "The probe {rule} turned it off: there is no working tunnel now.", ck_routeOk: "Route to the container", ckH_routeOk: "Table {table} leads to {ip}", ck_mangleOk: "Marking rules", ckH_mangleOk: "All {n} are in place and in order", ck_firewallOk: "NAT and firewall", ckH_firewallOk: "The container rules are in place", ck_listsOk: "Lists", ckH_listsOk: "Private networks, WAN and LAN",
+    ck_watch: "No probe {rule}", ckH_watch: "Without it the router does not know that the VPN is down. Run the setup command again.", ck_fasttrack: "Your rule \"{rule}\"", ckH_fasttrack: "Without connection-mark=no-mark some connections lose the VPN. We do not change it.", ck_local: "List {list} is missing networks", ckH_local: "Home addresses may go to the container: {nets}. We can fix it.",
+    ck_vethList: "{veth} is in the list {list}", ckH_vethList: "The container interface does not belong there: rules for {list} apply to it too.", ck_emptyWAN: "Interface list WAN is empty", ckH_emptyWAN: "The container has no internet. Put your provider port into the command.", ck_emptyLAN: "Interface list LAN is empty", ckH_emptyLAN: "The \"all traffic\" scenario does not work. Put your home bridge or port into the command.",
+    dnT: "When the VPN is down", dnH: "The container is stopped or there is no working tunnel. The router checks this itself every 15 seconds. If the VPN server is silent, it shows in about a minute.", dnRow: "Traffic that went through the VPN", dnBlock: "Block", dnDirect: "Let it go directly", dnBlockH: "Sites from the rules will not open, but nothing goes past the VPN.", dnDirectH: "Sites will open, but they will see your usual address.", dnAdd: "Exception for a device", dnPick: "Which device", dnPickH: "The others follow the choice on the page.", dnOne: "{how} · {ip}", dnNoDev: "No free devices. Add them in \"Routing\", \"Devices\".", dnSave: "Save", dnSaved: "Saved. The router will know within a minute.", dnNoRules: "The router has no rules for this yet. Run the setup command again, otherwise the traffic is only blocked.",
+    dnBgp: "In BGP mode the router loses the routes of a stopped container, and the addresses from the rules go directly at once. The choice only applies to devices and the network whose whole traffic uses the VPN.", dnFwd: "The router asks the container for the names from the rules. While it is stopped, the exceptions open only sites with already known addresses.",
+    acT: "Where the console opens from", acH: "From other addresses the page does not open at all, not even the sign-in form.", acOn: "Only from chosen addresses", acOnH: "Off: the console opens from any address the router lets through.", acMe: "You are here now. This address cannot be removed.", acNet: "Network", acHost: "Address", acNew: "Add an address or a network", acNewH: "For example, 192.168.88.15 or 192.168.90.0/24", acAdd: "Add", acSaved: "Console access saved.", acLost: "If you lose access, run this in the router terminal: {cmd}", acMasked: "The router replaces addresses: the container sees every device as {ip}. The list cannot tell them apart.", acEnv: "The limit does not apply: the container has the variable AWG_UI_ALLOW=any.",
+    ruMonth: "{v} in 30 days", ruNone: "None in 30 days", ruOpen: "Traffic of the rule {name}", ruHint: "How much went through this rule in both directions. The count is approximate: very short connections may be missed.", ruSince: "Days counted: {n}.", ruToday: "Today", ruWeek: "7 days", ruMon: "30 days", ruRest: "Other devices", ruDev: "{v} in 30 days",
     unT: "Automatic undo after the installation", unH: "For updates and settings changed through the install.rsc menu on the router.", unRow: "Turn the rules off if the connection is lost", unRowH: "The menu asks whether the connection works. No answer for 5 minutes: the router turns the container rules ({p}…) off, and the traffic goes past the VPN.", unOff: "Automatic undo is off. If the router becomes unreachable after an update, the rules will not turn off by themselves.", unSavedOn: "Automatic undo is on.", unSavedOff: "Automatic undo is off.",
     rosSetupTitle: "Set up the router with one command",
     rosSetupSub: "Run it in the RouterOS terminal. The container serves the script with these settings filled in; running it again is safe.",
@@ -949,12 +975,13 @@ function enterPage(page) {
   S.why = null;
   if (page === "failover") { S.foEdit = null; loadFailover(true); }
   if (page === "groups") { S.grpEdit = null; loadGroups(true); }
+  if (page === "policy") loadRuleUse();
   if (page === "policy" || page === "lists") { S.polEdit = null; S.extraEdit = null; S.bgpEdit = null; S.bgpSel = null; loadBGP(true); loadPolicy(true); }
-  if (page === "router") { S.rosEdit = null; loadRouter(true); }
+  if (page === "router") { S.rosEdit = S.downEdit = S.rck = null; loadRouter(true); loadDevices(true); }
   if (page === "start") { S.wz = null; S.polEdit = null; loadPolicy(true); S.rosEdit = null; loadRouter(true); }
   if (page === "overview") loadPolicy(true);
   if (page === "profiles") loadSpeed(true);
-  if (page === "access") { S.sess = null; loadSessions(true); }
+  if (page === "access") { S.sess = null; S.acc = S.accEdit = null; loadSessions(true); loadAccess(true); }
   if (page === "backup") { S.tr = null; loadCopies(true); S.polEdit = null; loadPolicy(true); }
   if (page === "notify") { S.ntEdit = null; loadNotify(true); }
   if (page === "devices") { S.devEdit = null; S.leases = null; loadDevices(true); }
@@ -1911,12 +1938,35 @@ function sessionsPanel() {
       [x.agent, x.ip, t("ssIn", { at: fmtWhen(x.created) }), !x.current && t("ssSeen", { ago: fmtAgo(new Date(x.seen) / 1000) })].filter(Boolean).join(" · "),
       !x.current && h("button", { class: "btn btn-secondary btn-small", type: "button", disabled: S.busy, "aria-label": t("ssEnd") + ": " + name(x) + ", " + x.ip, onclick: () => end(x.id, t("ssEnded")) }, t("ssEnd"))))));
 }
+async function loadAccess(quiet) {
+  try { S.acc = await api("GET", "/api/access"); } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } }
+  if (onPage("access") && !S.dirty && !S.busy && !interacting()) renderMain();
+}
+// С каких адресов открывается консоль. Адрес, с которого смотрят, всегда в списке: об этом заботится и сервер.
+function accessPanel() {
+  const A = S.acc, nd = { "data-nodirty": "" };
+  if (!A) return null;
+  const E = S.accEdit || (S.accEdit = { on: A.on, addrs: A.addrs.filter((x) => x !== A.me) });
+  const n = A.name || "awg31", cmd = "/container/envs/add list=" + n + " key=AWG_UI_ALLOW value=any; /container/stop " + n + "; :delay 15s; /container/start " + n;
+  const inp = h("input", { id: "ac-new", class: "mono", type: "text", maxlength: 64, autocomplete: "off", spellcheck: "false", ...nd, onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } } });
+  const add = () => { const v = inp.value.trim(); if (v && v !== A.me && !E.addrs.includes(v)) E.addrs.push(v); if (v) { renderMain(); const el = document.getElementById("ac-new"); if (el) el.focus(); } };
+  const save = () => act(async () => {
+    const v = inp.value.trim(), addrs = v && !E.addrs.includes(v) ? E.addrs.concat(v) : E.addrs;
+    S.acc = await api("PUT", "/api/access", { on: E.on, addrs }); S.accEdit = null;
+  }, t("acSaved"));
+  return panel({ id: "acc-panel", title: t("acT"), hint: t("acH") }, rows(null, row("ac-on", t("acOn"), t("acOnH"), sw("ac-on", E.on, (on) => { E.on = on; renderMain(); }, nd))),
+    A.open && note("warn", t("acEnv")), A.masked && E.on && note("warn", t("acMasked", { ip: A.me })),
+    E.on && h("ul", { class: "wz-checks" }, listLine("check", A.me, t("acMe"), null, "is-ok"), E.addrs.map((x) => listLine(x.includes("/") ? "link" : "devices", x, t(x.includes("/") ? "acNet" : "acHost"),
+      h("button", { type: "button", class: "icon-btn", title: t("delete"), "aria-label": t("delete") + ": " + x, onclick: () => { E.addrs = E.addrs.filter((y) => y !== x); renderMain(); } }, icon("trash", 18))))),
+    E.on && rows(null, row("ac-new", t("acNew"), t("acNewH"), inp)), E.on && note("info", t("acLost", { cmd })),
+    h("div", { class: "actions form-actions" }, E.on && h("button", { type: "button", class: "btn btn-secondary", onclick: add }, icon("plus", 16), t("acAdd")), h("button", { type: "button", id: "ac-save", class: "btn btn-primary", disabled: S.busy, onclick: save }, t("dnSave"))));
+}
 function pageAccess() {
   const cur = h("input", { id: "pw-cur", type: "password", autocomplete: "current-password" });
   const nw = h("input", { id: "pw-new", type: "password", autocomplete: "new-password" });
   const rep = h("input", { id: "pw-rep", type: "password", autocomplete: "new-password" });
   return h("div", { class: "stack" }, sectionHead("access"),
-    sessionsPanel(),
+    sessionsPanel(), accessPanel(),
     h("form", { onsubmit: (e) => {
       e.preventDefault();
       if (nw.value !== rep.value) { say("error", t("passwordsDiffer")); renderFlash(); return; }
@@ -2553,6 +2603,32 @@ function rtScopeChips(b) {
 }
 
 // Счётчик соединений правила из мониторинга (только когда текст сохранён: номера строк те же).
+async function loadRuleUse() {
+  try { S.ruse = await api("GET", "/api/usage/rules"); } catch (e) { return; }
+  if (onPage("policy") && S.rt && !S.dirty && !S.busy && !interacting()) rtDraw();
+}
+// Расход правила: строка под названием, по нажатию — по дням и устройствам.
+function rtUse(b, name) {
+  const U = S.ruse;
+  if (!U || !U.ok || S.dirty || RULES.isOff(b)) return null;
+  const l = b.lines.find((x) => x.ln && U.rules[x.ln]), u = l && U.rules[l.ln];
+  if (!u || (!u.month && u.days < 30)) return null;
+  return h("button", { type: "button", class: "rt-use" + (u.month ? "" : " none"), "aria-label": t("ruOpen", { name }) + ": " + (u.month ? fmtBytes(u.month) : t("ruNone")), onclick: () => useDialog(name, u) }, u.month ? t("ruMonth", { v: fmtBytes(u.month) }) : t("ruNone"));
+}
+function useDialog(name, u) {
+  const val = (v) => h("b", {}, fmtBytes(v));
+  infoDialog(name, t("ruHint") + (u.days < 30 ? " " + t("ruSince", { n: u.days }) : ""), h("div", {}, rows(null, row(null, t("ruToday"), null, val(u.today)), row(null, t("ruWeek"), null, val(u.week)), row(null, t("ruMon"), null, val(u.month))),
+    u.devices.length > 0 && h("ul", { class: "wz-checks" }, u.devices.slice(0, 8).map((d) => listLine(d.kind && ICONS[d.kind] ? d.kind : "devices", d.name || t("ruRest"), t("ruDev", { v: fmtBytes(d.bytes) }))))));
+}
+// Окно с пояснением и своими кнопками; без них — только «Закрыть».
+function infoDialog(title, hint, body, buttons) {
+  const dlg = h("dialog", { class: "rt-dialog del-dialog", "aria-labelledby": "id-title" }), close = () => dlg.close();
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.append(h("form", { onsubmit: (e) => e.preventDefault() }, h("h2", { id: "id-title" }, title), hint && h("p", { class: "hint" }, hint), body,
+    h("div", { class: "actions form-actions" }, buttons ? buttons(close) : h("button", { type: "button", class: "btn btn-secondary", autofocus: true, onclick: close }, t("ckClose")))));
+  document.body.append(dlg); dlg.showModal();
+  return dlg;
+}
 function rtHits(b) {
   const by = S.flows && S.flows.by_line;
   if (!by || S.dirty || S.flows.source === "none") return null;
@@ -2684,7 +2760,7 @@ function rtRow(b, pos, total, locked, g) {
   const MAX = 4, conds = rtCondPairs(info.conds), cov = off ? null : rtCover(b, info);
   li.append(
     grip,
-    h("div", { class: "rt-svc" }, rtTile(info), h("div", { class: "rt-name" }, h("b", {}, info.name), cov ? h("span", { class: "rt-cov cov-" + cov.kind }, t("cov_" + cov.kind)) : h("span", {}, conds.length ? t("rtColConds") + ": " + conds.length : t("rtNoCond"))),
+    h("div", { class: "rt-svc" }, rtTile(info), h("div", { class: "rt-name" }, h("b", {}, info.name), cov ? h("span", { class: "rt-cov cov-" + cov.kind }, t("cov_" + cov.kind)) : h("span", {}, conds.length ? t("rtColConds") + ": " + conds.length : t("rtNoCond")), rtUse(b, info.name)),
       rtHits(b)),
     h("div", { class: "rt-conds" }, conds.slice(0, MAX).map((c) => rtCondChip(c, g)),
       conds.length > MAX && h("button", { type: "button", class: "rt-chip rt-more", onclick: () => rtDialog(b) }, t("rtMore", { n: conds.length - MAX })),
@@ -4015,6 +4091,7 @@ function pageRouter(r) {
         st.fill && h("div", { class: "src-load ros-fill", role: "status" }, h("div", { class: "sub-bar" }, h("span", { class: "sub-bar-fill w-" + Math.min(100, Math.floor((20 * st.fill.done) / st.fill.total) * 5) })), h("small", {}, t("rosFill", { a: fmtNum(st.fill.done), b: fmtNum(st.fill.total) }))),
         defs([t("rosModeLabel"), modeName(st.mode || sv.mode)], [t("rosStatic"), String(st.static || 0), st.dropped ? t("rosDropped", { n: fmtNum(st.dropped) }) : t("rosStaticNote")],
           [t("rosDynamic"), String(st.dynamic || 0), t("rosDynamicNote")], [t("rosDomains"), String(st.domains || 0), st.forward_to ? t("rosFwdTo", { ip: st.forward_to }) : t("rosDnsOff")])),
+      sv.pass_set && checkPanel(), linked && sv.pass_set && downPanel(v, st, sv),
       linked && sv.mode === "bgp" && panel({ title: "BGP" }, defs([t("colState"), h("span", { class: "pill " + ({ established: "pill-on", error: "pill-off", connecting: "pill-warn" }[bgp.state] || "pill-idle") }, t("rosBgp_" + (bgp.state || "idle")))],
         [t("rosAnnounced"), String(bgp.announced || 0)], bgp.last_error && [t("rosBgpErr"), bgp.last_error]))],
     connect: () => panel({ title: t("rosConnect"), hint: t("rosConnectHint"), actions: h("button", { class: "btn btn-secondary", type: "button", disabled: S.busy, onclick: test }, icon("activity", 16), t("rosTest")) },
@@ -4053,6 +4130,53 @@ function rosSetupPanel(v, sv, st) {
       h("option", { value: "list", selected: !su.all }, t("rosSetupModeList", { list: (sv.address_list || "").trim() || "awg31" })), h("option", { value: "all", selected: su.all }, t("rosSetupModeAll")))),
     row("ros-su-iif", t("rosSetupIIF"), t("rosSetupIIFHint"), h("input", { id: "ros-su-iif", class: "mono", type: "text", "data-nodirty": "", value: su.iif, autocomplete: "off", spellcheck: "false", maxlength: 64, oninput: (e) => { su.iif = e.target.value; redraw(); } }))),
     bad, pre, h("p", { class: "hint" }, t("rosSetupNote")));
+}
+
+// Проверка правил роутера. Исправляются только наши, и только то, что человек увидел в списке.
+function ckLine(k, action) {
+  const a = { ...k.args }, what = a.what || "", or = (key, alt) => (I18N[lang][key] ? key : alt);
+  for (const f of ["rules", "nets"]) if (a[f]) a[f] = a[f].join(", ");
+  const title = t(or("ck_" + k.key + "_" + what, "ck_" + k.key), a), text = what ? t("ckH_" + what) + " " + t(k.change ? "ckFixWill" : "ckNoFix") : t("ckH_" + k.key, a);
+  return listLine(k.state === "ok" ? "check" : "alert", title, text, action, "is-" + k.state);
+}
+function checkPanel() {
+  const R = S.rck, list = R ? R.checks : [], n = (s) => list.filter((k) => k.state === s).length, fixes = list.filter((k) => k.change);
+  const run = () => act(async () => { S.rck = await api("POST", "/api/router/check"); });
+  const cmd = (k) => !k.cmd ? null : k.cmd === "setup" ? h("a", { class: "btn btn-secondary btn-small", href: "#/router/setup" }, t("ckToSetup")) : h("button", { type: "button", class: "btn btn-secondary btn-small", onclick: () => cmdDialog(k.cmd) }, icon("copy", 16), t("ckCmd"));
+  return panel({ id: "ros-check", title: t("ckT"), hint: !R ? t("ckNever") : n("bad") + n("warn") ? t("ckAt", { at: fmtWhen(R.at), b: n("bad"), w: n("warn") }) : t("ckAtOk", { at: fmtWhen(R.at) }),
+    actions: h("button", { type: "button", id: "ck-run", class: "btn btn-secondary", disabled: S.busy, onclick: run }, icon("restart", 16), t(R ? "ckAgain" : "ckRun")) },
+  R && h("ul", { class: "wz-checks" }, list.map((k) => ckLine(k, cmd(k)))),
+  fixes.length > 0 && h("div", { class: "actions form-actions" }, h("button", { type: "button", id: "ck-fix", class: "btn btn-primary", disabled: S.busy, onclick: () => fixDialog(fixes) }, icon("wrench", 16), t("ckFixN", { n: fixes.length }))));
+}
+function cmdDialog(cmd) {
+  const pre = h("pre", { class: "code" }, cmd);
+  const copy = async (close) => { const ok = await copyText(cmd, pre); close(); say(ok ? "ok" : "error", t(ok ? "rosSetupCopied" : "rosSetupCopyFail")); renderFlash(); };
+  infoDialog(t("ckCmd"), t("ckCmdH"), pre, (close) => [h("button", { type: "button", class: "btn btn-secondary", onclick: close }, t("ckClose")), h("button", { type: "button", class: "btn btn-primary", autofocus: true, onclick: () => copy(close) }, icon("copy", 16), t("rosSetupCopy"))]);
+}
+function fixDialog(fixes) {
+  const items = Object.fromEntries(fixes.map((k) => [k.id, k.change])), a = (k) => ({ ...k.args });
+  const name = (k) => { const key = "ck_" + k.key + "_" + (a(k).what || ""); return t(I18N[lang][key] ? key : "ck_" + k.key, a(k)); };
+  infoDialog(t("ckAsk"), t("ckAskH"), h("ul", { class: "wz-checks" }, fixes.map((k) => listLine("check", name(k), k.change))), (close) => [
+    h("button", { type: "button", class: "btn btn-secondary", autofocus: true, onclick: close }, t("rtCancel")),
+    h("button", { type: "button", class: "btn btn-primary", onclick: () => { close(); act(async () => { S.rck = await api("POST", "/api/router/fix", { items }); return S.rck.fixed; }, (n) => t("ckFixed", { n })); } }, icon("wrench", 16), t("ckFix"))]);
+}
+// Что делать с трафиком из правил, пока VPN не работает. Исключения ведут себя наоборот.
+function downPanel(v, st, sv) {
+  const nd = { "data-nodirty": "" }, D = S.downEdit || (S.downEdit = { direct: v.down.direct, except: v.down.except.slice() }), devs = (S.dev && S.dev.devices) || [];
+  const how = t(D.direct ? "dnBlock" : "dnDirect"), of = (id) => devs.find((d) => d.id === id);
+  const save = () => act(async () => { S.ros = await api("PUT", "/api/router/down", { direct: D.direct, except: D.except.filter((id) => of(id)) }); S.downEdit = null; }, t("dnSaved"));
+  const add = () => {
+    const free = devs.filter((d) => !D.except.includes(d.id)), sel = h("select", { id: "dn-dev" }, free.map((d) => h("option", { value: d.id }, d.name + " · " + d.addr)));
+    infoDialog(t("dnAdd"), free.length ? t("dnPickH") : t("dnNoDev"), free.length > 0 && rows(null, row("dn-dev", t("dnPick"), null, sel)), (close) => [h("button", { type: "button", class: "btn btn-secondary", onclick: close }, t(free.length ? "rtCancel" : "ckClose")),
+      free.length > 0 && h("button", { type: "button", class: "btn btn-primary", onclick: () => { D.except.push(sel.value); close(); renderMain(); } }, icon("plus", 16), t("acAdd"))]);
+  };
+  return panel({ id: "ros-down", title: t("dnT"), hint: t("dnH") },
+    st.marks && !st.marks.down && h("div", { class: "flash warn cov-note", role: "status" }, icon("alert", 18), h("div", { class: "msg" }, t("dnNoRules")), h("a", { class: "btn btn-secondary btn-small", href: "#/router/setup" }, t("ckToSetup"))),
+    sv.mode === "bgp" && note("warn", t("dnBgp")), sv.sync_dns && D.except.length > 0 && note("info", t("dnFwd")),
+    rows(null, row("dn-mode", t("dnRow"), t(D.direct ? "dnDirectH" : "dnBlockH"), h("select", { id: "dn-mode", ...nd, onchange: (e) => { D.direct = e.target.value === "direct"; renderMain(); } }, h("option", { value: "block", selected: !D.direct }, t("dnBlock")), h("option", { value: "direct", selected: D.direct }, t("dnDirect"))))),
+    D.except.some(of) && h("ul", { class: "wz-checks" }, D.except.map(of).filter(Boolean).map((d) => listLine("devices", d.name, t("dnOne", { how, ip: d.addr }),
+      h("button", { type: "button", class: "icon-btn", title: t("delete"), "aria-label": t("delete") + ": " + d.name, onclick: () => { D.except = D.except.filter((x) => x !== d.id); renderMain(); } }, icon("trash", 18))))),
+    h("div", { class: "actions form-actions" }, h("button", { type: "button", id: "dn-add", class: "btn btn-secondary", onclick: add }, icon("plus", 16), t("dnAdd")), h("button", { type: "button", id: "dn-save", class: "btn btn-primary", disabled: S.busy, onclick: save }, t("dnSave"))));
 }
 
 // Автоотмена после установки через меню: меню спрашивает об этом у контейнера (GET /router-undo).
