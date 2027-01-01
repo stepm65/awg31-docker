@@ -228,22 +228,29 @@ for _ in $(seq $((20 * SLOW))); do con guard >"$W/g.txt"; grep -q '^established 
 if grep -q '^established True [1-9]' "$W/g.txt"; then echo "OK   BGP: сессия, правило и копия списка: $(cat "$W/g.txt")"; else echo "FAIL BGP: $(cat "$W/g.txt")"; fail=1; fi
 lists() { ros ':put ("n " . [:len [/ip/firewall/address-list/find list=awg31]] . " " . [:len [/ip/firewall/address-list/find list=awg31-bgp]])' | tr -d '\r'; }
 [ "$(lists)" = "n 0 1" ] || { echo "FAIL списки BGP: $(lists)"; fail=1; }
+sniffon() { ros '/tool/sniffer/set filter-interface=ether1 filter-ip-address=11.22.33.10/32 file-name="" memory-limit=1000; /tool/sniffer/start'; }
+sniffed() { # сколько пакетов ушло к сайту через WAN
+    ros '/tool/sniffer/stop; /tool/sniffer/packet/print terse' | tr -d '\r' >"$W/sn.txt" || true
+    ros '/tool/sniffer/set filter-interface="" filter-ip-address="" memory-limit=100KiB' || true
+    python3 scripts/sniffed.py 11.22.33.10 <"$W/sn.txt" || echo ошибка
+}
 sniff() { # название секунд команда...: что ушло к сайту через WAN мимо контейнера; открытое соединение продолжает слать данные
-    ros '/tool/sniffer/set filter-interface=ether1 filter-ip-address=11.22.33.10/32 file-name="" memory-limit=1000; /tool/sniffer/start'
+    sniffon
     ip netns exec client python3 -c 'import socket,sys,time
 s=socket.create_connection(("11.22.33.10",80),5); s.sendall(b"GET / HTTP/1.1\r\n"); t=time.time()
 try:
     while time.time()-t<float(sys.argv[1]): s.sendall(b"X-A: b\r\n"); time.sleep(.2)
 except OSError: pass' "$2" & local pid=$! what=$1; nap 3; shift 2; "$@"
     leak "$what"; wait $pid || true
-    local n; n=$(ros '/tool/sniffer/stop; :put ("sent " . [:len [/tool/sniffer/packet/find]])' | tr -d '\r')
-    ros '/tool/sniffer/print; /tool/sniffer/packet/print' >"$W/sn.txt" || true; ros '/tool/sniffer/set filter-interface="" filter-ip-address="" memory-limit=100KiB' || true
-    if [ "$n" = "sent 0" ]; then echo "OK   $what: пакетов в WAN 0"; else echo "FAIL $what: в WAN $n"; head -60 "$W/sn.txt"; fail=1; fi
+    local n; n=$(sniffed)
+    if [ "$n" = 0 ]; then echo "OK   $what: пакетов в WAN 0"; else echo "FAIL $what: в WAN $n"; head -60 "$W/sn.txt"; fail=1; fi
 }
 see "BGP: через VPN перед остановкой" $VPN 60
 stopct() { T=300 ros '/container/stop [find name="awg31"]'; }
 startct() { ros '/container/start [find name="awg31"]'; con wait; con login; see "BGP: контейнер вернулся" $VPN 180; }
-con device direct; see "BGP: устройство мимо VPN" $DIRECT; con device ""; see "BGP: снова через VPN" $VPN
+con device direct; see "BGP: устройство мимо VPN" $DIRECT
+sniffon; get >/dev/null; n=$(sniffed); if [ "$n" -gt 0 ] 2>/dev/null; then echo "OK   перехват видит прямые пакеты: $n"; else echo "FAIL перехват: $n"; head -5 "$W/sn.txt"; fail=1; fi
+con device ""; see "BGP: снова через VPN" $VPN
 sniff "BGP, блокировать: контейнер остановлен" 40 stopct; ros '/ip/route/print where routing-table=awg31-bgp; /ip/firewall/filter/print stats where comment="awg31_bgp_stop"' || true; startct
 con rdown block pc; stopct; see "BGP: блокировать всем, кроме этого устройства" $DIRECT 90; startct
 con rdown direct pc; stopct; leak "BGP: напрямую всем, кроме этого устройства"; startct
