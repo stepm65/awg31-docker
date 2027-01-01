@@ -747,6 +747,30 @@ def test_direct_without_vpn():
         eq((r.rows("/tool/netwatch"), [x["list"] for x in r.t["/ip/firewall/address-list"] if x["list"].startswith(lst)]), ([], []), "удаление")
 
 
+def test_bgp_stop():
+    """Правило режима BGP: поля, свои имена, повторная установка, автоотмена и удаление."""
+    for own in ([], NAMES):
+        r = router()
+        r.run(RUN["install"], own + ["", ""])
+        pfx, lst = ("AWG: ", "vpn-sites") if own else ("awg31_", "awg31")
+        rule = lambda: r.rows("/ip/firewall/filter", comment=pfx + "bgp_stop")
+        x = rule()[0]
+        eq([text(x[k]) for k in ("chain", "action", "src-address", "out-interface-list", "dst-address-list", "src-address-list")],
+           ["forward", "drop", "!" + text(r.rows("/ip/firewall/filter", comment=pfx + "no_wan")[0]["dst-address"]), "WAN", lst + "-bgp", "!" + lst + "-direct"])
+        x["dst-address-list"] = "old"
+        r.add("/ip/firewall/address-list", {"list": lst + "-bgp", "address": "8.8.8.8", "comment": "awg31 static"})
+        r.run(RUN["install"], ["1", ""])
+        assert any("bgp_stop" in p and "dst-address-list: old" in p for p in r.plan["all"]), r.plan["all"]
+        eq((len(rule()), text(rule()[0]["dst-address-list"])), (1, lst + "-bgp"), "повторная установка")
+        r.keep = "n"
+        r.run(RUN["install"], ["1", ""])
+        eq(norm(rule()[0]["disabled"]), "yes", "автоотмена")
+        r.run("/system/script/run awg31-rules-on")
+        eq(norm(rule()[0]["disabled"]), "no", "awg31-rules-on")
+        r.run(RUN["install"], ["3", "y", "2", "DELETE"])
+        eq((rule(), [a for a in r.t["/ip/firewall/address-list"] if a["list"].startswith(lst)]), ([], []), "удаление")
+
+
 def test_undo_off_and_failed():
     """AWG31NOUNDO — без вопроса; неудачная установка (образа нет) автоотмену не взводит."""
     r = router()

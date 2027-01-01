@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	"awg31/internal/english"
 	"awg31/internal/policy"
 	"awg31/internal/store"
 )
@@ -153,4 +155,42 @@ func (s *Server) handleDeviceLeases(w http.ResponseWriter, r *http.Request, _ st
 func deviceRefs(text string) []string {
 	rules, _ := policy.Parse(text)
 	return policy.DeviceRefs(rules)
+}
+
+// handleDeviceFate — что с устройством сейчас и что будет, когда VPN пропадёт. Списки и правила читаются
+// с роутера заново; ничего не меняется.
+func (s *Server) handleDeviceFate(w http.ResponseWriter, r *http.Request, _ string) {
+	now := time.Now()
+	st := s.cfg.Store.Snapshot()
+	st.Settle(now)
+	d, ok := st.DeviceByID(r.PathValue("id"))
+	p, valid := d.Prefix()
+	if !ok || !valid {
+		writeErr(w, http.StatusNotFound, "такого устройства нет в справочнике")
+		return
+	}
+	pol := st.PolicyAt(now)
+	slot, _, planned := st.SlotAt(now)
+	path := "pick"
+	switch {
+	case st.Pause != nil || (planned && slot.What == store.SlotPause):
+		path = "pause"
+	case d.Mode != "":
+		path, _, _ = strings.Cut(d.Mode, "@")
+	case !pol.Enabled:
+		path = "off"
+	case pol.WholeLAN():
+		path = "all"
+	}
+	out := map[string]any{"now": path, "tunnel": d.ModeTunnel(), "whole": pol.WholeLAN() || strings.HasPrefix(d.Mode, store.DeviceVPN), "until": d.Until}
+	if s.cfg.Router != nil {
+		ctx, cancel := timeout(r, 20*time.Second)
+		defer cancel()
+		f := s.cfg.Router.Fate(ctx, p)
+		if isEnglish(w) {
+			f.Error = english.Text(f.Error)
+		}
+		out["router"] = f
+	}
+	writeJSON(w, http.StatusOK, out)
 }

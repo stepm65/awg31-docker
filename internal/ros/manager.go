@@ -93,6 +93,7 @@ type Status struct {
 	ForwardTo  string    `json:"forward_to,omitempty"`
 	BGP        BGPStatus `json:"bgp"`
 	ContainerV string    `json:"container_ip,omitempty"`
+	Guard      int       `json:"guard,omitempty"` // режим BGP: адресов в копии списка
 	Marks      *Marks    `json:"marks,omitempty"` // nil — в роутер ещё не заходили
 }
 
@@ -117,6 +118,8 @@ type Manager struct {
 	Logf    func(format string, args ...any)
 	Name    string        // имя контейнера на роутере
 	Install store.Install // имена правил, таблицы и списка из установки
+	// Alive — есть хотя бы один живой туннель; nil — считать, что есть.
+	Alive func(ctx context.Context) bool
 	// NewClient — подменяется в тестах.
 	NewClient func(Conn) (*Client, error)
 
@@ -125,7 +128,11 @@ type Manager struct {
 	Ready <-chan struct{}
 
 	bgp      Speaker
-	slice    time.Duration // срок порции (в тестах короче)
+	annMu    sync.Mutex
+	ann      []netip.Prefix // что анонсировать, пока VPN работает
+	open     bool           // без VPN кого-то пускаем напрямую, и роутер к этому готов
+	dead     int            // столько проверок подряд живых туннелей нет
+	slice    time.Duration  // срок порции (в тестах короче)
 	mu       sync.Mutex
 	syncMu   sync.Mutex
 	status   Status
@@ -309,7 +316,19 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 		}
 	}
 	if prevMode == store.RouterBGP && r.Mode != store.RouterBGP {
+		m.setOpen(false)
 		m.bgp.Close()
+	}
+	if prevMode == store.RouterBGP && prevConn.Pass != "" && (r.Mode != store.RouterBGP || r.AddressList != prevList) {
+		if c, err := m.NewClient(prevConn); err == nil { // копия анонсов: её может быть много
+			res, err := SyncAddressList(ctx, c, false, prevList+bgpSuffix, nil, Batch{Slice: m.slice})
+			if err != nil {
+				return false, fmt.Errorf("очистка прежних записей: %w", err)
+			}
+			if res.More {
+				return true, nil
+			}
+		}
 	}
 	if prevMode == store.RouterBGP && prevConn.Pass != "" && (r.Mode != store.RouterBGP || r.AddressList != prevList) {
 		if c, err := m.NewClient(prevConn); err == nil {
@@ -345,6 +364,7 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 		}
 	}
 	if bgpOnly(r) {
+		m.setOpen(false)
 		m.prevMode, m.prevList, m.prevConn = r.Mode, r.AddressList, connOf(r)
 		return false, nil
 	}
@@ -361,15 +381,27 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 	if err := m.sources(ctx, c, r, st); err != nil {
 		return false, err
 	}
+	list := r.AddressList
+	if r.Mode == store.RouterBGP {
+		list += bgpSuffix
+		if st.Marks == nil || !st.Marks.Stop { // без правила копия ни к чему
+			ex.Prefixes, ex.Learned = nil, nil
+		}
+	}
 	switch r.Mode {
-	case store.RouterAddressList:
+	case store.RouterAddressList, store.RouterBGP:
 		dyn := time.Duration(r.DynamicMin) * time.Minute
 		desired := map[bool]map[string]Entry{false: {}, true: {}}
 		for _, p := range ex.Prefixes {
-			desired[p.Addr().Is6()][AddrKey(p)] = Entry{Comment: Marker + " static"}
+			if r.Mode == store.RouterAddressList || p.Addr().Is4() { // по BGP анонсируется только IPv4
+				desired[p.Addr().Is6()][AddrKey(p)] = Entry{Comment: Marker + " static"}
+			}
 		}
 		now := time.Now()
 		for _, l := range ex.Learned {
+			if r.Mode == store.RouterBGP && !l.Addr.Is4() {
+				continue
+			}
 			p := netip.PrefixFrom(l.Addr, l.Addr.BitLen())
 			key := AddrKey(p)
 			if _, static := desired[l.Addr.Is6()][key]; static {
@@ -380,10 +412,15 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 				continue
 			}
 			desired[l.Addr.Is6()][key] = Entry{Comment: Marker + " dns " + l.By, Timeout: ttl}
-			st.Dynamic++
+			if r.Mode == store.RouterAddressList { // анонсы уже посчитаны
+				st.Dynamic++
+			}
 		}
 		before, total := 0, len(desired[false])+len(desired[true])
 		for _, v6 := range []bool{false, true} {
+			if v6 && r.Mode == store.RouterBGP {
+				break
+			}
 			from := -1
 			progress := func(done, _ int) {
 				done += before
@@ -394,7 +431,7 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 					m.showFill(st, done, total)
 				}
 			}
-			res, err := SyncAddressList(ctx, c, v6, r.AddressList, desired[v6], Batch{m.slice, progress})
+			res, err := SyncAddressList(ctx, c, v6, list, desired[v6], Batch{m.slice, progress})
 			st.Added += res.Added
 			st.Removed += res.Removed
 			if err != nil {
@@ -408,6 +445,16 @@ func (m *Manager) sync(ctx context.Context, r store.Router, st *Status) (more bo
 				break // имена для DNS роутера обновляются и в неполном проходе
 			}
 			before += len(desired[v6])
+		}
+		if r.Mode == store.RouterBGP {
+			if st.Marks != nil && st.Marks.Stop {
+				st.Guard = total
+			}
+			d := m.Store.Snapshot().VPNDown
+			all := d != nil && d.Direct && len(d.Except) == 0
+			some := d != nil && (d.Direct || len(d.Except) > 0)
+			// пускать только часть устройств можно, когда остальных есть чем остановить
+			m.setOpen(all || (some && st.Marks != nil && st.Marks.Stop && !more))
 		}
 	}
 
@@ -464,8 +511,66 @@ func (m *Manager) announce(ctx context.Context, r store.Router, ex policy.Export
 		RouterID: cip, NextHop: cip}); err != nil {
 		return err
 	}
-	m.bgp.SetPrefixes(list)
+	m.annMu.Lock()
+	m.ann = list
+	m.publish()
+	m.annMu.Unlock()
 	return nil
+}
+
+// publish отдаёт анонсы. Пока живых туннелей нет, а без VPN кому-то можно напрямую, анонсов нет: роутер
+// отправит сайты в WAN сам, и правило bgp_stop остановит тех, кому нельзя. Вызывать с annMu.
+func (m *Manager) publish() {
+	if m.open && m.dead >= deadAfter {
+		m.bgp.SetPrefixes(nil)
+		return
+	}
+	m.bgp.SetPrefixes(m.ann)
+}
+
+func (m *Manager) setOpen(open bool) {
+	m.annMu.Lock()
+	defer m.annMu.Unlock()
+	if m.open != open {
+		m.open = open
+		m.publish()
+	}
+}
+
+const (
+	aliveEvery = 5 * time.Second
+	deadAfter  = 2 // столько проверок подряд, чтобы не дёргать маршруты при переподключении
+)
+
+// watchAlive следит, есть ли живые туннели: от этого зависят анонсы в режиме BGP.
+func (m *Manager) watchAlive(ctx context.Context) {
+	tick := time.NewTicker(aliveEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		if m.Store.Snapshot().RouterSettings().Mode == store.RouterBGP {
+			m.sawAlive(m.Alive(ctx))
+		}
+	}
+}
+
+func (m *Manager) sawAlive(ok bool) {
+	m.annMu.Lock()
+	defer m.annMu.Unlock()
+	was := m.dead >= deadAfter
+	if m.dead++; ok {
+		m.dead = 0
+	}
+	if now := m.dead >= deadAfter; now != was {
+		if m.open {
+			m.logf("BGP: a tunnel works: %v, routes are announced: %v", !now, !now)
+		}
+		m.publish()
+	}
 }
 
 // Run синхронизирует при изменениях политики (не чаще раза в 10 секунд) и
@@ -485,6 +590,9 @@ func (m *Manager) Run(ctx context.Context) {
 		case <-m.Ready:
 		case <-time.After(readyWait):
 		}
+	}
+	if m.Alive != nil {
+		go m.watchAlive(ctx)
 	}
 	first := time.After(15 * time.Second)
 	last := time.Time{}

@@ -208,6 +208,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/backup/restore", s.requireAuth(s.handleRestore))
 	mux.HandleFunc("GET /api/devices", s.requireAuth(s.handleGetDevices))
 	mux.HandleFunc("PUT /api/devices", s.requireAuth(s.handlePutDevices))
+	mux.HandleFunc("GET /api/devices/{id}/fate", s.requireAuth(s.handleDeviceFate))
 	mux.HandleFunc("GET /api/devices/leases", s.requireAuth(s.handleDeviceLeases))
 	mux.HandleFunc("GET /api/router", s.requireAuth(s.handleGetRouter))
 	mux.HandleFunc("PUT /api/router", s.requireAuth(s.handlePutRouter))

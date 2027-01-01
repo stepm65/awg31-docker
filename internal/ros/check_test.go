@@ -45,6 +45,7 @@ func good(f *fakeROS, in store.Install) {
 		mk(p+"printer", "prerouting", "accept", "disabled", "true"))
 	add(nat, mk(p+"nat", "srcnat", "masquerade", "src-address", "192.168.253.2", "out-interface-list", "WAN"))
 	add(filter, mk(p+"no_wan", "forward", "drop", "dst-address", "192.168.253.2", "connection-state", "new", "in-interface-list", "WAN"),
+		mk(p+"bgp_stop", "forward", "drop", "src-address", "!192.168.253.2", "out-interface-list", "WAN", "dst-address-list", l+"-bgp", "src-address-list", "!"+l+"-direct"),
 		mk(p+"icmp", "input", "accept", "in-interface", "veth-x", "protocol", "icmp"), mk(p+"out", "forward", "accept", "in-interface", "veth-x", "out-interface-list", "WAN"),
 		mk(p+"api", "input", "accept", "in-interface", "veth-x", "src-address", "192.168.253.2", "protocol", "tcp", "dst-port", "443,179"),
 		mk("defconf: fasttrack", "forward", "fasttrack-connection", "connection-mark", "no-mark"))

@@ -300,6 +300,8 @@ func run() error {
 
 	tlsMode := strings.ToLower(env("UI_TLS", "auto"))
 	gateway := topts.AutoRoute && topts.LanIface != ""
+	hs, _ := strconv.Atoi(env("HEALTH_MAX_HANDSHAKE_SEC", "0"))
+	maxHS := time.Duration(hs) * time.Second
 	fo := &failover.Monitor{Store: st, Tunnels: tm, Gateway: gateway, Logf: logf, Exclude: func(name string) bool {
 		raw, err := st.ReadProfile(name)
 		if err != nil {
@@ -451,10 +453,9 @@ func run() error {
 
 	var healthSrv *http.Server
 	if addr := env("HEALTH_LISTEN", ""); addr != "" {
-		maxHS, _ := strconv.Atoi(env("HEALTH_MAX_HANDSHAKE_SEC", "0"))
 		healthSrv = &http.Server{
 			Addr:              addr,
-			Handler:           web.HealthHandler(tm, time.Duration(maxHS)*time.Second, fo.Dead),
+			Handler:           web.HealthHandler(tm, maxHS, fo.Dead),
 			ReadHeaderTimeout: 5 * time.Second,
 			WriteTimeout:      10 * time.Second,
 		}
@@ -477,6 +478,7 @@ func run() error {
 	if dnsSrv != nil {
 		rosMgr.Ready = pol.Ready()
 	}
+	rosMgr.Alive = func(ctx context.Context) bool { return web.Alive(ctx, tm, maxHS, fo.Dead) }
 	go rosMgr.Run(ctx)
 	go nt.Run(ctx)
 	go upd.Run(ctx)

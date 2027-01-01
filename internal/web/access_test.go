@@ -150,3 +150,26 @@ func TestDeletedDeviceTakesItsExceptionAway(t *testing.T) {
 		}
 	}
 }
+
+func TestDeviceFate(t *testing.T) {
+	e := routerEnv(t, true)
+	if code, _, _ := e.do("GET", "/api/devices/tv/fate", nil, nil); code != 401 {
+		t.Fatalf("без входа: %d", code)
+	}
+	e.setup()
+	_ = e.st.Update(func(s *store.State) error {
+		s.Devices = []store.Device{{ID: "tv", Name: "TV", Addr: "10.0.0.5"}, {ID: "pc", Name: "PC", Addr: "10.0.0.6", Mode: "vpn@lv"}}
+		return nil
+	})
+	if code, _, _ := e.do("GET", "/api/devices/nope/fate", nil, nil); code != 404 {
+		t.Fatalf("неизвестное устройство: %d", code)
+	}
+	code, v, raw := e.do("GET", "/api/devices/pc/fate", nil, nil)
+	if code != 200 || v["now"] != "vpn" || v["tunnel"] != "lv" || v["whole"] != true || v["router"].(map[string]any)["state"] != "off" {
+		t.Fatalf("%d %s", code, raw)
+	}
+	_ = e.st.Update(func(s *store.State) error { s.Pause = &store.Pause{}; return nil })
+	if _, v, _ = e.do("GET", "/api/devices/pc/fate", nil, nil); v["now"] != "pause" {
+		t.Fatalf("пауза: %v", v)
+	}
+}

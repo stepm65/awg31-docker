@@ -44,6 +44,7 @@ for(const e of document.querySelectorAll('body *')){if(!e.getClientRects().lengt
  if(own&&s.overflow=='visible'&&e.scrollWidth>e.clientWidth+2&&e.clientWidth>0&&s.display!='inline')add('SPILL',e,e.scrollWidth+'>'+e.clientWidth)}
 for(const g of document.querySelectorAll('.sankey-svg .node')){const nb=g.querySelector('.nb');if(!nb)continue;const b=P(getComputedStyle(nb).fill).slice(0,3);for(const x of g.querySelectorAll('text')){const f=P(getComputedStyle(x).fill).slice(0,3);const r=(Math.max(L(f),L(b))+.05)/(Math.min(L(f),L(b))+.05);if(r<4.5)add('SVG',x,r.toFixed(2))}}
 for(const e of document.querySelectorAll('.tbl-form input[type=text]'))if(e.getClientRects().length&&e.value&&e.scrollWidth>e.clientWidth+1)add('INPUT-CUT',e,e.value+' '+e.scrollWidth+'>'+e.clientWidth);
+const cv=document.createElement('canvas').getContext('2d');for(const e of document.querySelectorAll('.dev-table select'))if(e.getClientRects().length&&e.selectedOptions[0]){const q=getComputedStyle(e);cv.font=q.fontWeight+' '+q.fontSize+' '+q.fontFamily;const w=cv.measureText(e.selectedOptions[0].text).width+parseFloat(q.paddingLeft)+parseFloat(q.paddingRight);if(w>e.clientWidth+1)add('SELECT-CUT',e,e.selectedOptions[0].text+' '+Math.round(w)+'>'+e.clientWidth)}
 return Object.values(out)}"""
 
 GAPS = r"""()=>{
@@ -147,7 +148,7 @@ def broken_router():
         pre("awg31_mark_all", "mark-connection", src_address_list="awg31-all", dst_address_list=local, in_interface_list="LAN", **mark), pre("awg31_back", "accept", connection_mark="awg31", in_interface_list="WAN"),
         pre("awg31_hold", "mark-routing", src_address_list="awg31-hold", **route), pre("awg31_direct", "accept", connection_mark="awg31", src_address_list="awg31-direct", disabled="true"), pre("awg31_route", "mark-routing", **route))
     put("/ip/firewall/nat", rule("awg31_nat", "srcnat", "masquerade", src_address=ip, out_interface_list="WAN"))
-    put("/ip/firewall/filter", rule("awg31_no_wan", "forward", "drop", dst_address=ip, connection_state="new", in_interface_list="ISP"), rule("awg31_icmp", "input", "accept", in_interface=veth, protocol="icmp"),
+    put("/ip/firewall/filter", rule("awg31_no_wan", "forward", "drop", dst_address=ip, connection_state="new", in_interface_list="ISP"), rule("awg31_bgp_stop", "forward", "drop", src_address="!" + ip, out_interface_list="WAN", dst_address_list="awg31-bgp", src_address_list="!awg31-direct"), rule("awg31_icmp", "input", "accept", in_interface=veth, protocol="icmp"),
         rule("awg31_out", "forward", "accept", in_interface=veth, out_interface_list="WAN"), rule("awg31_api", "input", "accept", in_interface=veth, src_address=ip, protocol="tcp", dst_port="443,179"),
         rule("defconf: fasttrack", "forward", "fasttrack-connection"))
     put("/ip/route", {"comment": "awg31_default", "gateway": ip, "dst-address": "0.0.0.0/0", "routing-table": "awg31"})
@@ -580,12 +581,57 @@ def router_stops(page, check):
     page.unroute("**/api/router/check")
     page.unroute("**/api/router/fix")
     page.evaluate("""async () => { await api('PUT', '/api/router/down', { direct: false, except: [S.dev.devices[0].id] }); S.dev = null; location.hash = '/devices'; }""")
-    page.wait_for_selector(".dev-table .icon-btn")
-    page.click(".dev-table tbody tr:first-child .icon-btn")
+    page.wait_for_selector(".dev-table .icon-btn:not(.dev-fate)")
+    page.click(".dev-table tbody tr:first-child .icon-btn:not(.dev-fate)")
     page.wait_for_selector("dialog[open]")
     text = page.inner_text("dialog[open]")
     expect(page.evaluate("t('delDown')") in text, "удаление исключения: " + text)
     page.click("dialog[open] .btn-secondary")
+
+
+def device_fate(page, check):
+    """«Что будет с этим устройством»: настройка дошла, не дошла, роутер молчит; защита в режиме BGP."""
+    lists = Router.tables["/ip/firewall/address-list"]
+    dev = page.evaluate("S.dev.devices[0]")
+    row = lambda: next((k for k, x in lists.items() if x["list"] == "awg31-direct" and x["address"] == dev["addr"]), None)
+    for _ in range(100):
+        if row():
+            break
+        time.sleep(0.2)
+    expect(row(), "исключение не дошло до роутера")
+
+    def dialog(state, css):
+        page.wait_for_selector("dialog[open] li." + css)
+        text, size = page.inner_text("dialog[open]"), size_of(page)
+        expect(page.evaluate("t('%s')" % state) in text and clean(text) and "fn" not in text and size[1] <= 0, f"устройство, {state}: {size} {text}")
+        for width in (1300, 390):
+            check.look(page, f"устройство {state} {width}", width)
+    page.click(".dev-table tbody tr:first-child .dev-fate")
+    dialog("fr_ok", "is-ok")
+    gone = lists.pop(row())
+    page.click("#fate-run")
+    dialog("fr_wait", "is-warn")
+    page.route("**/fate", lambda q: q.fulfill(json={"now": "pick", "tunnel": "", "whole": False, "router": {"state": "err", "direct": True, "except": True, "at": "2027-01-01T10:00:00Z", "error_text": "RouterOS: timeout"}}))
+    page.click("#fate-run")
+    dialog("fr_err", "is-bad")
+    page.unroute("**/fate")
+    lists[gone[".id"]] = gone
+    page.click("dialog[open] .form-actions .btn-secondary")
+    page.evaluate("async () => { const s = (await api('GET', '/api/router')).settings; delete s.pass_set; window._ros = s; await api('PUT', '/api/router', { ...s, mode: 'bgp' }); await api('POST', '/api/router/sync').catch(() => {}); S.ros = null; S.rosEdit = null; location.hash = '/router/state'; }")
+    page.wait_for_selector("#ros-down li.is-ok", timeout=40000)
+    text = page.inner_text("#ros-down")
+    expect(page.evaluate("t('dnGuard')") in text and clean(text), "защита BGP: " + text)
+    for width in (1300, 390):
+        check.look(page, f"защита BGP {width}", width)
+    stop = next(k for k, x in Router.tables["/ip/firewall/filter"].items() if x["comment"] == "awg31_bgp_stop")
+    kept = Router.tables["/ip/firewall/filter"].pop(stop)
+    page.evaluate("async () => { await api('POST', '/api/router/sync').catch(() => {}); S.ros = null; await loadRouter(); renderMain(); }")
+    page.wait_for_selector("#ros-down .flash.warn")
+    expect("awg31_bgp_stop" in page.inner_text("#ros-down"), "нет правила BGP: " + page.inner_text("#ros-down"))
+    for width in (1300, 390):
+        check.look(page, f"нет защиты BGP {width}", width)
+    Router.tables["/ip/firewall/filter"][stop] = kept
+    page.evaluate("async () => { await api('PUT', '/api/router', window._ros); S.ros = null; S.rosEdit = null; }")
 
 
 def access_form(page, check, where, width):
@@ -931,6 +977,7 @@ def main():
             page.wait_for_selector(".sidebar")
             router_fix(page, check)
             router_stops(page, check)
+            device_fate(page, check)
             access_save(page, check)
             wizard_all(page, check)
             browser.close()

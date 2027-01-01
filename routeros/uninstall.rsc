@@ -146,7 +146,7 @@
   :put ("address list " . $alist . ": removed entries with an awg31 comment (your own entries are kept; AWG31PURGE true removes all)")
 }
 
-:foreach k in={"-dev"; "-all"; "-direct"; "-hold"} do={
+:foreach k in={"-dev"; "-all"; "-direct"; "-hold"; "-bgp"} do={
   :do { /ip/firewall/address-list/remove [find where list=($alist . $k) comment~"^awg31"] } on-error={}
   :if ($purge) do={ :do { /ip/firewall/address-list/remove [find where list=($alist . $k) dynamic=no] } on-error={} }
 }
@@ -255,7 +255,7 @@
 :if ($purge) do={
   :do { :set left ($left + [:len [/user/find name="awg31"]] + [:len [/user/group/find name="awg31"]]) } on-error={}
   :do { :set left ($left + [:len [/certificate/find name="awg31-www"]]) } on-error={}
-  :do { :set left ($left + [:len [/ip/firewall/address-list/find where list~("^" . $alist . "(-dev|-all|-local)?\$")]]) } on-error={}
+  :do { :set left ($left + [:len [/ip/firewall/address-list/find where list~("^" . $alist . "(-dev|-all|-direct|-hold|-bgp|-local)?\$")]]) } on-error={}
   :do { :set left ($left + [:len [/file/find where name~"^awg31" or name~"/awg31"]]) } on-error={}
 }
 :put "==="

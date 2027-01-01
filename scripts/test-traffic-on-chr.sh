@@ -220,6 +220,41 @@ repair() { # начало названий: ломаем и чиним
 }
 repair awg31_; see "после починки: через VPN" $VPN
 
+echo "--- режим BGP: маршруты остановленного контейнера пропадают"
+con device ""; con scenario pick; con rules "PROXY 11.22.33.0/24"
+bgpset() { ros '/routing/table/add name=awg31-bgp fib; /routing/rule/add action=lookup table=main interface=[/interface/veth/get [find where address~"^192.168.253.2/"] name] comment=awg31_bgp; /routing/rule/add action=lookup table=awg31-bgp comment=awg31_bgp; /routing/filter/rule/add chain=awg31-in rule="if (dst-len > 0 && dst-len <= 32) { accept } else { reject }"; /routing/bgp/instance/add name=awg31 as=65030 router-id=192.168.253.1 routing-table=awg31-bgp; /routing/bgp/connection/add name=awg31 instance=awg31 remote.address=192.168.253.2 remote.as=65031 local.role=ebgp input.filter=awg31-in'; }
+bgpset; con mode bgp; see "BGP: адрес из правил через VPN" $VPN 120
+for _ in $(seq $((20 * SLOW))); do con guard >"$W/g.txt"; grep -q '^established True [1-9]' "$W/g.txt" && break; con sync; sleep 3; done
+if grep -q '^established True [1-9]' "$W/g.txt"; then echo "OK   BGP: сессия, правило и копия списка: $(cat "$W/g.txt")"; else echo "FAIL BGP: $(cat "$W/g.txt")"; fail=1; fi
+lists() { ros ':put ("n " . [:len [/ip/firewall/address-list/find list=awg31]] . " " . [:len [/ip/firewall/address-list/find list=awg31-bgp]])' | tr -d '\r'; }
+[ "$(lists)" = "n 0 1" ] || { echo "FAIL списки BGP: $(lists)"; fail=1; }
+sniff() { # название секунд команда...: что ушло к сайту через WAN мимо контейнера; открытое соединение продолжает слать данные
+    ros '/tool/sniffer/set filter-interface=ether1 filter-ip-address=11.22.33.10/32 file-name="" memory-limit=1000; /tool/sniffer/start'
+    ip netns exec client python3 -c 'import socket,sys,time
+s=socket.create_connection(("11.22.33.10",80),5); s.sendall(b"GET / HTTP/1.1\r\n"); t=time.time()
+try:
+    while time.time()-t<float(sys.argv[1]): s.sendall(b"X-A: b\r\n"); time.sleep(.2)
+except OSError: pass' "$2" & local pid=$! what=$1; nap 3; shift 2; "$@"
+    leak "$what"; wait $pid || true
+    local n; n=$(ros '/tool/sniffer/stop; :put ("sent " . [:len [/tool/sniffer/packet/find]])' | tr -d '\r')
+    ros '/tool/sniffer/print; /tool/sniffer/packet/print' >"$W/sn.txt" || true; ros '/tool/sniffer/set filter-interface="" filter-ip-address="" memory-limit=100KiB' || true
+    if [ "$n" = "sent 0" ]; then echo "OK   $what: пакетов в WAN 0"; else echo "FAIL $what: в WAN $n"; head -60 "$W/sn.txt"; fail=1; fi
+}
+see "BGP: через VPN перед остановкой" $VPN 60
+stopct() { T=300 ros '/container/stop [find name="awg31"]'; }
+startct() { ros '/container/start [find name="awg31"]'; con wait; con login; see "BGP: контейнер вернулся" $VPN 180; }
+con device direct; see "BGP: устройство мимо VPN" $DIRECT; con device ""; see "BGP: снова через VPN" $VPN
+sniff "BGP, блокировать: контейнер остановлен" 40 stopct; ros '/ip/route/print where routing-table=awg31-bgp; /ip/firewall/filter/print stats where comment="awg31_bgp_stop"' || true; startct
+con rdown block pc; stopct; see "BGP: блокировать всем, кроме этого устройства" $DIRECT 90; startct
+con rdown direct pc; stopct; leak "BGP: напрямую всем, кроме этого устройства"; startct
+con rdown direct; con down; see "BGP: туннель выключен, выбрано напрямую" $DIRECT 90; con up; see "BGP: туннель вернулся" $VPN 90
+con rdown direct pc; con down; nap 20; leak "BGP: туннель выключен, устройству нельзя"; con up; see "BGP: туннель вернулся снова" $VPN 90
+con rdown block; con down; leak "BGP: туннель выключен, блокировать"; con up; see "BGP: и опять через VPN" $VPN 90
+con mode address_list; see "обратно в Address-List" $VPN 120
+if [ "$(lists)" = "n 1 0" ]; then echo "OK   копия списка убрана"; else echo "FAIL после BGP: $(lists)"; fail=1; fi
+ros '/routing/bgp/connection/remove [find name=awg31]; /routing/bgp/instance/remove [find name=awg31]; /routing/filter/rule/remove [find chain=awg31-in]; /routing/rule/remove [find comment=awg31_bgp]; /routing/table/remove [find name=awg31-bgp]' || true
+con rules ""; con device vpn; see "снова через VPN" $VPN
+
 echo "--- консоль только с выбранных адресов"
 ip -n client addr add 192.168.88.11/24 dev c1
 from() { ip netns exec client curl -sk -m 10 -o /dev/null -w '%{http_code}' --interface "$1" https://192.168.253.2:8443/ || true; }
