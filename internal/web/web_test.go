@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -45,6 +46,7 @@ type fakeRunner struct {
 	mu        sync.Mutex
 	up        map[string]bool
 	handshake int64
+	stuck     string // туннель, который не опускается
 }
 
 func (f *fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -56,6 +58,9 @@ func (f *fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte
 	switch {
 	case strings.HasSuffix(name, "awg-quick"):
 		base := strings.TrimSuffix(args[1][strings.LastIndex(args[1], "/")+1:], ".conf")
+		if args[0] == "down" && base == f.stuck {
+			return nil, errors.New("exit status 1")
+		}
 		f.up[base] = args[0] == "up"
 	case strings.HasSuffix(name, "awg") && args[1] == "interfaces":
 		var names []string

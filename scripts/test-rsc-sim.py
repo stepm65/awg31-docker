@@ -223,10 +223,27 @@ def test_router_setup_is_verified():
     eq((comments(r), r.file("awg31-router-setup.rsc")), ([], None))
     r = router()
     assert "checksum is correct" in r.run(RUN["install"], ["", ""]) and comments(r)
-    # RouterOS без sha512 в :convert: ставится, как раньше, но об этом сказано
+    # RouterOS без sha512 в :convert: без явного согласия скрипт не выполняется
     r = router()
     r.can_hash = False
-    assert "cannot check the checksum" in r.run(RUN["install"], ["", ""]) and comments(r)
+    out = r.run(RUN["install"], ["", ""])
+    assert "cannot check the checksum" in out and "AWG31NOSUM" in out, out
+    eq((comments(r), r.file("awg31-router-setup.rsc")), ([], None))
+    assert "without the checksum" in r.run(":global AWG31NOSUM true\n" + RUN["install"], ["1", ""]) and comments(r)
+
+
+def test_privileged_is_told_as_it_is():
+    """AWG31PRIVILEGED false не снимает права с готового контейнера: об этом сказано."""
+    r = router()
+    r.run(RUN["install"], ["", ""])
+    priv = lambda: norm(r.t["/container"][0].get("privileged", False))
+    eq(priv(), "yes")
+    out = r.run(":global AWG31PRIVILEGED false\n" + RUN["install-container"])
+    assert "still has privileged=yes" in out and priv() == "yes", out
+    r.t["/container"][0]["privileged"] = False
+    r.out.clear()
+    out = r.run(":global AWG31PRIVILEGED false\n" + RUN["install-container"])
+    assert "still has" not in out and "privileged mode is off" in out, out
 
 
 def state(r):

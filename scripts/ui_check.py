@@ -134,18 +134,25 @@ def broken_router():
             row[".id"] = "*%X" % Router.n
             Router.tables.setdefault(path, {})[row[".id"]] = row
 
-    def rule(name, **kw):
-        return {"comment": name, "chain": "prerouting", **{k.replace("_", "-"): v for k, v in kw.items()}}
-    mark = dict(action="mark-connection", new_connection_mark="awg31")
-    route = dict(action="mark-routing", connection_mark="awg31", new_routing_mark="awg31")
-    put("/ip/firewall/mangle", rule("Рабочий VPN: почта и телефония", action="accept"), rule("awg31_accept_veth", action="accept", in_interface="veth-awg31"), rule("awg31_accept_container", action="accept", src_address="192.168.253.2"),
-        rule("awg31_mark_conn", dst_address_list="awg31", disabled="true", **mark), rule("awg31_mark_dev", src_address_list="awg31-dev", **mark), rule("awg31_mark_all", src_address_list="awg31-all", in_interface_list="LAN", **mark),
-        rule("awg31_back", action="accept", connection_mark="awg31", in_interface_list="WAN"), rule("awg31_hold", src_address_list="awg31-hold", **route), rule("awg31_direct", action="accept", connection_mark="awg31", src_address_list="awg31-direct", disabled="true"), rule("awg31_route", **route))
-    put("/ip/firewall/nat", rule("awg31_nat", src_address="192.168.253.2"))
-    put("/ip/firewall/filter", rule("awg31_no_wan", dst_address="192.168.253.2"), rule("awg31_icmp", in_interface="veth-awg31"), rule("awg31_out", in_interface="veth-awg31"), rule("awg31_api", in_interface="veth-awg31", src_address="192.168.253.2"),
-        rule("defconf: fasttrack", action="fasttrack-connection"))
-    put("/ip/route", rule("awg31_default", gateway="192.168.253.2"))
-    put("/tool/netwatch", rule("awg31_direct", status="up"))
+    def rule(name, chain, action, **kw):
+        return {"comment": name, "chain": chain, "action": action, **{k.replace("_", "-"): v for k, v in kw.items()}}
+
+    def pre(name, action, **kw):
+        return rule(name, "prerouting", action, **kw)
+    mark = dict(new_connection_mark="awg31", connection_mark="no-mark", connection_state="new", dst_address_type="!local", passthrough="true")
+    route = dict(connection_mark="awg31", new_routing_mark="awg31", passthrough="false")
+    ip, veth, local = "192.168.253.2", "veth-awg31", "!awg31-local"
+    put("/ip/firewall/mangle", pre("Рабочий VPN: почта и телефония", "accept"), pre("awg31_accept_veth", "accept", in_interface=veth), pre("awg31_accept_container", "accept", src_address=ip),
+        pre("awg31_mark_conn", "mark-connection", dst_address_list="awg31", disabled="true", **mark), pre("awg31_mark_dev", "mark-connection", src_address_list="awg31-dev", dst_address_list=local, **mark),
+        pre("awg31_mark_all", "mark-connection", src_address_list="awg31-all", dst_address_list=local, in_interface_list="LAN", **mark), pre("awg31_back", "accept", connection_mark="awg31", in_interface_list="WAN"),
+        pre("awg31_hold", "mark-routing", src_address_list="awg31-hold", **route), pre("awg31_direct", "accept", connection_mark="awg31", src_address_list="awg31-direct", disabled="true"), pre("awg31_route", "mark-routing", **route))
+    put("/ip/firewall/nat", rule("awg31_nat", "srcnat", "masquerade", src_address=ip, out_interface_list="WAN"))
+    put("/ip/firewall/filter", rule("awg31_no_wan", "forward", "drop", dst_address=ip, connection_state="new", in_interface_list="ISP"), rule("awg31_icmp", "input", "accept", in_interface=veth, protocol="icmp"),
+        rule("awg31_out", "forward", "accept", in_interface=veth, out_interface_list="WAN"), rule("awg31_api", "input", "accept", in_interface=veth, src_address=ip, protocol="tcp", dst_port="443,179"),
+        rule("defconf: fasttrack", "forward", "fasttrack-connection"))
+    put("/ip/route", {"comment": "awg31_default", "gateway": ip, "dst-address": "0.0.0.0/0", "routing-table": "awg31"})
+    put("/tool/netwatch", {"comment": "awg31_direct", "status": "up", "type": "http-get", "host": ip, "port": "8081",
+        "up-script": '/ip/firewall/mangle/disable [find comment="awg31_direct"]', "down-script": '/ip/firewall/mangle/enable [find comment="awg31_direct"]'})
     put("/interface/veth", {"name": "veth-awg31", "address": "192.168.253.2/30"})
     put("/interface/list/member", {"list": "WAN", "interface": "ether1"}, {"list": "LAN", "interface": "bridge"})
     put("/ip/firewall/address-list", *({"list": "awg31-local", "address": a} for a in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16", "224.0.0.0/4", "127.0.0.0/8")))
@@ -516,7 +523,7 @@ def router_state(page, check, where, width):
     page.click("#ck-run")
     page.wait_for_selector("#ck-fix")
     text = page.inner_text("#ros-check")
-    expect(clean(text) and page.locator("#ros-check li.is-bad").count() == 2 and page.locator("#ros-check li.is-warn").count() == 2, "проверка роутера: " + text)
+    expect(clean(text) and page.locator("#ros-check li.is-bad").count() == 2 and page.locator("#ros-check li.is-warn").count() == 3, "проверка роутера: " + text)
     page.select_option("#dn-mode", "direct")
     for _ in range(2):
         page.click("#dn-add")
@@ -540,7 +547,7 @@ def router_fix(page, check):
     page.click("#ck-run")
     page.click("#ck-fix")
     page.click("dialog[open] .btn-primary")
-    until(page, "!S.busy && S.rck && S.rck.fixed === 2 && !document.querySelector('#ck-fix')")
+    until(page, "!S.busy && S.rck && S.rck.done.length === 2 && !document.querySelector('#ck-fix')")
     by = {x["comment"]: x for x in Router.tables["/ip/firewall/mangle"].values()}
     expect(by["awg31_mark_conn"]["disabled"] == "no" and by["awg31_direct"]["disabled"] == "true" and "disabled" not in by["Рабочий VPN: почта и телефония"], f"после исправления: {by}")
     expect(any(x["comment"] == "awg31_bh" for x in Router.tables["/ip/route"].values()), "маршрут не вернулся")
@@ -554,6 +561,31 @@ def router_fix(page, check):
             break
         time.sleep(0.2)
     expect(lists() == ["0.0.0.0/1", "128.0.0.0/1"], f"список «напрямую»: {lists()}")
+
+
+def router_stops(page, check):
+    """Исправление сорвалось на полпути: видно, что сделано, что нет; удаление устройства-исключения предупреждает."""
+    page.evaluate("location.hash = '/router/state'")
+    page.wait_for_selector("#ck-run")
+    ok = [{"id": "a", "state": "bad", "key": "ruleOff", "args": {"rule": "awg31_nat", "what": "nat"}, "change": "/ip/firewall/nat, awg31_nat: disabled: yes → no"}]
+    page.route("**/api/router/check", lambda q: q.fulfill(json={"at": "2027-01-01T10:00:00Z", "checks": ok}))
+    page.route("**/api/router/fix", lambda q: q.fulfill(json={"at": "2027-01-01T10:00:00Z", "checks": ok, "done": ["x"], "failed": "/ip/route, awg31_bh: + distance=254", "error_text": "RouterOS: out of space", "skipped": ["/ip/firewall/mangle: route, hold → hold, route"]}))
+    page.click("#ck-run")
+    page.click("#ck-fix")
+    page.click("dialog[open] .btn-primary")
+    page.wait_for_selector(".ck-stop")
+    text = page.inner_text("#ros-check")
+    expect(page.locator(".ck-stop li").count() == 2 and "out of space" in text and clean(text), "сбой исправления: " + text)
+    check.look(page, "сбой исправления", page.viewport_size["width"])
+    page.unroute("**/api/router/check")
+    page.unroute("**/api/router/fix")
+    page.evaluate("""async () => { await api('PUT', '/api/router/down', { direct: false, except: [S.dev.devices[0].id] }); S.dev = null; location.hash = '/devices'; }""")
+    page.wait_for_selector(".dev-table .icon-btn")
+    page.click(".dev-table tbody tr:first-child .icon-btn")
+    page.wait_for_selector("dialog[open]")
+    text = page.inner_text("dialog[open]")
+    expect(page.evaluate("t('delDown')") in text, "удаление исключения: " + text)
+    page.click("dialog[open] .btn-secondary")
 
 
 def access_form(page, check, where, width):
@@ -898,6 +930,7 @@ def main():
             page.goto(f"http://127.0.0.1:{stand.port}/")
             page.wait_for_selector(".sidebar")
             router_fix(page, check)
+            router_stops(page, check)
             access_save(page, check)
             wizard_all(page, check)
             browser.close()

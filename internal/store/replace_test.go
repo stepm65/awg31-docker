@@ -150,3 +150,41 @@ func TestProfileLimit(t *testing.T) {
 		t.Errorf("уже заведённый изменить можно: %v", err)
 	}
 }
+
+func TestOneReplaceAtATime(t *testing.T) {
+	dir := t.TempDir()
+	s := openAt(t, dir)
+	_ = s.WriteProfile("a", profText(2))
+	one, err := s.Stage(map[string]string{"one": profText(3)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Stage(map[string]string{"two": profText(4)}); !errors.Is(err, ErrBusy) {
+		t.Fatalf("второй набор: %v", err)
+	}
+	if err := one.Commit(func(*State) error { return nil }); err != nil || names(t, s) != "one" {
+		t.Fatalf("первый пострадал: %v %s", err, names(t, s))
+	}
+	one.Discard() // лишний вызов не трогает чужой набор
+	two, err := s.Stage(map[string]string{"two": profText(4)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	one.Discard()
+	// пока готовились, подписка принесла новый конфиг
+	two.BasedOn(map[string]string{"one": profText(3)})
+	_ = s.WriteProfile("one", profText(5))
+	if err := two.Commit(func(*State) error { return nil }); err == nil || names(t, s) != "one" {
+		t.Fatalf("свежий конфиг потерян: %v %s", err, names(t, s))
+	}
+	two.Discard()
+	leftovers(t, dir)
+	if _, err := s.Stage(map[string]string{"bad": "мусор"}); err == nil {
+		t.Fatal("мусор принят")
+	}
+	if x, err := s.Stage(nil); err != nil {
+		t.Fatalf("после отказа замок остался: %v", err)
+	} else {
+		x.Discard()
+	}
+}

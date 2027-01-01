@@ -204,6 +204,13 @@ checks() { # название ожидаемое: строка «ошибок N�
 }
 repair() { # начало названий: ломаем и чиним
     checks "исправный роутер ($1)" 0
+    if grep -qE 'ruleCustom|watch' "$W/ck.txt"; then echo "FAIL отличия там, где их нет"; ros '/ip/firewall/mangle/print detail; /ip/firewall/filter/print detail; /ip/route/print detail' || true; fail=1; fi
+    ros "/ip/firewall/filter/set [find comment=\"$1no_wan\"] action=accept; /ip/firewall/nat/set [find comment=\"$1nat\"] out-interface-list=LAN; /ip/route/set [find comment=\"$1bh\"] routing-table=main; /tool/netwatch/disable [find comment=\"$1direct\"]; /ip/firewall/mangle/add chain=forward action=accept disabled=yes comment=\"$1route\""
+    checks "правила на месте, но с другими полями ($1)" 3
+    if grep -q 'no_wan ruleWrong.*bh ruleWrong\|bh ruleWrong.*no_wan ruleWrong' "$W/ck.txt" && grep -q 'route ruleDup' "$W/ck.txt" && grep -q ruleCustom "$W/ck.txt" && grep -q watchWrong "$W/ck.txt"; then echo "OK   названы все отличия"; else echo "FAIL отличия: $(cat "$W/ck.txt")"; fail=1; fi
+    ros "/ip/firewall/mangle/remove [find where comment=\"$1route\" and chain=forward]; /ip/firewall/nat/set [find comment=\"$1nat\"] out-interface-list=WAN; /tool/netwatch/enable [find comment=\"$1direct\"]"
+    CK=fix checks "поля вернулись ($1)" 0
+    checks "и отличий больше нет ($1)" 0; if grep -qE 'ruleCustom|watch' "$W/ck.txt"; then echo "FAIL остались отличия"; fail=1; fi
     ros "/ip/firewall/mangle/add chain=prerouting action=accept src-address=192.0.2.9 disabled=yes comment=\"$1printer\"; /ip/firewall/mangle/remove [find comment=\"$1mark_all\" or comment=\"$1hold\"]; /ip/firewall/mangle/disable [find comment=\"$1mark_dev\" or comment=\"$1mark_conn\"]; /ip/firewall/mangle/move [find comment=\"$1route\"] destination=[find comment=\"$1mark_conn\"]; /ip/route/remove [find comment=\"$1bh\"]; /ip/route/set [find comment=\"$1default\"] gateway=192.168.253.3; /ip/firewall/nat/remove [find comment=\"$1nat\"]; /ip/firewall/filter/remove [find comment=\"$1out\"]; /ip/firewall/address-list/remove [find list=awg31-local address=10.0.0.0/8]" || true
     checks "сломанный роутер ($1)" 10
     CK=fix checks "после «Исправить» ($1)" 0

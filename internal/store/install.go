@@ -66,5 +66,8 @@ func (s *State) SetInstallList(list string) (old string) {
 }
 
 // AdoptInstall переводит настройки из копии на имена этого роутера: список, взятый из установки,
-// заменяется здешним, а вписанный руками остаётся.
-func (s *State) AdoptInstall(here State) { s.SetInstallList(here.installList()) }
+// заменяется здешним, а вписанный руками остаётся. Номера устройств продолжаются со здешнего.
+func (s *State) AdoptInstall(here State) {
+	s.SetInstallList(here.installList())
+	s.DevSeq = max(s.DevSeq, here.lastDevice())
+}

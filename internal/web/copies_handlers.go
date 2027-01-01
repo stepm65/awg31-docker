@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"strconv"
 	"time"
@@ -47,6 +49,11 @@ func (s *Server) handleRestoreCopy(w http.ResponseWriter, r *http.Request, _ str
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
+	if !s.restoring.TryLock() {
+		writeErr(w, http.StatusConflict, store.ErrBusy.Error())
+		return
+	}
+	defer s.restoring.Unlock()
 	if err := s.remember("rollback", ""); err != nil {
 		writeErr(w, http.StatusInternalServerError, "восстановление: копия нынешних настроек не сохранилась, ничего не изменено: "+err.Error())
 		return
@@ -65,23 +72,29 @@ func (s *Server) handleRestoreCopy(w http.ResponseWriter, r *http.Request, _ str
 
 // rollback возвращает настройки из копии. В отличие от восстановления из файла туннели, которых
 // изменения не коснулись, не опускаются: соединения через них не рвутся. Конфиг, который приходит по
-// подписке, не откатывается: на сервере уже действует новый.
+// подписке, не откатывается: на сервере уже действует новый. Профили и настройки меняются разом: при сбое
+// остаются прежние.
 func (s *Server) rollback(ctx context.Context, b store.CopyBody) error {
 	cur := s.cfg.Store.Snapshot()
 	names, err := s.cfg.Store.ListProfiles()
 	if err != nil {
 		return err
 	}
-	same := map[string]bool{}
+	same, now, next := map[string]bool{}, map[string]string{}, maps.Clone(b.Profiles)
+	if next == nil {
+		next = map[string]string{}
+	}
+	var down []string
 	for _, n := range names {
 		text, err := s.cfg.Store.ReadProfile(n)
 		if err != nil {
 			return err
 		}
+		now[n] = text
 		old, had := b.Profiles[n]
 		x, y := cur.Subs[n], b.State.Subs[n]
 		if had && (old == text || (x.URL != "" && x.URL == y.URL)) {
-			same[n] = true
+			same[n], next[n] = true, text
 			if x.URL == y.URL { // сведения о последней проверке подписки остаются нынешними
 				y.ETag, y.LastSync, y.LastError, y.LastNotice, y.Usage, y.WarnTraffic, y.WarnExpire = x.ETag, x.LastSync, x.LastError, x.LastNotice, x.Usage, x.WarnTraffic, x.WarnExpire
 				if x.URL != "" {
@@ -90,27 +103,26 @@ func (s *Server) rollback(ctx context.Context, b store.CopyBody) error {
 			}
 			continue
 		}
-		if err := s.cfg.Tunnels.Down(ctx, n); err != nil && !errors.Is(err, tunnel.ErrNotUp) {
-			return err
-		}
-		if !had {
-			if err := s.cfg.Store.DeleteProfile(n); err != nil && !errors.Is(err, store.ErrNotFound) {
-				return err
-			}
-		}
+		down = append(down, n)
 	}
-	// группы с именами профилей мешают записи: сначала настройки без групп
-	if err := s.cfg.Store.Update(func(st *store.State) error { st.Groups = nil; return nil }); err != nil {
+	staged, err := s.cfg.Store.Stage(next)
+	if err != nil {
 		return err
 	}
-	for n, text := range b.Profiles {
-		if !same[n] {
-			if err := s.cfg.Store.WriteProfile(n, text); err != nil {
-				return err
-			}
+	staged.BasedOn(now)
+	back := func(err error) error { // на диске ничего не изменилось: поднимаем то, что опустили
+		staged.Discard()
+		if s.cfg.Autostart != nil {
+			s.cfg.Autostart(ctx)
+		}
+		return fmt.Errorf("%w; прежние профили и настройки не изменены", err)
+	}
+	for _, n := range down {
+		if err := s.cfg.Tunnels.Down(ctx, n); err != nil && !errors.Is(err, tunnel.ErrNotUp) {
+			return back(fmt.Errorf("туннель %s не остановился: %w", n, err))
 		}
 	}
-	if err := s.cfg.Store.Update(func(st *store.State) error {
+	if err := staged.Commit(func(st *store.State) error {
 		next := b.State
 		next.User, next.PassHash, next.LoginSeen, next.Update, next.Pause, next.Access = st.User, st.PassHash, st.LoginSeen, st.Update, st.Pause, st.Access
 		next.AdoptInstall(*st)
@@ -131,7 +143,7 @@ func (s *Server) rollback(ctx context.Context, b store.CopyBody) error {
 		*st = next
 		return nil
 	}); err != nil {
-		return err
+		return back(err)
 	}
 	if s.cfg.Autostart != nil {
 		s.cfg.Autostart(ctx)

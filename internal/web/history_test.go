@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -276,5 +277,62 @@ func TestCopyKeepsConfigFromSubscription(t *testing.T) {
 	}
 	if e.st.Snapshot().PolicySettings().Rules != "" {
 		t.Fatal("правила не вернулись")
+	}
+}
+
+// Сбой при возврате к копии: профили, группы и настройки остаются прежними целиком.
+func TestRollbackIsAllOrNothing(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	for _, n := range []string{"a", "b"} {
+		_ = e.st.WriteProfile(n, goodConf())
+	}
+	_ = e.st.Update(func(s *store.State) error {
+		s.Groups = []store.Group{{Name: "both", Mode: "ordered", Members: []store.GroupMember{{Name: "a"}, {Name: "b"}}}}
+		return nil
+	})
+	_ = e.st.Remember("rules", "", 0)
+	id := e.st.Copies()[0].ID
+	_ = e.st.DeleteProfile("b")
+	_ = e.st.WriteProfile("c", goodConf())
+	_ = e.st.Update(func(s *store.State) error {
+		s.Groups = []store.Group{{Name: "pair", Mode: "ordered", Members: []store.GroupMember{{Name: "a"}, {Name: "c"}}}}
+		return nil
+	})
+	restore := func() (int, string) {
+		c, _, raw := e.do("POST", "/api/copies/"+strconv.Itoa(id)+"/restore", nil, nil)
+		return c, raw
+	}
+	look := func() string {
+		names, _ := e.st.ListProfiles()
+		return strings.Join(names, ",") + " " + e.st.Snapshot().Groups[0].Name
+	}
+	// идёт другое восстановление
+	e.srv.restoring.Lock()
+	if c, raw := restore(); c != http.StatusConflict {
+		t.Fatalf("одновременно: %d %s", c, raw)
+	}
+	e.srv.restoring.Unlock()
+	// один из туннелей не остановился: всё остаётся как было, подготовленный набор убран
+	e.do("POST", "/api/profiles/c/up", nil, nil)
+	e.run.stuck = "c"
+	if c, raw := restore(); c != 500 || look() != "a,c pair" || !strings.Contains(raw, "не изменены") {
+		t.Fatalf("сбой: %d %s, осталось %s", c, raw, look())
+	}
+	if _, err := os.Stat(filepath.Join(e.st.Dir(), "profiles.new")); !os.IsNotExist(err) {
+		t.Fatalf("набор не убран: %v", err)
+	}
+	e.run.stuck = ""
+	if c, raw := restore(); c != 200 || look() != "a,b both" {
+		t.Fatalf("возврат: %d %s, стало %s", c, raw, look())
+	}
+}
+
+func TestBackupTooLarge(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	c, v, _ := e.do("POST", "/api/backup/plan", map[string]any{"backup_password": "", "backup": strings.Repeat("x", maxBackup)}, nil)
+	if c != http.StatusRequestEntityTooLarge || !strings.Contains(v["error"].(string), "больше 8192 КиБ") {
+		t.Fatalf("%d %v", c, v)
 	}
 }

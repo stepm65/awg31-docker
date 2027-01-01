@@ -58,3 +58,32 @@ func TestDevicesPersist(t *testing.T) {
 		t.Fatalf("%+v", s2.Snapshot().Devices)
 	}
 }
+
+func TestDeviceNumbersAreNotReused(t *testing.T) {
+	st := State{Devices: []Device{{ID: "d1", Name: "TV", Addr: "10.0.0.1"}, {ID: "nas", Name: "NAS", Addr: "10.0.0.2"}}, VPNDown: &VPNDown{Except: []string{"d1", "nas", "d7"}}}
+	add := func(d ...Device) string {
+		t.Helper()
+		out, err := NormalizeDevices(st.NumberDevices(d))
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.SetDevices(out)
+		return out[len(out)-1].ID
+	}
+	// удалили и добавили одним сохранением; исключение d7 осталось от давно удалённого устройства
+	if id := add(st.Devices[1], Device{Name: "PC", Addr: "10.0.0.3"}); id != "d8" || strings.Join(st.VPNDown.Except, " ") != "nas" {
+		t.Fatalf("%s %v", id, st.VPNDown)
+	}
+	// двумя сохранениями
+	st.SetDevices(nil)
+	if id := add(Device{Name: "Phone", Addr: "10.0.0.4"}); id != "d9" || len(st.VPNDown.Except) != 0 {
+		t.Fatalf("%s %v", id, st.VPNDown)
+	}
+	// старая копия с меньшими номерами счётчик не откатывает
+	old := State{Devices: []Device{{ID: "d2", Name: "x", Addr: "10.0.0.9"}}}
+	old.AdoptInstall(st)
+	st = old
+	if id := add(st.Devices[0], Device{Name: "y", Addr: "10.0.0.8"}); id != "d10" {
+		t.Fatal(id)
+	}
+}

@@ -29,6 +29,7 @@
 #    :global AWG31DATADIR "awg31/data"   куда класть данные (профили, пароль, сертификат)
 #    :global AWG31IMAGE "<имя:тег>"  другой образ из реестра (своё зеркало, другая версия)
 #    :global AWG31NOCHECK true       не проверять заранее, что образ есть в реестре
+#    :global AWG31NOSUM true         выполнить router-setup.rsc от контейнера, даже если RouterOS не может сверить сумму
 #    :global AWG31UPGRADE true       обновить существующий контейнер образом из реестра
 #    :global AWG31KEEPTAR true       не удалять .tar после распаковки (нужно, если root-dir на tmpfs)
 #    :global AWG31ARMV5 true     образ для EN7562CT (hEX refresh, hEX S 2025); обычно определяется сам
@@ -716,7 +717,17 @@
     :put ("container " . $cname . " already runs in privileged mode")
   }
 }
-:if (!$wantPriv) do={ :put "privileged mode is off (AWG31PRIVILEGED false)" }
+:if (!$wantPriv) do={
+  :local isPriv ""
+  :if ($privOK) do={
+    :foreach r in=[/container/print as-value where name=$cname] do={
+      :if ([:typeof ($r->"privileged")] != "nil") do={ :set isPriv [:tostr ($r->"privileged")] }
+    }
+  }
+  :if (($isPriv = "true") || ($isPriv = "yes")) do={
+    :put ("WARNING: AWG31PRIVILEGED is false, but the container " . $cname . " still has privileged=yes from an earlier installation. To take it away: /container/stop " . $cname . "; /container/set " . $cname . " privileged=no; /container/start " . $cname)
+  } else={ :put "privileged mode is off (AWG31PRIVILEGED false)" }
+}
 :put "[3/4] starting"
 :do { /container/start [find name=$cname] } on-error={ :put "the container is already running or not ready yet: check /container/print, then /container/start it" }
 :local rw 0
@@ -796,11 +807,17 @@
         :local hash [:parse ":return [:convert \$1 transform=sha512 to=hex]"]
         :set sum [:tostr [$hash [/file/get [find name="awg31-router-setup.rsc"] contents]]]
       } on-error={}
-      :if (([:len $sum] = 128) && ($sum != $rsum)) do={
+      # Сумму не сосчитать (старая RouterOS): непроверенный скрипт не выполняем, пока об этом не попросили явно
+      :global AWG31NOSUM
+      :local blind (([:typeof $AWG31NOSUM] = "bool") && $AWG31NOSUM)
+      :if (([:len $sum] != 128) && !$blind) do={
+        :do { /file/remove [find name="awg31-router-setup.rsc"] } on-error={}
+        :put ("ERROR: this RouterOS cannot check the checksum of router-setup.rsc, so it was NOT applied: the container runs, but the router has no rules for it yet. Download router-setup.rsc from the release " . $ver . ", put it into Files and run /import router-setup.rsc. To apply the script of the container without the check: :global AWG31NOSUM true and run the installation again")
+      } else={ :if (([:len $sum] = 128) && ($sum != $rsum)) do={
         :do { /file/remove [find name="awg31-router-setup.rsc"] } on-error={}
         :put ("ERROR: router-setup.rsc from the container is not the one of version " . $ver . ": it was NOT applied. If the image is of another version, use install-container.rsc of that version; otherwise download router-setup.rsc from the release " . $ver . " and run /import router-setup.rsc")
       } else={
-        :if ([:len $sum] = 128) do={ :put "router-setup.rsc: checksum is correct" } else={ :put "NOTE: this RouterOS cannot check the checksum of router-setup.rsc" }
+        :if ([:len $sum] = 128) do={ :put "router-setup.rsc: checksum is correct" } else={ :put "WARNING: router-setup.rsc is applied without the checksum (AWG31NOSUM)" }
         # настройки, которые раньше дописывал контейнер
         :global AWG31IPHINT $cip
         :if ([:typeof $AWG31ALL] != "bool") do={ :set AWG31ALL false }
@@ -813,7 +830,7 @@
           :set setupDone true
           :do { /file/remove [find name="awg31-router-setup.rsc"] } on-error={}
         } on-error={ :put "router-setup failed: read its messages above; the file awg31-router-setup.rsc is kept, /import it again after fixing the cause" }
-      }
+      } }
     } else={
       :if ([:len [/ip/firewall/nat/find comment=($pfx . "nat")]] > 0) do={
         :put "the container did not answer, but the container rules are already on the router: nothing to do"

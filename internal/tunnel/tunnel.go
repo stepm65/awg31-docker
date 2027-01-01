@@ -156,6 +156,8 @@ type Manager struct {
 	routingErr  string            // последняя ошибка EnsureRouting (для UI)
 	dnsMarkBad  bool              // правило метки DNS или blackhole не встали
 	guard       map[string]bool   // семейства, где пересылка LAN мимо VPN закрыта в iptables
+	backstop    map[string]bool   // семейства, где ядро приняло запасное правило
+	unread      bool              // последняя проверка правил не смогла их прочитать
 	inboundErrs map[string]string // последние ошибки фильтра по туннелям (для UI)
 	clients     map[string]bool   // поднятые клиентские туннели (без профилей-серверов)
 	onChange    []func()          // вызываются после подъёма и остановки туннеля
@@ -202,7 +204,7 @@ func New(r Runner, o Options) *Manager {
 	if o.RunDir == "" {
 		o.RunDir = "/run/awg31"
 	}
-	return &Manager{r: r, opts: o, tables: map[string]int{}, clients: map[string]bool{}, guard: map[string]bool{}, inboundErrs: map[string]string{}}
+	return &Manager{r: r, opts: o, tables: map[string]int{}, clients: map[string]bool{}, guard: map[string]bool{}, backstop: map[string]bool{}, inboundErrs: map[string]string{}}
 }
 
 func (m *Manager) logf(format string, args ...any) {

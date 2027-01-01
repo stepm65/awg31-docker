@@ -380,6 +380,8 @@ type State struct {
 	NoUndo bool `json:"no_undo,omitempty"`
 	// VPNDown — что делать с трафиком из правил, пока VPN не работает; nil — блокировать.
 	VPNDown *VPNDown `json:"vpn_down,omitempty"`
+	// DevSeq — наибольший выданный номер устройства: номер удалённого не достаётся новому.
+	DevSeq int `json:"dev_seq,omitempty"`
 	// Access — с каких адресов открывается консоль; nil — с любых.
 	Access *Access `json:"access,omitempty"`
 }
@@ -405,7 +407,7 @@ func (s State) clone() State {
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
 		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...),
 		LoginSeen: append([]string(nil), s.LoginSeen...), Schedule: append([]Slot(nil), s.Schedule...), ScheduleOff: s.ScheduleOff,
-		InstallList: s.InstallList, NoUndo: s.NoUndo, VPNDown: s.VPNDown, Access: s.Access}
+		InstallList: s.InstallList, NoUndo: s.NoUndo, VPNDown: s.VPNDown, DevSeq: s.DevSeq, Access: s.Access}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f
@@ -458,8 +460,9 @@ type Store struct {
 	st   State
 	aead cipher.AEAD // ключ секретов (secrets.go), читается лениво
 	// profMu — каталог профилей: при восстановлении копии он меняется целиком
-	profMu sync.RWMutex
-	lost   []string // секреты, которые не удалось расшифровать при открытии
+	profMu  sync.RWMutex
+	staging sync.Mutex // готовится замена всех профилей (replace.go)
+	lost    []string   // секреты, которые не удалось расшифровать при открытии
 }
 
 // Open открывает (и при необходимости создаёт) хранилище.

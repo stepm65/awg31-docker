@@ -18,7 +18,16 @@ func (s *Server) devicesView() map[string]any {
 	if devs == nil {
 		devs = []store.Device{}
 	}
-	return map[string]any{"devices": devs, "kinds": store.DeviceKinds}
+	return map[string]any{"devices": devs, "kinds": store.DeviceKinds, "down_except": s.downExcept()}
+}
+
+// downExcept — устройства-исключения на время без VPN: при удалении об этом предупреждаем.
+func (s *Server) downExcept() []string {
+	out := []string{}
+	if d := s.cfg.Store.Snapshot().VPNDown; d != nil {
+		out = append(out, d.Except...)
+	}
+	return out
 }
 
 func (s *Server) handleGetDevices(w http.ResponseWriter, _ *http.Request, _ string) {
@@ -59,7 +68,7 @@ func (s *Server) handlePutDevices(w http.ResponseWriter, r *http.Request, _ stri
 			}
 		}
 	}
-	devs, err := store.NormalizeDevices(in)
+	devs, err := store.NormalizeDevices(snap.NumberDevices(in))
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -76,14 +85,26 @@ func (s *Server) handlePutDevices(w http.ResponseWriter, r *http.Request, _ stri
 	for _, d := range devs {
 		keep[d.ID] = true
 	}
-	for _, id := range deviceRefs(s.cfg.Store.Snapshot().PolicySettings().Rules) {
-		if !keep[id] {
-			writeErr(w, http.StatusConflict, "устройство @"+id+" используется в правилах маршрутизации: сначала уберите его из правил")
-			return
+	used := func(st store.State) error { // правило молча стало бы общим
+		for _, id := range deviceRefs(st.PolicySettings().Rules) {
+			if !keep[id] {
+				return fmt.Errorf("устройство @%s используется в правилах маршрутизации: сначала уберите его из правил", id)
+			}
 		}
+		return nil
+	}
+	if err := used(s.cfg.Store.Snapshot()); err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
 	}
 	s.remember("devices", "")
-	if err := s.cfg.Store.Update(func(st *store.State) error { st.Devices = devs; return nil }); err != nil {
+	if err := s.cfg.Store.Update(func(st *store.State) error {
+		if err := used(*st); err != nil { // правила могли измениться, пока мы готовились
+			return err
+		}
+		st.SetDevices(devs)
+		return nil
+	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}

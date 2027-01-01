@@ -309,7 +309,7 @@ func (s *Server) planTransfer(in transferIn) (*transferPlan, error) {
 			}
 			at[from] = i
 		}
-		if pl.devices, err = store.NormalizeDevices(pl.devices); err != nil { // новым выдаются свободные номера
+		if pl.devices, err = store.NormalizeDevices(st.NumberDevices(pl.devices)); err != nil {
 			return nil, err
 		}
 		for from, i := range at {
@@ -457,7 +457,8 @@ func (s *Server) handleTransferApply(w http.ResponseWriter, r *http.Request, _ s
 	}
 	s.remember("import", "")
 	if err := s.cfg.Store.Update(func(st *store.State) error {
-		st.Policy, st.BGPFeeds, st.Devices = &pl.policy, pl.feeds, pl.devices
+		st.Policy, st.BGPFeeds = &pl.policy, pl.feeds
+		st.SetDevices(pl.devices)
 		return nil
 	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
