@@ -291,6 +291,8 @@ if [ "$a$b$c" = 200403200 ]; then echo "OK   свой адрес $a, чужой 
 ip -n client addr del 192.168.88.11/24 dev c1
 # расход считается раз в минуту: ждём, пока появится
 for _ in $(seq $((40 * SLOW))); do get >/dev/null; con traffic >"$W/u0.txt"; grep -q '^0 ' "$W/u0.txt" || break; sleep 3; done
+# консоль передаёт изменения на роутер с паузой до 10 с: без этого остановка могла прийти раньше настройки
+con sync; d=$(ros ':put [:len [/ip/firewall/address-list/find where list=awg31-dev address=192.168.88.10]]' | tr -d '\r'); [ "$d" = 1 ] || { echo "FAIL роутер не знает режим устройства: $d"; fail=1; }
 T=300 ros '/container/stop [find name="awg31"]'; nap 12
 # только последняя остановка: раньше в журнале есть и остановка 0.14.1, где PID 1 сигнал не ловил
 ros '/log/print where topics~"container"' | tac | sed '/\*\*\* stop/q' >"$W/stop.txt" || true
