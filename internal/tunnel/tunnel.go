@@ -150,8 +150,9 @@ type Manager struct {
 	// opMu выстраивает в очередь подъём и остановку туннелей (awg-quick может работать
 	// секунды: резолв endpoint, хуки). mu защищает только поля ниже и берётся ненадолго,
 	// поэтому Status, Primary, Table и страница статуса не ждут долгий up/down.
-	opMu sync.Mutex
-	mu   sync.Mutex
+	opMu  sync.Mutex
+	tryMu sync.Mutex // одна проверка конфига за раз (try.go)
+	mu    sync.Mutex
 
 	routingErr  string            // последняя ошибка EnsureRouting (для UI)
 	dnsMarkBad  bool              // правило метки DNS или blackhole не встали
@@ -410,6 +411,9 @@ func (m *Manager) status(ctx context.Context) ([]Iface, error) {
 	}
 	var res []Iface
 	for _, name := range strings.Fields(string(out)) {
+		if name == TryIface {
+			continue // проверка конфига: не туннель пользователя
+		}
 		dump, err := m.r.Run(ctx, m.opts.Awg, "show", name, "dump")
 		if err != nil {
 			return nil, err

@@ -173,3 +173,29 @@ func TestDeviceFate(t *testing.T) {
 		t.Fatalf("пауза: %v", v)
 	}
 }
+
+func TestIdleAndConfigCheck(t *testing.T) {
+	e := routerEnv(t, true)
+	for _, p := range [][2]string{{"PUT", "/api/sessions/idle"}, {"POST", "/api/config/check"}} {
+		if code, _, _ := e.do(p[0], p[1], map[string]any{}, nil); code != 401 {
+			t.Fatalf("%s без входа: %d", p[1], code)
+		}
+	}
+	e.setup()
+	if code, _, _ := e.do("PUT", "/api/sessions/idle", map[string]any{"min": 7}, nil); code != 400 {
+		t.Fatalf("7 минут: %d", code)
+	}
+	if _, v, _ := e.do("GET", "/api/status", nil, nil); v["idle"] != nil {
+		t.Fatal("по умолчанию предела нет")
+	}
+	if code, v, raw := e.do("PUT", "/api/sessions/idle", map[string]any{"min": 15}, nil); code != 200 || v["idle"] != 15.0 || e.st.Snapshot().IdleMin != 15 {
+		t.Fatalf("%d %s", code, raw)
+	}
+	code, v, raw := e.do("POST", "/api/config/check", map[string]any{"content": "[Interface]\nPostUp = id\n"}, nil)
+	if code != 400 || v["error"] == nil {
+		t.Fatalf("негодный конфиг: %d %s", code, raw)
+	}
+	if names, _ := e.st.ListProfiles(); len(names) != 0 {
+		t.Fatalf("сохранилось: %v", names)
+	}
+}

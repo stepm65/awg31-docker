@@ -81,12 +81,17 @@ RUN make -C src && strip src/wg
 # iproute2-minimal: только «ip», без tc/ss/bridge и без libelf/libzstd.
 FROM ${ALPINE_IMAGE} AS rootfs
 RUN apk add --no-cache binutils
+# Дата сборки (передаёт CI). Без неё слой с пакетами мог бы неделями браться из кэша сборки, и исправления
+# безопасности Alpine в образ не попали бы.
+ARG PACKAGES_DATE=
 RUN set -eux; \
+    echo "packages as of ${PACKAGES_DATE:-now}"; \
     mkdir -p /rootfs/etc/apk; \
     cp -a /etc/apk/keys /etc/apk/repositories /rootfs/etc/apk/; \
     apk add --no-cache --root /rootfs --initdb \
         alpine-baselayout busybox busybox-binsh musl ca-certificates-bundle \
-        bash iproute2-minimal iptables iptables-legacy openresolv conntrack-tools tini
+        bash iproute2-minimal iptables iptables-legacy openresolv conntrack-tools tini; \
+    apk info --root /rootfs -v | sort | sed 's/^/package: /'
 COPY --from=build-awg-go /out/amneziawg-go /rootfs/usr/bin/amneziawg-go
 COPY --from=build-awgd /out/awgd /rootfs/usr/bin/awgd
 COPY --from=build-tools /src/src/wg /rootfs/usr/bin/awg

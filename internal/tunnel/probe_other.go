@@ -23,3 +23,7 @@ func (m *Manager) DialVia(context.Context, string, string, func(string) error) (
 func (m *Manager) DialViaControl(context.Context, string, string, func(string) error, func(int) error) (net.Conn, error) {
 	return nil, errors.New("проба через туннель работает только в Linux")
 }
+
+func (m *Manager) dialTable(context.Context, string, int, string, func(string) error, func(int) error) (net.Conn, error) {
+	return nil, errors.New("проба через туннель работает только в Linux")
+}

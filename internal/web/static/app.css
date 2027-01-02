@@ -963,3 +963,4 @@ table:has(td:last-child :is(.row-actions,.btn,.icon-btn)) th:last-child{text-ali
   .us-table td:nth-child(-n+2){grid-column:1/-1}.us-table td:nth-child(4){text-align:right}
   .sh-table td:nth-child(3){grid-column:1/-1}.sh-table td:nth-child(4){grid-column:2;grid-row:1}
 }
+.rt-dialog .hint+.flash{margin-top:14px}.cfg-check:empty{display:none}

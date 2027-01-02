@@ -220,6 +220,23 @@ repair() { # начало названий: ломаем и чиним
 }
 repair awg31_; see "после починки: через VPN" $VPN
 
+echo "--- проверка конфига до сохранения"
+chk() { # название начало-ответа файл [force]
+    local got what=$1 want=$2; shift 2; got=$(con try "$@" || true)
+    case "$got" in "$want"*) echo "OK   $what: $got" ;; *) echo "FAIL $what: $got"; fail=1 ;; esac
+}
+con profiles >"$W/p0.txt"
+( while [ ! -e "$W/stop" ]; do echo "$(date +%s.%N) $(M=$((3 * SLOW)) get)"; sleep .3; done >"$W/live.txt" ) & live=$!
+chk "новый сервер отвечает, интернет есть" "ok ok ip" "$W/vps2.conf"
+sed 's/^Endpoint = .*/Endpoint = 10.0.2.2:51999/' "$W/vps2.conf" >"$W/mute.conf"; chk "сервер молчит" silent "$W/mute.conf"
+sed 's/^Endpoint = .*/Endpoint = no-such-name.invalid:51820/' "$W/vps2.conf" >"$W/name.conf"; chk "нет такого имени" dns "$W/name.conf"
+chk "ключ занят рабочим туннелем" "same - - vps" "$W/vps.conf"
+touch "$W/stop"; wait $live
+if [ "$(cut -d' ' -f2 "$W/live.txt" | sort -u)" = $VPN ]; then echo "OK   рабочий туннель не заметил проверок: $(wc -l <"$W/live.txt") запросов"; else echo "FAIL рабочий туннель во время проверок:"; cut -d' ' -f2 "$W/live.txt" | sort | uniq -c; fail=1; fi
+con profiles >"$W/p1.txt"; if cmp -s "$W/p0.txt" "$W/p1.txt"; then echo "OK   ничего не сохранено: $(cat "$W/p1.txt")"; else echo "FAIL сохранилось лишнее"; diff "$W/p0.txt" "$W/p1.txt"; fail=1; fi
+chk "занятый ключ, проверить всё равно" "ok" "$W/vps.conf" force
+see "рабочий туннель вернулся после проверки с тем же ключом" $VPN 90
+
 echo "--- режим BGP: маршруты остановленного контейнера пропадают"
 con device ""; con scenario pick; con rules "PROXY 11.22.33.0/24"
 bgpset() { ros '/routing/table/add name=awg31-bgp fib; /routing/rule/add action=lookup table=main interface=[/interface/veth/get [find where address~"^192.168.253.2/"] name] comment=awg31_bgp; /routing/rule/add action=lookup table=awg31-bgp comment=awg31_bgp; /routing/filter/rule/add chain=awg31-in rule="if (dst-len > 0 && dst-len <= 32) { accept } else { reject }"; /routing/bgp/instance/add name=awg31 as=65030 router-id=192.168.253.1 routing-table=awg31-bgp; /routing/bgp/connection/add name=awg31 instance=awg31 remote.address=192.168.253.2 remote.as=65031 local.role=ebgp input.filter=awg31-in'; }

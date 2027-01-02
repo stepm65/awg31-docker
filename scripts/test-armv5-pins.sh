@@ -11,3 +11,10 @@ for f in Dockerfile Dockerfile.armv5; do
 done
 grep -qE '^ARG GO_IMAGE=golang:[0-9]+\.[0-9]+\.[0-9]+-' Dockerfile || { echo "FAIL в GO_IMAGE нужна полная версия Go" >&2; exit 1; }
 echo "OK   базовые образы закреплены"
+# дата пакетов объявлена перед их установкой и передаётся каждой сборке, которая берёт слои из кэша
+for f in Dockerfile Dockerfile.armv5; do
+  awk '/^FROM .* AS rootfs/{r=1} r&&/^ARG PACKAGES_DATE=/{d=NR} r&&/(--initdb|openresolv tini)/{exit !(d&&d<NR)}' "$f" || { echo "FAIL $f: нет PACKAGES_DATE перед установкой пакетов" >&2; exit 1; }
+done
+ci=.github/workflows/ci.yml
+[ "$(grep -c 'PACKAGES_DATE=\(\${{\|"\$PACKAGES_DATE"\)' "$ci")" = "$(grep -c 'cache-from' "$ci")" ] || { echo "FAIL $ci: не каждой сборке с кэшем передана PACKAGES_DATE" >&2; exit 1; }
+echo "OK   пакеты образа не берутся из старого кэша"

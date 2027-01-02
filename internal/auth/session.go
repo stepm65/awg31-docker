@@ -18,6 +18,7 @@ type sessionEntry struct {
 	client  Client
 	created time.Time
 	seen    time.Time
+	acted   time.Time // последнее действие человека: фоновые запросы страницы сюда не входят
 	expires time.Time
 }
 
@@ -37,6 +38,24 @@ type Sessions struct {
 	ttl time.Duration
 	max int
 	now func() time.Time
+	// Idle — через сколько без действий сеанс кончается; nil или 0 — только по сроку входа.
+	Idle func() time.Duration
+}
+
+// over — сеанс кончился. left — сколько осталось без действий; 0, если предела нет.
+func (s *Sessions) over(e sessionEntry, now time.Time) (left time.Duration, over bool) {
+	if now.After(e.expires) {
+		return 0, true
+	}
+	if s.Idle == nil {
+		return 0, false
+	}
+	idle := s.Idle()
+	if idle <= 0 {
+		return 0, false
+	}
+	left = idle - now.Sub(e.acted)
+	return left, left <= 0
 }
 
 // NewSessions создаёт хранилище с временем жизни ttl и лимитом max активных сессий.
@@ -61,7 +80,7 @@ func (s *Sessions) Issue(user string, c Client) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k, e := range s.m {
-		if now.After(e.expires) {
+		if _, over := s.over(e, now); over {
 			delete(s.m, k)
 		}
 	}
@@ -76,13 +95,14 @@ func (s *Sessions) Issue(user string, c Client) (string, error) {
 		}
 		delete(s.m, oldestKey)
 	}
-	s.m[hashToken(token)] = sessionEntry{user: user, id: id, client: c, created: now, seen: now, expires: now.Add(s.ttl)}
+	s.m[hashToken(token)] = sessionEntry{user: user, id: id, client: c, created: now, seen: now, acted: now, expires: now.Add(s.ttl)}
 	return token, nil
 }
 
 // Validate возвращает пользователя по токену, если сессия действует, и отмечает обращение с адреса
-// ip. Туннель (via) узнаётся заново, только когда адрес сменился.
-func (s *Sessions) Validate(token, ip string, via func() string) (string, bool) {
+// ip. Туннель (via) узнаётся заново, только когда адрес сменился. quiet — сколько человек уже ничего не
+// нажимал, по словам страницы.
+func (s *Sessions) Validate(token, ip string, quiet time.Duration, via func() string) (string, bool) {
 	if token == "" {
 		return "", false
 	}
@@ -93,16 +113,32 @@ func (s *Sessions) Validate(token, ip string, via func() string) (string, bool) 
 	if !ok {
 		return "", false
 	}
-	if s.now().After(e.expires) {
+	now := s.now()
+	if _, over := s.over(e, now); over {
 		delete(s.m, key)
 		return "", false
 	}
-	e.seen = s.now()
+	e.seen = now
+	if at := now.Add(-max(quiet, 0)); at.After(e.acted) {
+		e.acted = at
+	}
 	if ip != "" && ip != e.client.IP {
 		e.client.IP, e.client.Via = ip, via()
 	}
 	s.m[key] = e
 	return e.user, true
+}
+
+// Left — сколько сеансу осталось без действий; 0 — предела нет.
+func (s *Sessions) Left(token string) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.m[hashToken(token)]
+	if !ok {
+		return 0
+	}
+	left, _ := s.over(e, s.now())
+	return left
 }
 
 // List возвращает действующие сессии: первой ту, чей токен передан, дальше по последнему обращению.
@@ -112,7 +148,7 @@ func (s *Sessions) List(token string) []Session {
 	defer s.mu.Unlock()
 	out := []Session{}
 	for k, e := range s.m {
-		if !now.After(e.expires) {
+		if _, over := s.over(e, now); !over {
 			out = append(out, Session{ID: e.id, Client: e.client, Created: e.created, Seen: e.seen, Current: k == key})
 		}
 	}

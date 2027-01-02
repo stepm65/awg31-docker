@@ -49,6 +49,10 @@ func (m *Manager) DialViaControl(ctx context.Context, name, addr string, check f
 	if table == 0 {
 		return nil, ErrNotUp
 	}
+	return m.dialTable(ctx, name, table, addr, check, control)
+}
+
+func (m *Manager) dialTable(ctx context.Context, name string, table int, addr string, check func(addr string) error, control func(fd int) error) (net.Conn, error) {
 	mark := ProbeMark(table)
 	bind := func(c syscall.RawConn) error {
 		var serr error

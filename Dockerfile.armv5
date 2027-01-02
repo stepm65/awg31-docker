@@ -54,8 +54,11 @@ RUN make -C src && strip src/wg
 
 # ---------- файловая система образа ----------
 FROM --platform=linux/arm/v5 ${DEBIAN_IMAGE} AS rootfs
-RUN apt-get update -q && apt-get install -y -q --no-install-recommends \
-        bash iproute2 iptables conntrack busybox-static openresolv tini ca-certificates binutils procps
+# Дата сборки (передаёт CI): иначе слой с пакетами берётся из кэша, см. Dockerfile
+ARG PACKAGES_DATE=
+RUN echo "packages as of ${PACKAGES_DATE:-now}" && apt-get update -q && apt-get install -y -q --no-install-recommends \
+        bash iproute2 iptables conntrack busybox-static openresolv tini ca-certificates binutils procps \
+ && dpkg-query -W -f 'package: ${Package} ${Version}\n' bash iproute2 iptables conntrack busybox-static openresolv tini libc6
 COPY --from=build-tools /src/src/wg /usr/bin/awg
 COPY scripts/rootfs-armv5.sh /rootfs-armv5.sh
 RUN sh /rootfs-armv5.sh /rootfs

@@ -124,7 +124,7 @@ func (s *Server) rollback(ctx context.Context, b store.CopyBody) error {
 	}
 	if err := staged.Commit(func(st *store.State) error {
 		next := b.State
-		next.User, next.PassHash, next.LoginSeen, next.Update, next.Pause, next.Access = st.User, st.PassHash, st.LoginSeen, st.Update, st.Pause, st.Access
+		next.User, next.PassHash, next.LoginSeen, next.Update, next.Pause, next.Access, next.IdleMin = st.User, st.PassHash, st.LoginSeen, st.Update, st.Pause, st.Access, st.IdleMin
 		next.AdoptInstall(*st)
 		next.Settle(time.Now())
 		if next.Subs == nil {
