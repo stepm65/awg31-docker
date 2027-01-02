@@ -81,13 +81,17 @@ see() { # название ожидаемый-адрес [секунд, по у�
     local got="" t0=$SECONDS; while :; do got=$(get); [ "$got" = "$2" ] && break; [ $((SECONDS - t0)) -lt $((${3:-40} * SLOW)) ] || break; sleep 2; done
     if [ "$got" = "$2" ]; then echo "OK   $1: $got ($((SECONDS - t0)) с)"; else echo "FAIL $1: $got вместо $2"; fail=1; fi
 }
-con() { ip netns exec client python3 scripts/traffic-api.py "$@"; }
+con() {
+    ip netns exec client python3 scripts/traffic-api.py "$@"
+    # RouterOS применяет изменённый список адресов не мгновенно: первые 50 мс пакеты идут ещё по-старому
+    [ "$1" != rdown ] || nap 1
+}
 # Настройки роутера и всё, чего нет в export: пользователи, сертификаты, файлы, диски, списки, переменные
 snap() {
     ros '/export show-sensitive terse' | tr -d '\r' | grep -v '^#' >"$1"
     ros ':foreach i in=[/user/find] do={ :put ("user " . [/user/get $i name]) }; :foreach i in=[/user/group/find] do={ :put ("group " . [/user/group/get $i name]) }; :foreach i in=[/certificate/find] do={ :put ("cert " . [/certificate/get $i name]) }; :foreach i in=[/file/find] do={ :put ("file " . [/file/get $i name]) }; :foreach i in=[/system/script/environment/find] do={ :put ("env " . [/system/script/environment/get $i name]) }; :foreach i in=[/disk/find] do={ :put ("disk " . [/disk/get $i slot]) }; :foreach i in=[/ip/firewall/address-list/find] do={ :put ("list " . [/ip/firewall/address-list/get $i list]) }' | tr -d '\r' | sort >>"$1"
 }
-link() { ros '/user/group/add name=awg31 policy=read,write,api,rest-api; /user/add name=awg31 group=awg31 address=192.168.253.2/32 password="chr-test-rest"; /certificate/add name=awg31-www common-name=router days-valid=3650; /certificate/sign awg31-www; :if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=awg31-www address=192.168.253.2/32 disabled=no }' || true; } # команды со страницы «RouterOS»
+link() { ros '/user/group/add name=awg31 policy=read,write,api,rest-api; /user/add name=awg31 group=awg31 address=192.168.253.2/32 password="chr-test-rest"; /certificate/add name=awg31-www common-name=router days-valid=3650; /certificate/sign awg31-www; :local t0 [:timestamp]; :for i from=1 to=30 do={ :if ([:len [/certificate/find where name=awg31-www private-key=yes]] = 0) do={ :delay 1s } }; :put ("certificate ready: " . [:len [/certificate/find where name=awg31-www private-key=yes]] . ", waited " . ([:timestamp] - $t0)); :if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=awg31-www address=192.168.253.2/32 disabled=no }' || true; } # команды со страницы «RouterOS»
 traces() { # название файл-до [menu]: удалить всё (командой или через меню) и сравнить
     if [ "${3:-}" = menu ]; then
         put routeros/install.rsc install.rsc; put routeros/uninstall.rsc awg31-uninstall.rsc
