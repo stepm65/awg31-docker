@@ -384,7 +384,12 @@ type State struct {
 	DevSeq int `json:"dev_seq,omitempty"`
 	// Access — с каких адресов открывается консоль; nil — с любых.
 	Access *Access `json:"access,omitempty"`
+	// IdleMin — через сколько минут без действий выходить из консоли; 0 — только по сроку входа.
+	IdleMin int `json:"idle_min,omitempty"`
 }
+
+// IdleChoices — что можно выбрать в IdleMin.
+var IdleChoices = []int{0, 15, 60}
 
 // Pause — трафик клиентов временно идёт мимо VPN. Until — до какого времени; нулевое — пока не включат.
 type Pause struct {
@@ -407,7 +412,7 @@ func (s State) clone() State {
 		Priority: append([]string(nil), s.Priority...), Primary: s.Primary, Groups: cloneGroups(s.Groups),
 		Devices: append([]Device(nil), s.Devices...), BGPFeeds: append([]BGPFeed(nil), s.BGPFeeds...),
 		LoginSeen: append([]string(nil), s.LoginSeen...), Schedule: append([]Slot(nil), s.Schedule...), ScheduleOff: s.ScheduleOff,
-		InstallList: s.InstallList, NoUndo: s.NoUndo, VPNDown: s.VPNDown, DevSeq: s.DevSeq, Access: s.Access}
+		InstallList: s.InstallList, NoUndo: s.NoUndo, VPNDown: s.VPNDown, DevSeq: s.DevSeq, Access: s.Access, IdleMin: s.IdleMin}
 	if s.Failover != nil {
 		f := *s.Failover
 		c.Failover = &f

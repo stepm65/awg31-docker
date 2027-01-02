@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -169,6 +170,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/transfer/check", s.requireAuth(s.handleTransferCheck))
 	mux.HandleFunc("POST /api/transfer/apply", s.requireAuth(s.handleTransferApply))
 	mux.HandleFunc("GET /api/status", s.requireAuth(s.handleStatus))
+	mux.HandleFunc("POST /api/config/check", s.requireAuth(s.handleCheckConfig))
+	mux.HandleFunc("PUT /api/sessions/idle", s.requireAuth(s.handlePutIdle))
 	mux.HandleFunc("PUT /api/profiles/{name}", s.requireAuth(s.handlePutProfile))
 	mux.HandleFunc("DELETE /api/profiles/{name}", s.requireAuth(s.handleDeleteProfile))
 	mux.HandleFunc("GET /api/groups", s.requireAuth(s.handleGetGroups))
@@ -303,7 +306,9 @@ func (s *Server) sessionUser(r *http.Request) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	return s.cfg.Sessions.Validate(c.Value, s.clientIP(r), func() string { return s.tunnelOf(r) })
+	// страница сама говорит, сколько секунд человек ничего не нажимал: она опрашивает сервер и без него
+	quiet, _ := strconv.Atoi(r.Header.Get("X-Idle"))
+	return s.cfg.Sessions.Validate(c.Value, s.clientIP(r), time.Duration(min(max(quiet, 0), 86400))*time.Second, func() string { return s.tunnelOf(r) })
 }
 
 func (s *Server) setSession(w http.ResponseWriter, r *http.Request, user string) error {

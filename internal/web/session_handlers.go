@@ -152,7 +152,27 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request, _ string
 	for _, x := range s.cfg.Sessions.List(s.sessionToken(r)) {
 		out = append(out, sessionView{x.ID, x.Current, x.Client.Agent, x.Client.IP, x.Client.Via, x.Created, x.Seen})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"sessions": out})
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": out, "idle": s.cfg.Store.Snapshot().IdleMin})
+}
+
+// handlePutIdle — через сколько минут без действий заканчивать сеансы (0 — только через 24 часа).
+func (s *Server) handlePutIdle(w http.ResponseWriter, r *http.Request, _ string) {
+	var in struct {
+		Min int `json:"min"`
+	}
+	if !decode(w, r, &in, 256) {
+		return
+	}
+	if !slices.Contains(store.IdleChoices, in.Min) {
+		writeErr(w, http.StatusBadRequest, "недопустимое время бездействия")
+		return
+	}
+	if err := s.cfg.Store.Update(func(st *store.State) error { st.IdleMin = in.Min; return nil }); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.cfg.Logf("sessions end after %d min without actions (0 - only after 24 h), ip=%s", in.Min, s.clientIP(r))
+	s.handleSessions(w, r, "")
 }
 
 // handleRevokeSession завершает один сеанс, а без номера — все, кроме нынешнего.

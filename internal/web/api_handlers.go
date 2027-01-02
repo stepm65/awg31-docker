@@ -74,6 +74,9 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, user strin
 	}}
 	st0 := s.cfg.Store.Snapshot()
 	resp["scenario"] = s.scenarioView().Now // сработало расписание: страница перечитает правила
+	if st0.IdleMin > 0 {
+		resp["idle"] = map[string]int{"min": st0.IdleMin, "left": int(s.cfg.Sessions.Left(s.sessionToken(r)) / time.Second)}
+	}
 	if s.cfg.Policy != nil {
 		if on, until := s.cfg.Policy.Paused(); on {
 			resp["pause"] = map[string]any{"until": until, "forever": until.IsZero(), "scheduled": st0.Pause == nil}

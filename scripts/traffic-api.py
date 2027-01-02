@@ -43,6 +43,12 @@ elif cmd == "rules":
 elif cmd == "profile":
     api("PUT", "/api/profiles/" + a[0], {"content": open(a[1]).read()})
     api("POST", f"/api/profiles/{a[0]}/up")
+elif cmd == "profiles":  # что сохранено и поднято
+    v = api("GET", "/api/status")
+    print(sorted((p["name"], p["up"], p.get("primary", False)) for p in v["profiles"]), v["network"].get("error", ""))
+elif cmd == "try":  # проверка конфига до сохранения: файл [force]
+    v = api("POST", "/api/config/check", {"content": open(a[0]).read(), "force": len(a) > 1})
+    print(v["state"], v.get("net", "-"), "ip" if v.get("ip") else "-", v.get("tunnel", "-"), v.get("took_ms", "-"), "мс")
 elif cmd == "wait":  # консоль ответила
     end = time.time() + 3 * WAIT
     while True:

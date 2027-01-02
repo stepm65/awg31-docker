@@ -388,12 +388,14 @@ func run() error {
 			logf("WebUI opens only from: %s. If you lost access, set AWG_UI_ALLOW=any for the container and restart it", strings.Join(a.Addrs, ", "))
 		}
 	}
+	sessions := auth.NewSessions(24*time.Hour, 64)
+	sessions.Idle = func() time.Duration { return time.Duration(st.Snapshot().IdleMin) * time.Minute }
 	srv := web.New(web.Config{
 		Update: upd,
 		Store:  st, Tunnels: tm, Subs: subs, Failover: fo, Groups: grp, Policy: pol, Geo: geoStore, Router: rosMgr, Monitor: mon, Journal: jrnl, Notify: nt, DNSEnabled: dnsSrv != nil, DNSCache: dnsCacheStats(dnsSrv), DNS: dnsSrv, BGP: feeds, Usage: meter,
 		Install:        inst,
 		Autostart:      func(ctx context.Context) { autostart(ctx, st, tm, logf) },
-		Sessions:       auth.NewSessions(24*time.Hour, 64),
+		Sessions:       sessions,
 		Limiter:        auth.NewLimiter(5, 2*time.Minute, time.Minute, 4096),
 		SetupToken:     setupToken,
 		TLS:            tlsMode != "off",

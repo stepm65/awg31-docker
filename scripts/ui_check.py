@@ -449,6 +449,80 @@ def sessions(browser, page, check, stand):
     enter("Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0")[0].close()
 
 
+def config_check(page, check):
+    """«Проверить» у конфига: настоящий ответ сервера и все остальные ответы; при правке текста ответ исчезает."""
+    conf = page.evaluate("'[Interface]\\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=\\nAddress = 10.8.0.5/32\\n\\n[Peer]\\nPublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=\\nAllowedIPs = 0.0.0.0/0\\nEndpoint = 203.0.113.10:51820\\n'")
+    tunnels = "api('GET','/api/status').then(x => x.profiles.map(p => p.name).join())"
+    had = page.evaluate(tunnels)
+    page.evaluate("location.hash = '/new'")
+    page.wait_for_selector("#new-conf")
+    page.fill("#new-conf", conf)
+    page.click("#cfg-check")
+    page.wait_for_selector(".cfg-check li", timeout=40000)
+    text = page.inner_text(".cfg-check")
+    expect(page.evaluate("t('tyOk')") in text and page.evaluate("t('tyNoNet')") in text and clean(text), "проверка конфига: " + text)
+    expect(page.evaluate(tunnels) == had, "проверка что-то сохранила")
+    check.look(page, "проверка конфига новый", 1300)
+    page.fill("#new-conf", conf + "#")
+    expect(page.locator(".cfg-check *").count() == 0, "ответ о прежнем тексте остался")
+    page.evaluate("S.dirty = false; location.hash = '/p/' + encodeURIComponent(profiles()[0].name) + '/config'")
+    page.wait_for_selector("#cfg")
+    page.fill("#cfg", conf)
+    host = {"endpoint": "vpn-with-a-long-name.frankfurt.example.com:51820", "took_ms": 412}
+    for key, v in (("tyNet", {"state": "ok", "net": "ok", "ip": "203.0.113.7", "ping_ms": 48}), ("tyPart", {"state": "ok", "net": "part", "allowed": "10.8.0.0/24, 192.168.50.0/24"}),
+                   ("tySilent", {"state": "silent"}), ("tyDns", {"state": "dns"}), ("tySame", {"state": "same", "tunnel": LONG})):
+        page.unroute("**/api/config/check")
+        page.route("**/api/config/check", lambda q, _r, v=v: q.fulfill(json={**host, **v}))
+        page.click("#cfg-check")
+        until(page, "document.querySelectorAll('.cfg-check li').length && !document.querySelector('#cfg-check').disabled")
+        text = page.inner_text(".cfg-check")
+        expect(page.evaluate("k => t(k, {name: '%s'})" % LONG, key) in text and clean(text) and "undefined" not in text, f"{key}: {text}")
+        for width in (1300, 390):
+            check.look(page, f"проверка конфига {key} {width}", width)
+    page.unroute("**/api/config/check")
+    page.evaluate("S.dirty = false")
+
+
+def idle(browser, page, check, stand):
+    """Выход при бездействии: вопрос за минуту, «Остаться», выход сам и надпись на странице входа."""
+    page.evaluate("location.hash = '/access'")
+    page.wait_for_selector("#idle")
+    page.select_option("#idle", "15")
+    until(page, "!S.busy && S.idle === 15 && S.data.idle?.left > 800")
+    cx = browser.new_context(viewport={"width": 1300, "height": 900}, locale="ru-RU")
+    p = cx.new_page()
+    check.watch(p)
+    p.goto(f"http://127.0.0.1:{stand.port}/")
+    p.fill("#au-user", USER)
+    p.fill("#au-pw", PASSWORD)
+    p.click("button[type=submit]")
+    p.wait_for_selector(".sidebar")
+    left = [55]
+
+    def status(q):
+        r = q.fetch()
+        q.fulfill(response=r, json={**r.json(), "idle": {"min": 15, "left": left[0]}}) if r.ok else q.fulfill(response=r)
+    p.route("**/api/status", status)
+    p.evaluate("S.dirty = true; refresh(true)")
+    p.wait_for_selector("#idle-stay")
+    text = p.inner_text("dialog[open]")
+    expect("14 минут" in text and p.evaluate("t('idDirty')") in text and clean(text), "бездействие: " + text)
+    for width in (1300, 390):
+        check.look(p, f"бездействие {width}", width)
+    left[0] = 900
+    p.click("#idle-stay")
+    until(p, "!document.querySelector('dialog') && !idleDlg")
+    left[0] = 3
+    p.evaluate("refresh(true)")
+    p.wait_for_selector("#au-user", timeout=15000)
+    expect(p.evaluate("t('idGone')") in p.inner_text(".auth-card") and not p.query_selector("dialog"), "страница входа: " + p.inner_text(".auth-card"))
+    expect(not p.evaluate(AUDIT), "страница входа: " + str(p.evaluate(AUDIT)))
+    expect(p.evaluate("fetch('/api/status').then(r => r.status)") == 401, "сеанс остался после выхода")
+    cx.close()
+    page.select_option("#idle", "0")
+    until(page, "!S.busy && S.idle === 0 && !S.data.idle")
+
+
 def copies(page, check):
     """Правило удалили и вернули из копии."""
     rules = "api('GET','/api/policy').then(x => x.settings.rules)"
@@ -932,6 +1006,8 @@ def main():
             device_modes(page, check)
             timed(page, check)
             sessions(browser, page, check, stand)
+            idle(browser, page, check, stand)
+            config_check(page, check)
             state = first.storage_state()
             for width, lang, theme in VIEWS:
                 if only and width not in only:

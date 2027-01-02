@@ -109,6 +109,11 @@ const I18N = {
     cmWith: "Сравнить с", cmNone: "Не сравнивать", memTitle: "Память контейнера", memNow: "Сейчас", memPeak: "Больше всего", memSince: "с запуска контейнера", memOom: "Нехватка памяти", memNo: "не было", memYes: "остановлено процессов: {n}", memNoH: "Система ничего не останавливала", memYesH: "Увеличьте лимит памяти контейнера", memUnk: "неизвестно", memUnkH: "Роутер не сообщает",
     trPause: "VPN на паузе: весь трафик идёт напрямую", trDevice: "У устройства свой режим, правила к нему не применяются", monDevMode: "Режим устройства", monPause: "Пауза VPN", why_ruleDevice: "Режим устройства: весь его трафик идёт через VPN.", why_ruleDevDirect: "Режим устройства: весь его трафик идёт мимо VPN.", why_rulePause: "VPN на паузе: сайт открывается мимо VPN.", why_listWhole: "Роутер отдаёт контейнеру весь этот трафик.", why_listOld: "Роутер отдаёт только адреса из списка: обновите его правила командой на странице «RouterOS».",
     geoAbout_roscomvpn: "Сайты, которые открываются при отключениях связи в России",
+    idT: "Выходить при бездействии", idH: "Считаются ваши нажатия, а не обновление страницы. Открытая вкладка сама вход не продлевает.", id15: "Через 15 минут", id60: "Через час", id0: "Не выходить раньше 24 часов", idSaved: "Сохранено. Действует на все входы.",
+    idAsk: "Вы ещё здесь?", idAskH: "Консоль закроется через {left}: вы ничего не нажимали {n} минут.", idDirty: "На странице есть несохранённые изменения. После выхода они пропадут.", idOut: "Выйти сейчас", idStay: "Остаться", idGone: "Вы вышли: в консоли долго ничего не нажимали.",
+    tyRun: "Проверить", tyWait: "Проверяем, это займёт до 30 секунд…", tyOk: "Сервер ответил", tyOkH: "{host} · за {s} с", tyOkNow: "{host} · сразу", tyNet: "Интернет через этот туннель есть", tyNetH: "Задержка {ms} мс. Внешний адрес: {ip}", tyNoNet: "Интернета через этот туннель нет", tyNoNetH: "Сервер ответил, но сайты через него не открылись. Проверьте выход в интернет на сервере.",
+    tyPart: "Через туннель идут не все адреса", tyPartH: "В конфиге разрешены только: {list}. Интернет поэтому не проверялся.", tySilent: "Сервер не ответил за 10 секунд", tySilentH: "{host}. Проверьте адрес и порт, а также что клиент включён на сервере и ключи от него.", tyDns: "Имя сервера не найдено", tyDnsH: "{host}. Проверьте, нет ли в имени ошибки и работает ли DNS у контейнера.",
+    tyKept: "Ничего не сохранено", tyKeptOk: "Рабочие туннели не затронуты. Сохраните конфиг, чтобы применить его.", tyKeptBad: "Сохранить конфиг всё равно можно.", tyKeptSame: "Туннель «{name}» восстановит соединение сам, обычно за полминуты. Сохраните конфиг, чтобы применить его.", tySame: "Этот ключ уже работает в туннеле «{name}»", tySameH: "Сервер держит одно соединение на ключ, поэтому проверка прервёт рабочий туннель на время до полминуты.", tyForce: "Всё равно проверить",
     ssTitle: "Кто сейчас вошёл", ssHint: "Сеанс живёт сутки. Незнакомый адрес завершите и смените пароль.", ssOthers: "Завершить остальные", ssEnd: "Завершить", ssHere: "Этот браузер", ssMobile: "Телефон или планшет", ssPC: "Компьютер", ssOther: "Другая программа",
     ssVia: "Через туннель {name}", ssIn: "вход {at}", ssSeen: "активность {ago}", ssEnded: "Сеанс завершён.", ssEndedAll: "Остальные сеансы завершены.", dayAt: "{day} в {time}",
     ntEv_login_new: "Вход с нового адреса", ntEv_login_brute: "Подбор пароля: 5 неверных попыток подряд",
@@ -480,6 +485,11 @@ const I18N = {
     cmWith: "Compare with", cmNone: "Do not compare", memTitle: "Container memory", memNow: "Now", memPeak: "Highest", memSince: "since the container started", memOom: "Out of memory", memNo: "never", memYes: "processes stopped: {n}", memNoH: "The system has not stopped anything", memYesH: "Raise the memory limit of the container", memUnk: "unknown", memUnkH: "The router does not report it",
     trPause: "The VPN is paused: all traffic goes directly", trDevice: "The device has its own mode, rules do not apply to it", monDevMode: "Device mode", monPause: "VPN pause", why_ruleDevice: "Device mode: all its traffic goes through the VPN.", why_ruleDevDirect: "Device mode: all its traffic goes past the VPN.", why_rulePause: "The VPN is paused: the site opens past the VPN.", why_listWhole: "The router hands all of this traffic to the container.", why_listOld: "The router hands over only addresses from the list: update its rules with the command on the RouterOS page.",
     geoAbout_roscomvpn: "Sites that stay reachable during shutdowns in Russia",
+    idT: "Sign out when idle", idH: "Your clicks and keys count, page updates do not. An open tab does not keep you signed in.", id15: "After 15 minutes", id60: "After an hour", id0: "Not before 24 hours", idSaved: "Saved. It applies to everyone who is signed in.",
+    idAsk: "Are you still here?", idAskH: "The console closes in {left}: you have not pressed anything for {n} minutes.", idDirty: "The page has unsaved changes. They are lost when you sign out.", idOut: "Sign out now", idStay: "Stay", idGone: "You were signed out: nothing was pressed in the console for a long time.",
+    tyRun: "Check", tyWait: "Checking, it takes up to 30 seconds…", tyOk: "The server answered", tyOkH: "{host} · in {s} s", tyOkNow: "{host} · at once", tyNet: "The internet works through this tunnel", tyNetH: "Latency {ms} ms. External address: {ip}", tyNoNet: "No internet through this tunnel", tyNoNetH: "The server answered, but sites do not open through it. Check the internet access of the server.",
+    tyPart: "Not all addresses go through the tunnel", tyPartH: "The config allows only: {list}. So the internet was not checked.", tySilent: "The server did not answer in 10 seconds", tySilentH: "{host}. Check the address and port, and that the client is enabled on the server and has the right keys.", tyDns: "The server name was not found", tyDnsH: "{host}. Check the name for typos and whether DNS works in the container.",
+    tyKept: "Nothing is saved", tyKeptOk: "Working tunnels are not affected. Save the config to apply it.", tyKeptBad: "You can still save the config.", tyKeptSame: "The tunnel “{name}” reconnects by itself, usually within half a minute. Save the config to apply it.", tySame: "This key already works in the tunnel “{name}”", tySameH: "The server keeps one connection per key, so the check interrupts the working tunnel for up to half a minute.", tyForce: "Check anyway",
     ssTitle: "Who is signed in", ssHint: "A session lasts 24 hours. End any address you do not know and change the password.", ssOthers: "End the others", ssEnd: "End", ssHere: "This browser", ssMobile: "Phone or tablet", ssPC: "Computer", ssOther: "Another program",
     ssVia: "Through tunnel {name}", ssIn: "signed in {at}", ssSeen: "active {ago}", ssEnded: "Session ended.", ssEndedAll: "The other sessions are ended.", dayAt: "{day} at {time}",
     ntEv_login_new: "Sign-in from a new address", ntEv_login_brute: "Password guessing: 5 wrong attempts in a row",
@@ -886,9 +896,39 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 
+// Страница опрашивает сервер и без человека, поэтому с каждым запросом говорит, давно ли что-то нажимали.
+let lastAct = Date.now(), idleDlg = null;
+for (const e of ["pointerdown", "keydown", "wheel"]) document.addEventListener(e, () => { if (!idleDlg) lastAct = Date.now(); }, { capture: true, passive: true });
+function signedOut(idle) {
+  if (idle) S.authError = t("idGone");
+  for (const d of document.querySelectorAll("dialog")) d.remove();
+  idleDlg = null; S.dirty = false;
+  S.auth = { configured: true, authenticated: false }; S.data = null; S.flash = null;
+  render();
+}
+// За минуту до выхода — вопрос. Если тем временем нажимали в другой вкладке, он закроется сам.
+function idleCheck() {
+  const x = S.data && S.data.idle;
+  if (!x || x.left > 60) { if (idleDlg) { idleDlg.byHand = false; idleDlg.close(); } return; }
+  const until = Date.now() + x.left * 1000;
+  if (idleDlg) { idleDlg.until = until; return; }
+  const text = () => { const n = Math.max(0, Math.round((dlg.until - Date.now()) / 1000)); return t("idAskH", { left: "0:" + String(n).padStart(2, "0"), n: x.min - 1 }); };
+  const dlg = infoDialog(t("idAsk"), " ", S.dirty && note("warn", t("idDirty")), (close) => [
+    h("button", { type: "button", class: "btn btn-secondary", onclick: () => { dlg.byHand = false; close(); logout(); } }, icon("logout", 16), t("idOut")),
+    h("button", { type: "button", id: "idle-stay", class: "btn btn-primary", autofocus: true, onclick: close }, t("idStay"))]);
+  idleDlg = dlg; dlg.until = until; dlg.byHand = true;
+  const show = () => { dlg.querySelector(".hint").textContent = text(); };
+  show();
+  const tick = setInterval(() => {
+    if (!dlg.isConnected) { clearInterval(tick); return; }
+    show();
+    if (Date.now() >= dlg.until) { clearInterval(tick); api("POST", "/api/auth/logout").catch(() => {}); signedOut(true); }
+  }, 1000);
+  dlg.addEventListener("close", () => { idleDlg = null; if (dlg.byHand) { lastAct = Date.now(); refresh(true); } });
+}
 async function api(method, path, body) {
   // английскому интерфейсу сервер отвечает английскими текстами ошибок
-  const opts = { method, headers: lang === "en" ? { "X-Lang": "en" } : {}, credentials: "same-origin" };
+  const opts = { method, headers: { "X-Idle": String(Math.floor((Date.now() - lastAct) / 1000)), ...(lang === "en" && { "X-Lang": "en" }) }, credentials: "same-origin" };
   if (body !== undefined) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(body);
@@ -1048,8 +1088,9 @@ async function refresh(quiet) {
   try {
     S.data = await api("GET", "/api/status");
     S.missed = 0; S.okAt = Date.now();
+    idleCheck();
   } catch (e) {
-    if (e.status === 401) { S.auth = { configured: true, authenticated: false }; render(); return; }
+    if (e.status === 401) { const x = S.data && S.data.idle; signedOut(x && Date.now() - lastAct >= x.min * 60000 - 5000); return; }
     S.missed++;
     if (!quiet) say("error", e.message);
   }
@@ -1088,8 +1129,7 @@ function topbar() {
 
 async function logout() {
   try { await api("POST", "/api/auth/logout"); } catch (_) { /* уже вышли */ }
-  S.auth = { configured: true, authenticated: false }; S.data = null; S.flash = null;
-  render();
+  signedOut();
 }
 
 function render() {
@@ -1782,16 +1822,46 @@ function inboundPanel(p) {
       row("pf-inet", t("netInet"), t("netInetHint"), sw("pf-inet", p.inbound_net, (on) => put({ internet: on }, on), { ...o, disabled: o.disabled || !p.inbound }))));
 }
 
+// Кнопка «Проверить» у поля с конфигом и место для ответа. Страница при этом не перерисовывается.
+function configCheck(ta) {
+  const box = h("div", { class: "cfg-check", role: "status" });
+  let turn = 0;
+  const run = async (force) => {
+    if (!ta.value.trim()) { say("error", t("cfgEmpty")); renderFlash(); return; }
+    const my = ++turn;
+    btn.disabled = true; S.dirty = true;
+    box.replaceChildren(h("p", { class: "info-line" }, h("i", { class: "wz-spin" }), h("span", {}, t("tyWait"))));
+    let out;
+    try {
+      const v = await api("POST", "/api/config/check", { content: ta.value, force }), host = v.endpoint, ok = v.state === "ok";
+      const L = v.state === "same" ? [listLine("alert", t("tySame", { name: v.tunnel }), t("tySameH"), h("button", { type: "button", class: "btn btn-secondary btn-small", onclick: () => { busy = v.tunnel; run(true); } }, t("tyForce")), "is-warn")]
+        : [ok ? listLine("check", t("tyOk"), t(v.took_ms < 100 ? "tyOkNow" : "tyOkH", { host, s: (v.took_ms / 1000).toLocaleString(lang, { maximumFractionDigits: 1 }) }), null, "is-ok") : listLine("alert", t(v.state === "dns" ? "tyDns" : "tySilent"), t(v.state === "dns" ? "tyDnsH" : "tySilentH", { host }), null, "is-bad"),
+          ok && (v.net === "ok" ? listLine("check", t("tyNet"), t("tyNetH", { ms: v.ping_ms, ip: v.ip }), null, "is-ok") : v.net === "part" ? listLine("info", t("tyPart"), t("tyPartH", { list: v.allowed })) : listLine("alert", t("tyNoNet"), t("tyNoNetH"), null, "is-warn")),
+          listLine("info", t("tyKept"), force && v.state !== "dns" ? t("tyKeptSame", { name: busy }) : t(ok ? "tyKeptOk" : "tyKeptBad"))];
+      out = h("ul", { class: "wz-checks" }, L);
+    } catch (e) {
+      if (e.status === 401) { refresh(true); return; }
+      out = note("error", e.message);
+    }
+    btn.disabled = false;
+    if (my === turn) box.replaceChildren(out);
+  };
+  let busy = "";
+  const btn = h("button", { type: "button", id: "cfg-check", class: "btn btn-secondary", onclick: () => run(false) }, icon("restart", 16), t("tyRun"));
+  ta.addEventListener("input", () => { turn++; box.replaceChildren(); });
+  return { box, btn };
+}
+
 function tabConfig(p) {
-  const ta = h("textarea", { id: "cfg", name: "content", spellcheck: "false", autocomplete: "off", placeholder: t("cfgPlaceholder") });
+  const ta = h("textarea", { id: "cfg", name: "content", spellcheck: "false", autocomplete: "off", placeholder: t("cfgPlaceholder") }), chk = configCheck(ta);
   return h("form", { onsubmit: (e) => {
     e.preventDefault();
     if (!ta.value.trim()) { say("error", t("cfgEmpty")); renderFlash(); return; }
     act(() => api("PUT", "/api/profiles/" + encodeURIComponent(p.name), { content: ta.value }).then((r) => { ta.value = ""; return r; }),
       (r) => (r.restart_required ? t("cfgSavedRestart") : t("cfgSaved")));
   } }, panel({ title: t("cfgTitle"), hint: t("cfgHint") },
-    h("div", { class: "field" }, h("label", { for: "cfg" }, ".conf"), ta, h("span", { class: "hint" }, t("cfgHooks"))),
-    h("div", { class: "actions form-actions" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("save")))));
+    h("div", { class: "field" }, h("label", { for: "cfg" }, ".conf"), ta, h("span", { class: "hint" }, t("cfgHooks"))), chk.box,
+    h("div", { class: "actions form-actions" }, chk.btn, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("check", 16), t("save")))));
 }
 
 function intervalSelect(current) {
@@ -1831,7 +1901,7 @@ function tabSub(p) {
 function pageNew() {
   const name = h("input", { id: "new-name", name: "name", maxlength: "15", autocomplete: "off", spellcheck: "false", class: "mono", placeholder: "awg0",
     value: S.newName, oninput: (e) => { S.newName = e.target.value; } });
-  const conf = h("textarea", { id: "new-conf", name: "content", spellcheck: "false", autocomplete: "off", placeholder: t("cfgPlaceholder") });
+  const conf = h("textarea", { id: "new-conf", name: "content", spellcheck: "false", autocomplete: "off", placeholder: t("cfgPlaceholder") }), chk = configCheck(conf);
   const url = h("input", { id: "new-url", name: "url", type: "url", autocomplete: "off", spellcheck: "false", placeholder: t("subUrlNew") });
   const pin = h("input", { id: "new-pin", name: "pin", autocomplete: "off", spellcheck: "false", class: "mono", placeholder: "sha256//…" });
   const submit = (e) => {
@@ -1857,8 +1927,8 @@ function pageNew() {
       h("div", { class: "picks", role: "group", "aria-label": t("newSub") }, mode("conf", "file", t("modeConf"), t("modeConfH")), mode("sub", "link", t("modeSub"), t("modeSubH"))),
       rows(null, row("new-name", t("profileName"), t("nameHint"), name),
         S.newMode === "sub" && [row("new-url", t("subUrl"), null, url), row("new-pin", t("subPin"), t("subPinHint"), pin)]),
-      S.newMode === "conf" && h("div", { class: "field" }, h("label", { for: "new-conf" }, ".conf"), conf, h("span", { class: "hint" }, t("cfgHooks"))),
-      h("div", { class: "actions form-actions" }, h("a", { class: "btn btn-secondary", href: "#/profiles" }, t("rtCancel")), h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("plus", 16), t("create"))))));
+      S.newMode === "conf" && h("div", { class: "field" }, h("label", { for: "new-conf" }, ".conf"), conf, h("span", { class: "hint" }, t("cfgHooks"))), S.newMode === "conf" && chk.box,
+      h("div", { class: "actions form-actions" }, h("a", { class: "btn btn-secondary", href: "#/profiles" }, t("rtCancel")), S.newMode === "conf" && chk.btn, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy }, icon("plus", 16), t("create"))))));
 }
 
 /* Отчёт для разбора собирается в браузере из того, что консоль и так показывает: ключей и паролей в этих
@@ -1941,13 +2011,15 @@ function fmtWhen(iso) {
 // Строка списка: значок, название, пояснение и действие справа.
 const listLine = (ico, title, text, action, cls) => h("li", { class: cls || null }, h("span", { class: "wz-ico" }, icon(ico, 16)), h("div", {}, h("b", {}, title), h("p", { class: "hint" }, text)), action);
 async function loadSessions(quiet) {
-  try { S.sess = (await api("GET", "/api/sessions")).sessions; } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } }
+  try { const r = await api("GET", "/api/sessions"); S.sess = r.sessions; S.idle = r.idle; } catch (e) { if (!quiet) { say("error", e.message); renderFlash(); } }
   if (onPage("access") && !S.dirty && !S.busy && !interacting()) renderMain();
 }
 function sessionsPanel() {
   const list = S.sess || [], end = (id, ok) => act(async () => { S.sess = (await api("DELETE", "/api/sessions" + (id ? "/" + id : ""))).sessions; }, ok);
   const name = (x) => (x.current ? t("ssHere") : x.tunnel ? t("ssVia", { name: x.tunnel }) : /Android|iOS|iPadOS/.test(x.agent) ? t("ssMobile") : /Windows|macOS|Linux|ChromeOS/.test(x.agent) ? t("ssPC") : t("ssOther"));
   return panel({ title: t("ssTitle"), hint: t("ssHint"), actions: list.length > 1 && h("button", { class: "btn btn-secondary", id: "ss-others", type: "button", disabled: S.busy, onclick: () => end("", t("ssEndedAll")) }, icon("logout", 16), t("ssOthers")) },
+    rows(null, row("idle", t("idT"), t("idH"), h("select", { id: "idle", "data-nodirty": "", disabled: S.busy, onchange: (e) => { const min = Number(e.target.value); act(async () => { S.idle = (await api("PUT", "/api/sessions/idle", { min })).idle; }, t("idSaved")); } },
+      [15, 60, 0].map((n) => h("option", { value: String(n), selected: n === (S.idle || 0) }, t("id" + n)))))),
     h("ul", { class: "wz-checks", id: "ss-list" }, list.map((x) => listLine(x.current ? "check" : "info", name(x),
       [x.agent, x.ip, t("ssIn", { at: fmtWhen(x.created) }), !x.current && t("ssSeen", { ago: fmtAgo(new Date(x.seen) / 1000) })].filter(Boolean).join(" · "),
       !x.current && h("button", { class: "btn btn-secondary btn-small", type: "button", disabled: S.busy, "aria-label": t("ssEnd") + ": " + name(x) + ", " + x.ip, onclick: () => end(x.id, t("ssEnded")) }, t("ssEnd"))))));
@@ -4494,6 +4566,7 @@ function authView(mode) {
   const rep = h("input", { id: "au-rep", type: "password", autocomplete: "new-password" });
   const err = h("div", { class: "flash error", role: "alert", hidden: true });
   const fail = (text) => { err.hidden = false; err.replaceChildren(icon("alert", 18), h("div", { class: "msg" }, text)); };
+  if (S.authError) { fail(S.authError); S.authError = ""; }
   const submit = async (e) => {
     e.preventDefault();
     err.hidden = true;
