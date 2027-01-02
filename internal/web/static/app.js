@@ -4128,6 +4128,7 @@ function rosScript(ed, st, inst) {
     "# " + t("rosScrRest"),
     "/certificate/add name=awg31-www common-name=router",
     "/certificate/sign awg31-www",
+    CERT_WAIT,
     "/ip/service/set www-ssl certificate=awg31-www disabled=no address=" + cip + "/32",
   ];
   if (ed.mode === "bgp") {
@@ -4429,6 +4430,8 @@ function wizardRules(w) {
     w.goal === "pick" && h("p", { class: "hint" }, t("wzTopicsH")), w.goal === "ru" && h("p", { class: "hint" }, t("wzRuH"))] };
 }
 
+// Подписанный сертификат на медленном роутере виден не сразу, и www-ssl его не принимает: ждём до 30 с.
+const CERT_WAIT = ":for i from=1 to=30 do={ :if ([:len [/certificate/find where name=awg31-www private-key=yes]] = 0) do={ :delay 1s } }";
 // Роутер посылает в контейнер либо только адреса из списка, либо весь трафик сети.
 const wzAll = () => { const c = (S.pol && S.pol.settings) || {}; return !c.enabled || c.default_action === "proxy"; };
 function wizardRosCmd(w) {
@@ -4439,6 +4442,7 @@ function wizardRosCmd(w) {
   return [":if ([:len [/user/group/find name=awg31]] = 0) do={ /user/group/add name=awg31 policy=read,write,api,rest-api }",
     ":if ([:len [/user/find name=awg31]] = 0) do={ /user/add name=awg31 group=awg31 address=" + cip + "/32 password=" + q(w.pass) + " } else={ /user/set [/user/find name=awg31] group=awg31 address=" + cip + "/32 password=" + q(w.pass) + " }",
     ":if ([:len [/certificate/find name=" + crt + "]] = 0) do={ /certificate/add name=" + crt + " common-name=router days-valid=3650; /certificate/sign " + crt + " }",
+    CERT_WAIT,
     // уже включённую службу не трогаем: у неё могут быть свой сертификат и список адресов
     ":if ([:len [/ip/service/find name=www-ssl disabled=yes]] > 0) do={ /ip/service/set www-ssl certificate=" + crt + " address=" + cip + "/32 disabled=no }",
     setup].join("\n");
